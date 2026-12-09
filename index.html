@@ -1679,6 +1679,14 @@
       if (key !== lvSim.key) { lvSim.key = key; lvSim.res = {}; lvSim.queue = []; }
       lvSim.make = id => (me ? M.simInput(me, id, { speedBonus: boost }) : null);
     }
+    // lang-83: the speed boosts on now, each by the game's name and its share ('item' = Sapato de Corrida, 'event' = the event's movement potion, 'craft' = the profession's craft)
+    function lvBoostNames(M, names) {
+      const order = ['item', 'event', 'craft'], on = Array.isArray(names) ? names : [];
+      return order.filter(k => on.indexOf(k) >= 0 && M.speedOf([k]) > 0).map(k => {
+        const p = Math.round(M.speedOf([k]) * 100);
+        return k === 'item' ? t('Running Shoes +{p}%', { p: p }) : k === 'event' ? t('Movement potion (event) +{p}%', { p: p }) : t('Speed (profession) +{p}%', { p: p });
+      });
+    }
     // lang-82/83: the XP bonuses of an account, as numbers (the Leveling table and the best-hunt alert both use them): the shared ones (VIP, read from the latest kill),
     // Prey on its species, the Pok\u00e9dex stars (the game's own share when a kill of it was read, otherwise from its kills: +2% a star) and the gym badges' bonus
     // (as the kills of each species said it; a species not killed yet gets the one of a species of the same single type, or, when every species read had the same, that one)
@@ -1738,12 +1746,10 @@
       if (Object.keys(dexK).length) parts.push(t('Bestiary'));          // (the Pok\u00e9dex stars, on their own hunts: the game calls them Besti\u00e1rio)
       const gymBonus = B.gymBonus, gymMax = B.gymMax;
       if (gymMax > 0) parts.push(t('Gym +{p}%', { p: pct(gymMax) }));
-      // lang-82: the latest kill's XP against the formula (the base of its hunt, then the bonuses in the game's order): they should match
-      const kl = r.kill, kHunt = r.session && HUNT_DATA.hunts.find(h => h.id === r.session.huntId), xpCheck = kl && typeof kl.xp === 'number' && kl.xp > 0 && kHunt && kHunt.ids.indexOf(kl.speciesId) >= 0 ?
-        M.xpOfKill(M.xpFor((HUNT_DATA.species[kl.speciesId] || {}).h || kHunt.level), bonus.total + (onlySp === kl.speciesId ? onlyShare : 0), kl.typeDay ? M.dailyBonus : 0, kl.bestiary || 0, kl.gym || 0) : null;
+      // lang-83: the latest kill's XP (the check against the formula stays in the Diagnostics report only)
+      const kl = r.kill, klXp = kl && typeof kl.xp === 'number' && kl.xp > 0 ? kl.xp : null;
       document.getElementById('lvBonus').title = t('The XP bonuses of the Pokémon that the game listed on this account\u2019s latest kill.');
-      say('lvBonus', esc(t('XP bonus: +{p}%', { p: pct(bonus.total - 1) }) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + ' \u00b7 ' + (bonus.read ? t('read from the latest kill') : t('no kill read yet: the other bonuses are not known')) +
-        (xpCheck !== null ? ' \u00b7 ' + t('latest kill: {real} XP (formula {calc})', { real: I18N.int(kl.xp), calc: I18N.int(xpCheck) }) : '')) +
+      say('lvBonus', esc(t('XP bonus: +{p}%', { p: pct(bonus.total - 1) }) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + (bonus.read ? (klXp !== null ? ' \u00b7 ' + t('latest kill: {n} XP', { n: I18N.int(klXp) }) : '') : ' \u00b7 ' + t('no kill read yet: the other bonuses are not known'))) +
         (!mon.growth || typeof mon.quality !== 'number' ? '<br><span class="lvwarn">' + esc(t('The game did not send the IVs or the quality of this Pokémon: they count as 0 and \u00d71.')) + '</span>' : ''));
       // lang-82: every hunt shown is simulated on its own map (field-sim.js, in a worker, one simulated hour each, then kept until the Pok\u00e9mon changes);
       // until its turn comes, a hunt shows the quick estimate (marked \u2248). Speed boosts (walking only) count in both.
@@ -1759,8 +1765,9 @@
         if (cur && api.rosterPredict) { const p = { hunt: cur.id, pokemon: String(mon.id), level: L, killsH: cur.killsH, hpk: cur.hpk, xpKill: cur.gain, xph: Math.round(cur.xph), sim: !!cur.sim, speed: boostNow }, j = JSON.stringify(p);
           if (lvSim.sent[lv.n] !== j) { lvSim.sent[lv.n] = j; api.rosterPredict(lv.n, p).catch(() => {}); } } }
       { const shown = res ? res.daily.concat(res.other).filter(h => h.reach !== false) : [], done = shown.filter(h => h.sim || h.id in lvSim.res).length;
-        say('lvWalk', esc((lvSim.off ? '' : lvSim.broken ? t('The simulation could not start: the numbers are quick estimates') : done < shown.length ? t('Simulating each hunt on its map: {done} of {n}', { done: done, n: shown.length }) : t('Each hunt simulated on its own map')) +
-          (boostNow > 0 ? ' \u00b7 ' + t('speed boosts +{p}%', { p: Math.round(boostNow * 100) }) : '')));
+        // lang-83: the line shows only the work in progress (gone once every hunt is simulated) and each speed boost on now, by name
+        const walk = [lvSim.off ? '' : lvSim.broken ? t('The simulation could not start: the numbers are quick estimates') : done < shown.length ? t('Simulating each hunt on its map: {done} of {n}', { done: done, n: shown.length }) : ''].concat(lvBoostNames(M, r.speedNow)).filter(Boolean);
+        say('lvWalk', esc(walk.join(' \u00b7 ')));
         document.getElementById('lvWalk').title = t('Kills an hour come from a simulation of the hunt as the game plays it: its map, the 8 wild Pok\u00e9mon, the walk, the moves\u2019 range, one simulated hour. A number marked \u2248 is a quick estimate until its hunt is simulated.'); }
       if (!res || !res.rows.length) { lvOutSet('<div class="msg">' + esc(lv.item ? t('No hunt drops this item.') : t('No hunt within reach of this level.')) + '</div>'); return; }
       const byItem = !!res.item, gold = lv.goal === 'gold', dash = '\u2014';

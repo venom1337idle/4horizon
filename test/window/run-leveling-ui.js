@@ -112,36 +112,39 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   await click(p, '#lvAcc button[data-n="4"]'); v = await look(p);
   ok('account 4 (no Pokémon from its game yet): its tab, and a line that says why', v.acc === '1,2,3,*4' && /^No Pok\u00e9mon from this account yet/.test(v.out) && v.rows.length === 0, v);
   await click(p, '#lvAcc button[data-n="2"]'); v = await look(p);
-  ok('back to 2: on the hunting Pokémon again, the bonus read from the latest kill, each by its name, the biggest first (a 0% one left out)', v.mon === 's' && /^XP bonus: \+100% \(VIP \+50%, Boost \+40%, Guild \+10%, Bestiary\) \u00b7 read from the latest kill$/.test(v.bonus), v.bonus);
+  ok('back to 2: on the hunting Pokémon again, the bonus read from the latest kill, each by its name, the biggest first (a 0% one left out), then the latest kill\u2019s XP', v.mon === 's' && /^XP bonus: \+100% \(VIP \+50%, Boost \+40%, Guild \+10%, Bestiary\) \u00b7 latest kill: 9,000 XP$/.test(v.bonus), v.bonus);
   await p.evaluate(() => { window.__rosters[2].kill = { at: 2, xp: 9000, speciesId: 449, bonus: { vip: 0.5, boost: 0.4, prey: 0.2 } }; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); v = await look(p);
   const tagged = v.rows.filter(r => /\+\d+%/.test(r.cells[1] || ''));
-  ok('a Prey bonus counts on the species of that kill only: on the bonus line apart (Hippopotas only), and +20% on its hunt alone', /^XP bonus: \+90% \(VIP \+50%, Boost \+40%, Prey \+20% \(Hippopotas only\), Bestiary\) \u00b7 read from the latest kill$/.test(v.bonus) && tagged.length === 1 && /Hippopotas.*\u26052 \+24%/.test(tagged[0].cells[1]), [v.bonus, tagged]);
+  ok('a Prey bonus counts on the species of that kill only: on the bonus line apart (Hippopotas only), and +20% on its hunt alone', /^XP bonus: \+90% \(VIP \+50%, Boost \+40%, Prey \+20% \(Hippopotas only\), Bestiary\) \u00b7 latest kill: 9,000 XP$/.test(v.bonus) && tagged.length === 1 && /Hippopotas.*\u26052 \+24%/.test(tagged[0].cells[1]), [v.bonus, tagged]);
   await p.evaluate(() => { window.__rosters[2].kill = { at: 3, xp: 9000, speciesId: 1, bonus: { vip: 0.5, twitchWatch: 0.175, twitch: 0.1 } }; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); v = await look(p);
   ok('a bonus with a decimal keeps it, so the parts add up to the total: +77.5% (VIP +50%, Twitch +27.5%: Twitch and Twitch watching are one)', /^XP bonus: \+77\.5% \(VIP \+50%, Twitch \+27\.5%, Bestiary\)/.test(v.bonus), v.bonus);
   ok('...its tooltip says where the bonuses come from', await p.evaluate(() => document.getElementById('lvBonus').title) === 'The XP bonuses of the Pok\u00e9mon that the game listed on this account\u2019s latest kill.');
   await p.s(2, { vip: false }); await p.evaluate(() => { window.__rosters[2].kill = { at: 4, xp: 9000, speciesId: 1, bonus: { vip: 0.5, guild: 0.1 } }; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); v = await look(p);
   ok('...the VIP part of the latest kill counts as VIP too (before the game has said the VIP end date)', /^XP bonus: \+60% \(VIP \+50%, Guild \+10%/.test(v.bonus), v.bonus);
   await p.s(2, { vip: true });
-  // lang-82: the gym bonus on the bonus line, and the latest kill's XP against the formula
+  // lang-82/83: the gym bonus on the bonus line, and the latest kill's XP (no formula: that check is in Diagnostics only)
   await p.evaluate(() => { const r = window.__rosters[2]; r.gym = { 449: 0.16 }; r.session = { huntId: 'hippopotas' }; r.kill = { at: 9, xp: 5000, speciesId: 449, bonus: { vip: 0.5 }, typeDay: false, bestiary: 0, gym: 0.16 }; });
   await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); v = await look(p);
-  const calc = await p.evaluate(() => { const M = LEVELING.make(HUNT_DATA); return M.xpOfKill(M.xpFor(HUNT_DATA.hunts.find(h => h.id === 'hippopotas').level), 1.5, 0, 0, 0.16); });
-  ok('the gym badges\u2019 bonus read from the kills shows on the bonus line; the latest kill\u2019s XP is shown against the formula', /Gym \+16%/.test(v.bonus) && v.bonus.indexOf('latest kill: 5,000 XP (formula ' + calc.toLocaleString('en-US') + ')') > 0, [v.bonus, calc]);
+  ok('the gym badges\u2019 bonus read from the kills shows on the bonus line; the latest kill\u2019s XP ends it, with no formula and no "read from"', /Gym \+16%/.test(v.bonus) && / \u00b7 latest kill: 5,000 XP$/.test(v.bonus) && !/formula|read from/.test(v.bonus), v.bonus);
   await p.evaluate(() => { const r = window.__rosters[2]; delete r.gym; r.session = null; r.kill = null; });
   // lang-82: every hunt shown is simulated on its map in a worker; until then its numbers are marked \u2248
   const walkOf = () => p.evaluate(() => ({ text: document.getElementById('lvWalk').textContent, tip: document.getElementById('lvWalk').title }));
   await p.evaluate(() => { window.__lvNoSim = false; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]');
   let wv = await walkOf(); v = await look(p);
-  ok('the simulation starts: the line counts the hunts simulated, the numbers not simulated yet are marked \u2248', (/^Simulating each hunt on its map: \d+ of \d+$/.test(wv.text) && v.rows.some(r => /\u2248/.test(r.cells.join(' ')))) || wv.text === 'Each hunt simulated on its own map', [wv, v.rows.slice(0, 3)]);
+  ok('the simulation starts: the line counts the hunts simulated, the numbers not simulated yet are marked \u2248', (/^Simulating each hunt on its map: \d+ of \d+$/.test(wv.text) && v.rows.some(r => /\u2248/.test(r.cells.join(' ')))) || wv.text === '', [wv, v.rows.slice(0, 3)]);
   ok('...its tooltip says what is simulated', /^Kills an hour come from a simulation of the hunt as the game plays it: its map, the 8 wild Pok\u00e9mon/.test(wv.tip), wv.tip);
-  for (let i = 0; i < 120 && wv.text !== 'Each hunt simulated on its own map'; i++) { await wait(p, 250); wv = await walkOf(); }
+  for (let i = 0; i < 120 && wv.text !== ''; i++) { await wait(p, 250); wv = await walkOf(); }
   v = await look(p);
-  ok('...then every hunt shown is simulated (no \u2248 left)', wv.text === 'Each hunt simulated on its own map' && !v.rows.some(r => /\u2248/.test(r.cells.join(' '))), [wv, v.rows.slice(0, 3)]);
+  ok('...then every hunt shown is simulated (no \u2248 left) and the line is empty', wv.text === '' && !v.rows.some(r => /\u2248/.test(r.cells.join(' '))), [wv, v.rows.slice(0, 3)]);
   const simK = await p.evaluate(() => { const M = LEVELING.make(HUNT_DATA), me = M.pokemon({ speciesId: 260, level: 677, quality: 3.28, growth: { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 }, shiny: false, tms: [] }); return Math.round(FIELD_SIM.runInput(M.simInput(me, 'hippopotas', { speedBonus: 0 })).killsH); });
   const hipRow = v.rows.find(r => /Hippopotas/.test(r.cells.join(' ')));
   ok('...a hunt\u2019s kills an hour are the simulation\u2019s (Hippopotas)', hipRow && hipRow.cells.indexOf(simK.toLocaleString('en-US')) >= 0, [hipRow, simK]);
   await p.evaluate(() => { window.__rosters[2].speedNow = ['item']; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); wv = await walkOf();
-  ok('...a speed boost on now: said on the line, and the hunts are simulated again with it', /speed boosts \+50%$/.test(wv.text) && /^Simulating each hunt on its map: \d+ of \d+/.test(wv.text), wv);
+  ok('...a speed boost on now: said on the line by its name, and the hunts are simulated again with it', /^Simulating each hunt on its map: \d+ of \d+ \u00b7 Running Shoes \+50%$/.test(wv.text), wv);
+  await p.evaluate(() => { window.__rosters[2].speedNow = ['craft', 'event', 'item']; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); wv = await walkOf();
+  ok('...several boosts: each by its name and share, in a fixed order', / \u00b7 Running Shoes \+50% \u00b7 Movement potion \(event\) \+20% \u00b7 Speed \(profession\) \+20%$/.test(wv.text), wv);
+  await p.evaluate(() => { window.__lvNoSim = true; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); wv = await walkOf();
+  ok('...with the simulation off, only the boosts are on the line', wv.text === 'Running Shoes +50% \u00b7 Movement potion (event) +20% \u00b7 Speed (profession) +20%', wv);
   await p.evaluate(() => { window.__rosters[2].speedNow = []; window.__lvNoSim = true; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]');
   // Best: XP or Gold
   const gl = () => p.evaluate(() => ({ xp: document.getElementById('lvGoalXp').classList.contains('on'), gold: document.getElementById('lvGoalGold').classList.contains('on'), ball: document.getElementById('lvBall').classList.contains('hidden') ? null : document.getElementById('lvBall').value, balls: Array.from(document.querySelectorAll('#lvBall option')).map(o => o.textContent) }));
