@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('bridge', {
   streamerGet: () => ipcRenderer.invoke('streamer:get'),                  // lang-71: Settings › Streamer mode
   streamerSet: (on) => ipcRenderer.invoke('streamer:set', on),
   analyzerToggle: () => ipcRenderer.invoke('analyzer:toggle'),
+  analyzerReset: () => ipcRenderer.invoke('analyzer:reset'),          // lang-83: Zerar on every account (Per account, in the Overview)
   rosterGet: (n, q) => ipcRenderer.invoke('roster:get', n, q),          // lang-79: the Leveling tool: one account's Pokémon, its active one, its latest kill's XP
   rosterPredict: (n, p) => ipcRenderer.invoke('roster:predict', n, p),          // lang-82: the Leveling tool's numbers for the hunt and Pokémon of an account (the Diagnostics check)
   navGo: (what, n) => ipcRenderer.invoke('nav:go', what, n),

@@ -899,13 +899,29 @@
       return out;
     };
     // the Analyzer button: the main process opens or closes the Hunt Analyzer of the game on every account (it presses the game's own buttons); here only the answer is told
-    const analyzerWhy = r => ({ 'not signed in': t('not signed in'), 'button not found': t('the Análise button was not found'), 'did not open': t('it did not open'), 'did not close': t('it did not close'), 'no close button': t('no close button found'), 'page did not answer': t('the page did not answer') }[r] || String(r || '?'));
+    const analyzerWhy = r => ({ 'not signed in': t('not signed in'), 'button not found': t('the Análise button was not found'), 'did not open': t('it did not open'), 'did not close': t('it did not close'), 'no close button': t('no close button found'), 'reset button not found': t('its Zerar button was not found'), 'not open': t('it was not open'), 'page did not answer': t('the page did not answer') }[r] || String(r || '?'));
     function analyzerMessage(r) {
       if (!r || r.action === 'none') return { text: t('No game screen is ready yet.'), warn: true };
       const done = r.results.filter(x => x.ok && !x.skipped).length, bad = r.results.filter(x => !x.ok), open = r.action === 'open';
       const head = done ? t(open ? (done === 1 ? 'Hunt Analyzer opened on {n} account' : 'Hunt Analyzer opened on {n} accounts') : (done === 1 ? 'Hunt Analyzer closed on {n} account' : 'Hunt Analyzer closed on {n} accounts'), { n: done }) : '';
       const tail = bad.map(x => t('Account {n}', { n: x.n }) + ': ' + analyzerWhy(x.reason)).join(' \u00b7 ');
       return { text: head + (head && tail ? ' \u00b7 ' : '') + tail, warn: bad.length > 0 };
+    }
+    // lang-83: Reset (Per account, in the Overview; the dashboard asks first): Zerar on the Hunt Analyzer of every account
+    function analyzerResetMessage(r) {
+      if (!r || r.action === 'none') return { text: t('No game screen is ready yet.'), warn: true };
+      const done = r.results.filter(x => x.ok).length, bad = r.results.filter(x => !x.ok);
+      const head = done ? t(done === 1 ? 'Hunt Analyzer reset on {n} account' : 'Hunt Analyzer reset on {n} accounts', { n: done }) : '';
+      const tail = bad.map(x => t('Account {n}', { n: x.n }) + ': ' + analyzerWhy(x.reason)).join(' \u00b7 ');
+      return { text: head + (head && tail ? ' \u00b7 ' : '') + tail, warn: bad.length > 0 };
+    }
+    let resetBusy = false;
+    async function analyzerResetAll() {
+      if (resetBusy || !api.analyzerReset) return;
+      resetBusy = true;
+      try { const m = analyzerResetMessage(await api.analyzerReset()); toast(m.text, m.warn ? 'warn' : ''); }
+      catch (e) { toast(t('Could not reach the game screens.'), 'warn'); }
+      finally { resetBusy = false; }
     }
     let analyzerBusy = false;
     document.getElementById('btnAnalyzer').onclick = async () => {
@@ -1484,6 +1500,7 @@
     }
     // ---------- lang-71: hiding the top bar. The triangle of the Summary asks for it ("bar-toggle"); Ctrl+B anywhere and the tray menu come from the main process ("bar") ----------
     window.addEventListener('message', e => { const m = e.data; if (m && m.type === 'bar-toggle' && e.source === dash.contentWindow) setBar(!ui.nobar); });
+    window.addEventListener('message', e => { const m = e.data; if (m && m.type === 'analyzer-reset' && e.source === dash.contentWindow) analyzerResetAll(); });          // lang-83: Reset, confirmed in the dashboard
     if (api.onBar) api.onBar(what => { if (what === 'toggle') setBar(!ui.nobar); else if (what === 'show') setBar(false); });
     dash.addEventListener('load', sendBar); sendBar();
     setInterval(pushToday, 30000); dash.addEventListener('load', pushToday); document.addEventListener('visibilitychange', () => { if (!document.hidden) pushToday(); }); pushToday();

@@ -453,7 +453,7 @@
       if (!main.analyzer) P('  not pressed since the app started');
       else {
         const an = main.analyzer;
-        P('  last press ' + ago(an.ageSec) + ': ' + (an.action === 'open' ? 'opened' : an.action === 'close' ? 'closed' : 'no game panel was ready'));
+        P('  last press ' + ago(an.ageSec) + ': ' + (an.action === 'open' ? 'opened' : an.action === 'close' ? 'closed' : an.action === 'reset' ? 'reset (Zerar on every account)' : 'no game panel was ready'));
         (an.results || []).forEach(r => P('      ' + lab(r.n) + ': ' + (r.ok ? (r.skipped ? 'nothing to do' : 'done' + (r.via === 'toolbar' ? ' (closed with the Análise icon of the toolbar)' : '') + (r.hiddenButton ? ' (its Análise icon is hidden in the narrow toolbar)' : '')) : 'NOT DONE (' + (r.reason || '?') + ')') + (r.labels && r.labels.length ? ' \u00b7 words at the top of its page: ' + r.labels.join(', ') : '') + (r.pressed ? ' \u00b7 pressed as the close button: ' + r.pressed : '') + (r.toolbar ? ' \u00b7 Análise icon: ' + r.toolbar : '')));
       }
       P();

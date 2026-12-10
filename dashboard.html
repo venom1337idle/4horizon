@@ -412,6 +412,16 @@
   body.no-main #mainCol { display: none; }
   body.no-main #side { width: 100%; min-width: 0; border-right: 0; }
   .hidden { display: none !important; }
+  /* lang-83: Reset (Zerar on every account), like the game's Zerar button, and its question */
+  .zerarWrap { position: relative; display: inline-flex; }
+  .zerarBtn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--line2, var(--line)); border-radius: 8px; background: rgba(255,255,255,.03); color: var(--text);
+             font-family: var(--sans); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; white-space: nowrap; }
+  .zerarBtn:hover { border-color: var(--dim); background: rgba(255,255,255,.07); }
+  .zerarBtn .zi { font-size: 14px; line-height: 1; }
+  .zerarBtn.yes { border-color: var(--red); color: #fff; background: rgba(229,83,83,.25); }
+  .zerarAsk { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; width: 240px; background: var(--panel); border: 1px solid var(--line2, var(--line));
+             border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-family: var(--sans); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); white-space: normal; }
+  .zerarAsk .bs { display: flex; justify-content: flex-end; gap: 8px; }
   /* lang-70: Light mode (Settings, for slower PCs): no animations and no fades in 4horizon's own window (the game screens get the game's own reduced motion, light.js) */
   body.light *, body.light *::before, body.light *::after { animation: none !important; transition: none !important; }
 </style>
@@ -443,6 +453,7 @@
           <div class="h"><span>Per account &middot; click a header to sort, a row to open it in the summary</span><span class="grow"></span>
             <label style="letter-spacing:0;text-transform:none">Best catch:
               <select id="bestMode"><option value="iv">IV</option><option value="quality">Quality</option></select></label>
+            <span class="zerarWrap"><button type="button" id="btnZerar" class="zerarBtn" title="Reset the Hunt Analyzer of every account, like pressing its Zerar button on each one. The hunt session starts over: kills, XP, gold, drops, captures and the best catch."><span class="zi" aria-hidden="true">&#8635;</span>Reset</button><span id="zerarAsk" class="zerarAsk hidden" role="dialog" aria-label="Reset the Hunt Analyzer of every account?"><span class="q">Reset the Hunt Analyzer of every account?</span><span class="bs"><button type="button" id="zerarNo" class="zerarBtn">Cancel</button><button type="button" id="zerarYes" class="zerarBtn yes">Reset</button></span></span></span>          <!-- lang-83: Zerar on every account, asked first -->
           </div>
           <div id="tableWrap"></div>
         </div>
@@ -1777,6 +1788,14 @@ document.getElementById('sumSettings').addEventListener('change', e => {
   }
 });
 document.getElementById('bestMode').onchange = e => setBestMode(e.target.value, true);
+// lang-83: Reset: asks first, then the window presses Zerar in the Hunt Analyzer of every account (analyzer.js)
+{ const ask = document.getElementById('zerarAsk'), btn = document.getElementById('btnZerar'), shut = () => ask.classList.add('hidden');
+  btn.onclick = e => { e.stopPropagation(); ask.classList.toggle('hidden'); if (!ask.classList.contains('hidden')) document.getElementById('zerarNo').focus(); };
+  document.getElementById('zerarNo').onclick = e => { e.stopPropagation(); shut(); };
+  document.getElementById('zerarYes').onclick = e => { e.stopPropagation(); shut(); try { window.parent.postMessage({ type: 'analyzer-reset' }, '*'); } catch (err) {} };
+  ask.onclick = e => e.stopPropagation();
+  document.addEventListener('click', shut);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ask.classList.contains('hidden')) { shut(); btn.focus(); } }); }
 // lang-72: the Overview's gear: opened and closed like the Summary's (a click outside, Escape); a box ticked or unticked shows or hides that part at once, and is kept
 document.getElementById('btnOvSettings').onclick = e => { e.stopPropagation(); setOvOpen(!ovOpen); };
 document.addEventListener('click', e => { if (ovOpen && !document.getElementById('ovSettings').contains(e.target) && !document.getElementById('btnOvSettings').contains(e.target)) setOvOpen(false); });

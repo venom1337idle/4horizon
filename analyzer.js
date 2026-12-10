@@ -3,6 +3,8 @@
 // It does what you would do by hand, in each game panel: when the Hunt Analyzer is on screen it presses the X of that window; when it is not it presses the "Análise" button of the game's menu.
 // Nothing else is clicked and nothing of the game is played. If at least one panel shows the analyzer the button CLOSES it everywhere (so the panels end the same); if none shows it the button OPENS it everywhere.
 // The button of the menu is found by its words (Análise / Analysis / Analyzer), only in the top part of the page, so a word in the chat further down is not taken for it.
+// lang-83: "Reset" (Per account, in the Overview) presses the Zerar button of the Hunt Analyzer on every account: it opens the analyzer where it is closed, presses Zerar
+// (the game's tooltip: "Zerar os contadores da sessão"), and closes it again where it was closed. The window asks the user first.
 // When it cannot be found, the report of the Diagnostics says which words the top of the page has, so that it can be fixed (these are the words of the game's menu, never a chat).
 
 let electron = null;
@@ -116,6 +118,20 @@ function analyzerInPage(mode) {
 
   if (mode === 'state') return Promise.resolve({ open: isOpen(), signedOut: signedOut() });
 
+  // lang-83: press the analyzer's own Zerar button (inside the analyzer window only: its tooltip, or its word)
+  if (mode === 'reset') {
+    const t = titles(); if (!t.length) return Promise.resolve({ ok: false, reason: 'not open' });
+    const dlg = dialogAround(t[0]);
+    let scope = dlg ? dlg.box : null;
+    if (!scope) for (let a = t[0], i = 0; a && a !== document.body && i < 6; i++, a = a.parentElement) { const r = a.getBoundingClientRect(); if (r.width >= 200 && r.height >= 150) { scope = a; break; } }
+    if (!scope) return Promise.resolve({ ok: false, reason: 'reset button not found' });
+    const TIP = /zerar os contadores|reset the session|reset session/, WORD = /^(zerar|reset)$/;
+    const btn = Array.prototype.slice.call(scope.querySelectorAll('button,[role="button"]'), 0, 300).find(el => visible(el) && (TIP.test(plain(el.getAttribute('title') || el.getAttribute('aria-label') || '')) || WORD.test(plain(el.textContent))));
+    if (!btn) return Promise.resolve({ ok: false, reason: 'reset button not found' });
+    press(btn);
+    return sleep(300).then(() => ({ ok: true }));
+  }
+
   if (mode === 'close') {
     const t = titles();
     if (!t.length) return Promise.resolve({ ok: true, skipped: true });
@@ -188,6 +204,26 @@ async function toggle() {
   return { action: mode, results: results };
 }
 
+// lang-83: Zerar on every account: open the analyzer where it is closed, press its Zerar, close it again where it was closed (the panels end as they were)
+async function resetAll() {
+  const guests = guestMap(), ns = PANELS.filter(n => guests[n]);
+  if (!ns.length) { last = { at: Date.now(), action: 'none', results: [] }; return { action: 'none', results: [] }; }
+  const results = await Promise.all(ns.map(async n => {
+    const g = guests[n];
+    try {
+      const st = (await run(g, 'state')) || {};
+      if (st.signedOut) return { n: n, ok: false, reason: 'not signed in' };
+      const was = !!st.open;
+      if (!was) { const o = (await run(g, 'open')) || {}; if (!o.ok) return { n: n, ok: false, reason: String(o.reason || 'did not open').slice(0, 60) }; }
+      const r = (await run(g, 'reset')) || {};
+      if (!was) { try { await run(g, 'close'); } catch (e) {} }
+      return r.ok ? { n: n, ok: true } : { n: n, ok: false, reason: String(r.reason || 'reset button not found').slice(0, 60) };
+    } catch (e) { return { n: n, ok: false, reason: 'page did not answer' }; }
+  }));
+  last = { at: Date.now(), action: 'reset', results: results };
+  return { action: 'reset', results: results };
+}
+
 // for the report of the Diagnostics: what the last press did (words of the menu only when something was not found)
 function lastInfo() {
   if (!last) return null;
@@ -199,6 +235,7 @@ function init() {
   let settings = null; try { settings = require('./settings'); } catch (e) {}
   const ours = e => !!(settings && settings.fromOurWindow && settings.fromOurWindow(e));       // only the app's own window, never a game panel
   electron.ipcMain.handle('analyzer:toggle', e => (ours(e) ? toggle() : null));
+  electron.ipcMain.handle('analyzer:reset', e => (ours(e) ? resetAll() : null));          // lang-83
 }
 
-module.exports = { init, toggle, lastInfo, analyzerInPage, _setTimeout: ms => { pageTimeoutMs = ms; }, _reset: () => { last = null; } };
+module.exports = { init, toggle, resetAll, lastInfo, analyzerInPage, _setTimeout: ms => { pageTimeoutMs = ms; }, _reset: () => { last = null; } };
