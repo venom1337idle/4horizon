@@ -303,6 +303,7 @@
   body.nobar #levelBox { top: 10px; max-height: calc(100vh - 20px); }
   #levelBox .lvhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   #levelBox h2 { margin: 0; font-family: var(--serif); font-size: 17px; letter-spacing: .08em; color: var(--gold); }
+  #levelBox .lvinfo { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--dim); color: var(--dim); font: italic bold 11px/14px Georgia, serif; text-align: center; cursor: help; margin-left: -4px; }
   #levelBox .lvsub { flex: 1; min-width: 0; color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #levelBox button { font: inherit; cursor: pointer; height: 30px; border-radius: var(--r-sm); background: linear-gradient(180deg, var(--tile-a), var(--tile-b)); color: #dbe4ee; border: 1px solid var(--line); padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; flex: none; }
   #levelBox button:hover { border-color: var(--line2); }
@@ -502,7 +503,7 @@
 
   <!-- lang-79: the Leveling tool (the button beside Analyzer): over the game screens, without darkening them -->
   <div id="levelBox" class="hidden" role="dialog" aria-labelledby="lvTitle">
-    <div class="lvhead"><h2 id="lvTitle">Leveling</h2><span class="lvsub" title="An estimate from a model of the game's combat (solo, Pokémon XP only, the trainer level and fainting left out). Hunts within about 5% of each other are a tie: try them with the Hunt Analyzer.">The best hunts for a Pokémon's XP</span><button id="lvReset" class="lvx" title="Reset this account: XP, no item, the ball it uses, the Pokémon hunting at its own level, today (the other accounts are not changed)" aria-label="Reset this account">&#8634;</button><button id="lvClose" class="lvx" title="Close (Esc)" aria-label="Close">&#10005;</button></div>
+    <div class="lvhead"><h2 id="lvTitle">Leveling</h2><span class="lvsub" title="An estimate from a model of the game's combat (solo, Pokémon XP only, the trainer level and fainting left out). Hunts within about 5% of each other are a tie: try them with the Hunt Analyzer.">The best hunts for a Pokémon's XP</span><span id="lvInfo" class="lvinfo" tabindex="0" aria-label="i" data-no-i18n>i</span><button id="lvReset" class="lvx" title="Reset this account: XP, no item, the ball it uses, the Pokémon hunting at its own level, today (the other accounts are not changed)" aria-label="Reset this account">&#8634;</button><button id="lvClose" class="lvx" title="Close (Esc)" aria-label="Close">&#10005;</button></div>
     <div id="lvCard" class="hidden" data-no-i18n></div>
     <div id="lvAcc"></div>
     <div class="lvrow">
@@ -524,6 +525,7 @@
       <span id="lvDay" class="lvdim" data-no-i18n></span>
     </div>
     <div id="lvBonus" class="lvdim" data-no-i18n></div>
+    <div id="lvDmg" class="lvdim" data-no-i18n></div>          <!-- lang-83: what raises the damage: the attack berry, the talents, Prey -->
     <div id="lvWalk" class="lvdim" data-no-i18n></div>          <!-- lang-82: the simulation of the hunts on their maps (and the speed boosts) -->
     <div id="lvOut" data-no-i18n></div>
   </div>
@@ -1672,12 +1674,12 @@
         if (!input) { this.res[id] = null; this.pump(); return; }
         this.busy = id; this.worker.postMessage({ key: this.key, id: id, input: input });
       } };
-    function lvSimFor(M, spec, boost) {
+    function lvSimFor(M, spec, boost, dm) {
       lvSim.off = !!window.__lvNoSim; if (lvSim.off) { lvSim.key = null; lvSim.res = {}; lvSim.queue = []; return; }          // (lang-83: off, the results of an earlier run are dropped too: they made the gold order of the tests differ on slow machines)          // (the tests turn the simulation off where they compare the table with the quick estimate)
       if (!window.FIELD_SIM_SRC || typeof Worker === 'undefined') { lvSim.broken = true; return; }
-      const me = M.pokemon(spec), key = me ? JSON.stringify([me.id, me.L, me.o, me.moves.map(m => m.id + ':' + m.power), boost]) : null;
+      const me = M.pokemon(spec), key = me ? JSON.stringify([me.id, me.L, me.o, me.moves.map(m => m.id + ':' + m.power), boost, dm || null]) : null;          // (lang-83: the damage buffs too)
       if (key !== lvSim.key) { lvSim.key = key; lvSim.res = {}; lvSim.queue = []; }
-      lvSim.make = id => (me ? M.simInput(me, id, { speedBonus: boost }) : null);
+      lvSim.make = id => (me ? M.simInput(me, id, { speedBonus: boost, talent: dm && dm.talent, prey: dm && dm.prey, berry: dm && dm.berry }) : null);
     }
     // lang-83: the speed boosts on now, each by the game's name and its share ('item' = Sapato de Corrida, 'event' = the event's movement potion, 'craft' = the profession's craft)
     function lvBoostNames(M, names) {
@@ -1711,7 +1713,7 @@
       const M = lv.model, out = document.getElementById('lvOut'), r = lv.roster, list = (r && Array.isArray(r.pokemon)) ? r.pokemon : [], live = liveState[lv.n] || {};
       const say = (el, html) => { const e = document.getElementById(el); if (e.innerHTML !== html) e.innerHTML = html; };
       if (!list.length) {
-        lvFill([], null, 0); lvItemShow(null); lvGoalShow(); lvCard(null); say('lvBonus', ''); say('lvWalk', ''); say('lvDay', '');
+        lvFill([], null, 0); lvItemShow(null); lvGoalShow(); lvCard(null); say('lvBonus', ''); say('lvDmg', ''); say('lvWalk', ''); say('lvDay', '');
         lvOutSet('<div class="msg">' + esc(api.rosterGet ? t('No Pokémon from this account yet. The game sends them when it logs in: log it in (or reload its screen) and they come.') : t('The Leveling tool needs a newer 4horizon.')) + '</div>');
         return;
       }
@@ -1753,10 +1755,20 @@
         (!mon.growth || typeof mon.quality !== 'number' ? '<br><span class="lvwarn">' + esc(t('The game did not send the IVs or the quality of this Pokémon: they count as 0 and \u00d71.')) + '</span>' : ''));
       // lang-82: every hunt shown is simulated on its own map (field-sim.js, in a worker, one simulated hour each, then kept until the Pok\u00e9mon changes);
       // until its turn comes, a hunt shows the quick estimate (marked \u2248). Speed boosts (walking only) count in both.
+      // lang-83: the damage buffs: the talents (as the game sent them when Talentos was opened), Prey (damage, on its species, until it ends), the attack berry (on its Pok\u00e9mon)
+      const DM = M.dmgFrom(r, mon.id, Date.now()), myTypes = Array.from(new Set(M.movesOf(mon.speciesId, L, mon.tms).map(m => m.type)));
+      { const parts = [], tal = myTypes.filter(x => DM.talent[x] > 0).sort((a, b) => DM.talent[b] - DM.talent[a]), spName = id => (HUNT_DATA.species[id] ? HUNT_DATA.species[id].n : '#' + id);
+        if (DM.berry > 0) parts.push(t('Attack berry +{p}%', { p: pct(DM.berry) }));
+        if (tal.length) parts.push(t('Talents ({list})', { list: tal.map(x => (TN[x] || x) + ' +' + pct(DM.talent[x]) + '%').join(', ') }));
+        DM.preyList.forEach(x => parts.push(t('Prey {name} +{p}%', { name: spName(x.id), p: pct(x.share) })));
+        if (!DM.talentsRead) parts.push(t('talents not read yet'));
+        say('lvDmg', parts.length ? esc(t('Damage: {list}', { list: parts.join(' \u00b7 ') })) : ''); }
+      { const info = document.getElementById('lvInfo'), tip = t('Talents: the game sends them only when you open the talent tree. Open it once on each account so the tool counts their extra damage (it updates every time you open it). Prey and the attack berry are read by themselves.') + '\n\n' + t('The game\u2019s Hunt Analyzer shows the account\u2019s (trainer) XP. This tool shows the Pok\u00e9mon\u2019s XP, so the numbers are different.');
+        if (info.title !== tip) info.title = tip; }
       const boostNow = M.speedOf(r.speedNow), walkMs = LEVELING.WALK_MS / (1 + boostNow), spec = { speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms };
-      lvSimFor(M, spec, boostNow);
+      lvSimFor(M, spec, boostNow, DM);
       let res = null;
-      try { res = M.rank({ speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms }, { walk: walkMs, daily: dailyOn ? dayTypes : null, bonus: bonus.total, speciesBonus: spBonus, dex: dexBonus, gym: gymBonus, sim: lvSim.done(), item: lv.item, sort: lv.sort, goal: lv.goal, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live), catchOnly: lvCatchOnly(live), coinBonus: lvAmulet(live), maxUnlock: typeof live.level === 'number' ? live.level : undefined }); } catch (e) { uiNote('leveling: ' + (e && e.message)); }          // (maxUnlock: the hunts the trainer cannot enter yet are not listed)
+      try { res = M.rank({ speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms }, { walk: walkMs, daily: dailyOn ? dayTypes : null, bonus: bonus.total, speciesBonus: spBonus, dex: dexBonus, gym: gymBonus, sim: lvSim.done(), item: lv.item, sort: lv.sort, goal: lv.goal, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live), catchOnly: lvCatchOnly(live), coinBonus: lvAmulet(live), dmg: DM, maxUnlock: typeof live.level === 'number' ? live.level : undefined }); } catch (e) { uiNote('leveling: ' + (e && e.message)); }          // (maxUnlock: the hunts the trainer cannot enter yet are not listed)
       lvItemShow(res); lvGoalShow(); lvCard(mon, L, res);
       if (res) lvSim.want(res.daily.concat(res.other).filter(h => h.reach !== false).map(h => h.id));
       // lang-82: the tool's numbers for the hunt this account is on, with the Pok\u00e9mon hunting at its own level, go to the Diagnostics report (the check)
@@ -1791,6 +1803,8 @@
         (h.id === lv.hl && h.id !== now ? '<span class="tag" title="' + esc(t('The new best daily-type hunt the alert found for this account')) + '">! ' + esc(t('new best')) + '</span>' : '') +
         (() => { const ids = (huntById[h.id] || { ids: [] }).ids, st = Math.max.apply(null, [0].concat(ids.map(id => starsOf[id] || 0))), x = (h.extra || 0) + ids.reduce((a, id) => a + (dexBonus[id] || 0), 0) / Math.max(1, ids.length);
           return x > 0 && !gold ? '<span class="tag" title="' + esc(t('A bonus that counts on this hunt\u2019s Pok\u00e9mon only: +{p}%', { p: pct(x) }) + (st ? ' (' + t('{n} Pok\u00e9dex stars', { n: st }) + ')' : '')) + '">' + (st ? '\u2605' + st + ' ' : '') + '+' + pct(x) + '%</span>' : ''; })() +
+        (() => { const ids = (huntById[h.id] || { ids: [] }).ids, x = Math.max.apply(null, [0].concat(ids.map(id => DM.prey[id] || 0)));          // (lang-83: a Prey of damage on a Pok\u00e9mon of this hunt)
+          return x > 0 ? '<span class="tag" title="' + esc(t('Prey (damage) on a Pok\u00e9mon of this hunt: +{p}% damage on it', { p: pct(x) })) + '">+' + pct(x) + '% ' + esc(t('damage')) + '</span>' : ''; })() +
         (h.reach === false ? '<span class="lock">' + esc(t('out of reach')) + '</span>' : (h.level > L + 60 ? '<span class="risk" title="' + esc(t('More than 60 levels above this Pok\u00e9mon: it may faint quickly there (fainting is not counted)')) + '">\u26a0 ' + esc(t('risky')) + '</span>' : '')) +
         '</td><td class="n">' + h.level + '</td>' + C.map(c => '<td class="n ' + c[3] + (h.reach === false && !c[4] ? ' oor' : '') + '">' + (h.reach === false && !c[4] ? dash : c[2](h)) + '</td>').join('') + '</tr>';
       const sec = text => '<tr class="sec"><td colspan="' + cols + '">' + esc(text) + '</td></tr>';
@@ -1893,7 +1907,7 @@
       if (b.title !== tip) b.title = tip;
     }
     // the simulations of one check, in a worker of its own (the table's worker is left alone), stopped when done; null when it cannot run (the quick estimate is used)
-    function lvAlertSim(M, spec, ids) {
+    function lvAlertSim(M, spec, ids, dm) {
       if (window.__lvNoSim || !window.FIELD_SIM_SRC || typeof Worker === 'undefined') return Promise.resolve(null);
       const me = M.pokemon(spec); if (!me) return Promise.resolve(null);
       return new Promise(done => {
@@ -1901,7 +1915,7 @@
         const out = {}, finish = ok => { if (over) return; over = true; clearTimeout(stop); try { if (w) w.terminate(); if (url) URL.revokeObjectURL(url); } catch (e) {} done(ok ? out : null); }, stop = setTimeout(() => finish(false), 180000);
         try { url = URL.createObjectURL(new Blob(['var FS = ' + window.FIELD_SIM_SRC + ';\nonmessage = function (e) { var r = null; try { r = FS.runInput(e.data); } catch (err) { r = null; } postMessage(r); };'], { type: 'text/javascript' })); w = new Worker(url); }
         catch (e) { finish(false); return; }
-        const next = () => { while (i < ids.length) { id = ids[i++]; const input = M.simInput(me, id, { speedBonus: 0 }); if (input) { w.postMessage(input); return; } } finish(true); };
+        const next = () => { while (i < ids.length) { id = ids[i++]; const input = M.simInput(me, id, { speedBonus: 0, talent: dm && dm.talent }); if (input) { w.postMessage(input); return; } } finish(true); };
         w.onmessage = e => { if (e.data && e.data.killsH > 0) out[id] = e.data; next(); };
         w.onerror = () => finish(false);
         next();
@@ -1917,10 +1931,11 @@
       const vipOn = live.vip === true || !!(r.kill && r.kill.bonus && r.kill.bonus.vip > 0), rr = Object.assign({}, r);
       if (r.kill && r.kill.bonus) { const b = {}; Object.keys(r.kill.bonus).forEach(k => { if (!/boost|potion/i.test(k)) b[k] = r.kill.bonus[k]; }); rr.kill = Object.assign({}, r.kill, { bonus: b }); }
       const B = lvBoni(rr, M, vipOn), spec = { speciesId: mon.speciesId, level: mon.level || 1, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms };
-      const opts = sim => ({ walk: LEVELING.WALK_MS, daily: day.types, bonus: B.bonus.total, speciesBonus: B.spBonus, dex: B.dexBonus, gym: B.gymBonus, sim: sim, goal: 'xp', maxUnlock: typeof live.level === 'number' ? live.level : undefined });
+      const DMA = { talent: M.dmgFrom(r, mon.id).talent, prey: {}, berry: 0 };          // (lang-83: the talents only: Prey and the attack berry come and go, like the boosts left out here)
+      const opts = sim => ({ dmg: DMA, walk: LEVELING.WALK_MS, daily: day.types, bonus: B.bonus.total, speciesBonus: B.spBonus, dex: B.dexBonus, gym: B.gymBonus, sim: sim, goal: 'xp', maxUnlock: typeof live.level === 'number' ? live.level : undefined });
       const prev = lvAl.st[n] || {}, quick = M.rank(spec, opts({})), want = quick.daily.filter(h => h.reach !== false).slice(0, 5).map(h => h.id);
       [live.huntId, prev.told].forEach(id => { if (id && want.indexOf(id) < 0) want.push(id); });
-      const sim = await lvAlertSim(M, spec, want), res = sim ? M.rank(spec, opts(sim)) : quick;
+      const sim = await lvAlertSim(M, spec, want, DMA), res = sim ? M.rank(spec, opts(sim)) : quick;
       const row = id => (id ? res.rows.find(h => h.id === id && h.reach !== false) : null) || null, best = res.daily.find(h => h.reach !== false), cur = row(live.huntId), told = row(prev.told);
       const at = Date.now(), next = LEVELING.alertStep(prev, { best: best ? { id: best.id, name: best.name, xph: best.xph } : null, cur: cur ? { id: cur.id, xph: cur.xph } : null, told: told ? { id: told.id, xph: told.xph } : null, at: at });
       lvAl.st[n] = next;

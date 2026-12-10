@@ -151,5 +151,24 @@ ok('...the tool’s numbers for another Pokémon than the one hunting are not sh
   ok('...and to the report (info().buffs)', R.info().find(x => x.n === 2).buffs.talents.types === 3);
   R.handle(2, 'ready', { type: 'ready', character: { activePokemonId: act2, berries: { attack: { pokemonId: act2, itemId: 'bot-atk-3', bonus: 0.15, until: T0 + 1000 } } }, data: {} }, T0);
   ok('...the berry is read from the login message too', R.buffsOf(R._state[2], T0).berry.itemId === 'bot-atk-3');
+  // lang-83: the Prey cards (items and the bound list) and how many Prey messages came, for the report
+  R.handle(2, 'inventory', { type: 'inventory', items: { 'prey-card': 4, 'ultra-ball': 9 }, boundItems: { 'prey-card': 1 } }, T0);
+  b = R.buffsOf(R._state[2], T0);
+  ok('the Prey cards: the items and the bound list added up; the Prey messages counted', b.prey.cards === 5 && b.prey.messages === 1, b.prey);
+  // lang-83: the talents are saved by character id (talents.json in the user-data folder) and known again after a restart, before Talentos is opened
+  const fs = require('fs'); try { fs.unlinkSync(R._talentFile()); } catch (e) {} R._forgetSaved();
+  R.handle(5, 'character', { character: { id: 'char-A', activePokemonId: 'x' } }, T0);
+  R.handle(5, 'talents', { type: 'talents', points: { ROCK: 80 }, missions: {} }, T0);
+  let saved = null; try { saved = JSON.parse(fs.readFileSync(R._talentFile(), 'utf8')); } catch (e) {}
+  ok('talents: saved by the character’s id, only types and points', saved && saved['char-A'] && saved['char-A'].points.ROCK === 80 && Object.keys(saved['char-A']).join() === 'at,points', saved);
+  R._reset(); R._forgetSaved();
+  R.handle(5, 'character', { character: { id: 'char-A' } }, T0 + 3600000);
+  b = R.buffsOf(R._state[5], T0 + 3600000);
+  ok('...after a restart the same character has them again, marked as kept, 1 h old', b.talents && b.talents.saved === true && b.talents.points.join() === 'ROCK 80' && b.talents.ageSec === 3600, b.talents);
+  R.handle(5, 'character', { character: { id: 'char-B' } }, T0);
+  ok('...another character logged in on that screen: not its talents', R.buffsOf(R._state[5], T0).talents === null);
+  R.handle(6, 'talents', { type: 'talents', points: { FIRE: 5 } }, T0); R.handle(6, 'character', { character: { id: 'char-C' } }, T0); R._forgetSaved();
+  ok('...talents read before the character was known are saved once it is', (() => { try { return JSON.parse(fs.readFileSync(R._talentFile(), 'utf8'))['char-C'].points.FIRE === 5; } catch (e) { return false; } })());
+  try { fs.unlinkSync(R._talentFile()); } catch (e) {}
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -69,6 +69,30 @@ function berryOf(c) {
   return { pokemonId: a.pokemonId != null ? String(a.pokemonId).slice(0, 40) : null, itemId: typeof a.itemId === 'string' ? a.itemId.slice(0, 40) : null, bonus: num(a.bonus) || 0, until: msOf(a.until) };
 }
 const TALENT_TYPE = /^[A-Z]{3,10}$/;
+// lang-83: the talents are kept in talents.json (the user-data folder) by character id: the game sends them only when Talentos is opened, so they are known again
+// after a restart. Only type names and point counts are kept. The Prey cards: item 'prey-card', in the items and in the game's bound list (for the report).
+let talentFileCache = null, savedT = null;
+const talentFile = () => talentFileCache || (talentFileCache = (() => { try { return require('./datadir').file('talents.json'); } catch (e) { return require('path').join(__dirname, 'talents.json'); } })());
+function savedTalents() {
+  if (savedT) return savedT;
+  try { savedT = JSON.parse(require('fs').readFileSync(talentFile(), 'utf8')); } catch (e) { savedT = null; }
+  if (!savedT || typeof savedT !== 'object' || Array.isArray(savedT)) savedT = {};
+  return savedT;
+}
+function saveTalents(id, T) {
+  const all = savedTalents(); all[id] = { at: T.at, points: T.points };
+  const keys = Object.keys(all); if (keys.length > 40) keys.sort((a, b) => (all[a].at || 0) - (all[b].at || 0)).slice(0, keys.length - 40).forEach(k => delete all[k]);
+  try { require('fs').writeFileSync(talentFile(), JSON.stringify(all)); } catch (e) {}
+}
+function charSeen(st, c) {
+  if (!c || c.id === undefined || c.id === null) return;
+  const id = String(c.id).slice(0, 40); if (id === st.charId) return;
+  st.charId = id;
+  if (st.talents && !st.talents.saved && st.talents.forChar === undefined) { st.talents.forChar = id; saveTalents(id, st.talents); return; }          // (read before the character was known)
+  const s = savedTalents()[id];
+  st.talents = s && s.points && typeof s.points === 'object' ? { at: Number(s.at) || 0, points: Object.assign({}, s.points), sent: Object.keys(s.points).length, keyKind: 'TYPE', saved: true, forChar: id } : null;
+}
+const cardsIn = o => (o && typeof o === 'object' && typeof o['prey-card'] === 'number' ? o['prey-card'] : 0);
 const speedNames = (st, t) => Object.keys(st.speedUntil || {}).filter(k => st.speedUntil[k] > t).sort();
 function handle(account, type, msg, now) {
   if (!msg || typeof msg !== 'object') return;
@@ -87,15 +111,20 @@ function handle(account, type, msg, now) {
   if (type === 'talents') {
     const p = msg.points && typeof msg.points === 'object' ? msg.points : null; if (!p) return;
     const points = {}; Object.keys(p).slice(0, 30).forEach(k => { const v = num(p[k]); if (TALENT_TYPE.test(k) && v !== undefined && v >= 0) points[k] = Math.min(10000, Math.round(v)); });
-    st.talents = { at: t, points: points, sent: Object.keys(p).length, keyKind: Object.keys(p).length ? (/^[A-Z]+$/.test(Object.keys(p)[0]) ? 'TYPE' : /^[a-z]+$/.test(Object.keys(p)[0]) ? 'type' : 'other') : null }; return;          // (sent / keyKind: for the report, in case the game's keys are not what we expect)
+    st.talents = { forChar: st.charId, at: t, points: points, sent: Object.keys(p).length, keyKind: Object.keys(p).length ? (/^[A-Z]+$/.test(Object.keys(p)[0]) ? 'TYPE' : /^[a-z]+$/.test(Object.keys(p)[0]) ? 'type' : 'other') : null };          // (sent / keyKind: for the report, in case the game's keys are not what we expect)
+    if (st.charId) saveTalents(st.charId, st.talents);
+    return;
   }
   if (type === 'prey') {
     if (!Array.isArray(msg.slots)) return;
+    st.preyN = (st.preyN || 0) + 1;
     st.prey = { at: t, maxSlots: num(msg.maxSlots) === undefined ? null : msg.maxSlots, slots: msg.slots.slice(0, 10).map(s => { const r = s && s.roll && typeof s.roll === 'object' ? s.roll : null;
       return { speciesId: s && num(s.speciesId) !== undefined ? s.speciesId : null, bonus: r && typeof r.bonus === 'string' ? r.bonus.slice(0, 20) : null, stars: r ? (num(r.stars) || 0) : 0, until: r ? msOf(r.expiresAt) : null, autoRenew: !!(s && s.autoRenew) }; }) };
     return;
   }
-  if (type === 'character' || type === 'ready') { const b = berryOf(msg.character); if (b !== undefined) st.berry = b; }          // (lang-83: the attack berry)
+  if (type === 'character' || type === 'ready') { charSeen(st, msg.character); const b = berryOf(msg.character); if (b !== undefined) st.berry = b; }          // (lang-83: the character's id (its saved talents) and the attack berry)
+  if (type === 'inventory') { st.preyCards = cardsIn(msg.items) + cardsIn(msg.boundItems); return; }
+  if (type === 'ready' && (msg.inventory || msg.boundItems)) st.preyCards = cardsIn(msg.inventory) + cardsIn(msg.boundItems);
   if (type === 'party' || type === 'party-leave') { const p = type === 'party' ? msg.party : null, mem = p && Array.isArray(p.members) ? p.members.filter(m => m && m.withParty !== false) : []; st.party = Math.max(1, mem.length); return; }
   if (type === 'character') { const c = msg.character; if (c && c.activePokemonId != null) st.activeId = String(c.activePokemonId); if (c && typeof c.goldenAmuletUntil === 'number') st.amuletUntil = c.goldenAmuletUntil > 1e12 ? c.goldenAmuletUntil : c.goldenAmuletUntil * 1000;
     // lang-81: the speed boosts (walking only): the item, the event, the profession's craft
@@ -245,8 +274,8 @@ function checkOf(st) {
 // lang-83: the damage buffs as read (for the Diagnostics check): the talents (types with points), the Prey slots (kind, stars, time left, auto-renew), the attack berry
 function buffsOf(st, now) {
   const t = now === undefined ? Date.now() : now, left = u => (typeof u === 'number' ? Math.round((u - t) / 1000) : null), T = st.talents, PR = st.prey, B = st.berry;
-  return { talents: T ? { ageSec: Math.round((t - T.at) / 1000), types: Object.keys(T.points).length, sent: T.sent, keyKind: T.keyKind, points: Object.keys(T.points).filter(k => T.points[k] > 0).sort((a, b) => T.points[b] - T.points[a]).map(k => k + ' ' + T.points[k]) } : null,
-    prey: PR ? { ageSec: Math.round((t - PR.at) / 1000), maxSlots: PR.maxSlots, slots: PR.slots.map(s => ({ speciesId: s.speciesId, bonus: s.bonus, stars: s.stars, leftSec: left(s.until), autoRenew: s.autoRenew })) } : null,
+  return { talents: T ? { saved: !!T.saved, ageSec: Math.round((t - T.at) / 1000), types: Object.keys(T.points).length, sent: T.sent, keyKind: T.keyKind, points: Object.keys(T.points).filter(k => T.points[k] > 0).sort((a, b) => T.points[b] - T.points[a]).map(k => k + ' ' + T.points[k]) } : null,
+    prey: PR ? { messages: st.preyN || 0, cards: st.preyCards === undefined ? null : st.preyCards, ageSec: Math.round((t - PR.at) / 1000), maxSlots: PR.maxSlots, slots: PR.slots.map(s => ({ speciesId: s.speciesId, bonus: s.bonus, stars: s.stars, leftSec: left(s.until), autoRenew: s.autoRenew })) } : null,
     berry: B === undefined ? undefined : B ? { onHunting: !!(st.activeId && B.pokemonId === st.activeId), itemId: B.itemId, bonus: B.bonus, leftSec: left(B.until) } : null };
 }
 function info() {
@@ -292,4 +321,4 @@ function init() {
   electron.ipcMain.handle('roster:predict', (e, n, p) => { if (ours(e)) predict(Number(n), p); return null; });          // lang-82: the Leveling tool's numbers, for Diagnostics
 }
 
-module.exports = { init, handle, kill, wantKill, get, info, fight, predict, findPokemon, coinsCheck, buffsOf, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); } };
+module.exports = { init, handle, kill, wantKill, get, info, fight, predict, findPokemon, coinsCheck, buffsOf, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); }, _talentFile: talentFile, _forgetSaved: () => { savedT = null; } };

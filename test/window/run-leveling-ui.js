@@ -146,6 +146,22 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   await p.evaluate(() => { window.__lvNoSim = true; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); wv = await walkOf();
   ok('...with the simulation off, only the boosts are on the line', wv.text === 'Running Shoes +50% \u00b7 Movement potion (event) +20% \u00b7 Speed (profession) +20%', wv);
   await p.evaluate(() => { window.__rosters[2].speedNow = []; window.__lvNoSim = true; }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]');
+  // lang-83: the damage buffs: the attack berry (on its Pokémon), the talents of its moves' types, a damage Prey (and its tag on the hunt), the i
+  const dmgOf = () => p.evaluate(() => ({ dmg: document.getElementById('lvDmg').textContent, tip: document.getElementById('lvInfo').title }));
+  let dv = await dmgOf();
+  ok('damage: nothing on, talents not read yet: said so', dv.dmg === 'Damage: talents not read yet', dv);
+  ok('...the i explains the talents (open the tree once) and the Hunt Analyzer’s XP (the account’s, not the Pokémon’s)', /talent tree/.test(dv.tip) && /Hunt Analyzer shows the account’s \(trainer\) XP/.test(dv.tip), dv.tip);
+  await p.evaluate(() => { const r = window.__rosters[2], now = Date.now(), all = {}; ['NORMAL', 'FIRE', 'WATER', 'ELECTRIC', 'GRASS', 'ICE', 'FIGHTING', 'POISON', 'GROUND', 'FLYING', 'PSYCHIC', 'BUG', 'ROCK', 'GHOST', 'DRAGON', 'DARK', 'STEEL', 'FAIRY'].forEach(k => { all[k] = 150; });
+    r.berry = { pokemonId: String(r.activeId), itemId: 'bot-atk-2', bonus: 0.15, until: now + 3600000 }; r.talents = { at: now, points: all };
+    r.prey = { at: now, maxSlots: 3, slots: [{ speciesId: 449, bonus: 'damage', stars: 9, until: now + 3600000, autoRenew: false }, { speciesId: 1, bonus: 'catch', stars: 10, until: now + 3600000, autoRenew: false }] }; });
+  await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); dv = await dmgOf(); v = await look(p);
+  ok('...all on: the berry, the talents of its moves’ types only, the damage Prey by its species (not the catch one)', /^Damage: Attack berry \+15% · Talents \([A-Z][a-z]+ \+8%(, [A-Z][a-z]+ \+8%)*\) · Prey Hippopotas \+18%$/.test(dv.dmg), dv.dmg);
+  const hipR = v.rows.find(r => /Hippopotas/.test(r.cells.join(' ')));
+  ok('...the Prey’s hunt is tagged "+18% damage"; another hunt is not', hipR && /\+18% damage/.test(hipR.cells.join(' ')) && v.rows.filter(r => /% damage/.test(r.cells.join(' '))).length === 1, [hipR, v.rows.filter(r => /% damage/.test(r.cells.join(' '))).length]);
+  await p.evaluate(() => { const r = window.__rosters[2], now = Date.now(); r.berry.pokemonId = 'someone-else'; r.prey.slots[0].until = now - 1000; r.talents = { at: now, points: {} }; });
+  await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); dv = await dmgOf();
+  ok('...the berry of another Pokémon, an ended Prey, talents read with no points: no damage line', dv.dmg === '', dv.dmg);
+  await p.evaluate(() => { const r = window.__rosters[2]; delete r.berry; delete r.talents; delete r.prey; });
   // Best: XP or Gold
   const gl = () => p.evaluate(() => ({ xp: document.getElementById('lvGoalXp').classList.contains('on'), gold: document.getElementById('lvGoalGold').classList.contains('on'), ball: document.getElementById('lvBall').classList.contains('hidden') ? null : document.getElementById('lvBall').value, balls: Array.from(document.querySelectorAll('#lvBall option')).map(o => o.textContent) }));
   let gv = await gl();

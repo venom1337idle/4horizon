@@ -169,13 +169,15 @@
       return { id: p.speciesId, name: sp.n, L: L, types: sp.t, o: p.stats || statsOf(p.speciesId, L, p.quality, p.growth, p.shiny), moves: movesOf(p.speciesId, L, p.tms) };
     }
     // the kill simulation: the average time a kill takes (with the walk) and the hits it needs
-    function killSim(me, w, walk, n) {
+    // lang-83: dm = the damage buffs { talent: { TYPE: share } (by the move's type), prey: { speciesId: share } (on that wild species), berry: share }, wid = the wild's species id
+    function killSim(me, w, walk, n, dm, wid) {
       walk = walk === undefined ? WALK_MS : walk; n = n || KILLS;
+      const tal = (dm && dm.talent) || {}, foe = (1 + ((dm && dm.prey && dm.prey[wid]) || 0)) * (1 + ((dm && dm.berry) || 0));
       const ms = me.moves, interval = ivMax - (ivMax - ivMin) * Math.min(1, me.o.spe / ivSpe), ready = ms.map(() => -1e9);
       const grp = ms.map(m => { const e = eff(m.type, w.types); return e > 1 ? 2 : (e < 1 ? 0 : 1); });
       const dmg = ms.map(m => {
         const atk = m.cat === 'P' ? me.o.atk : me.o.spa, df = m.cat === 'P' ? w.o.def : w.o.spd;
-        return ((2 * me.L / 5 + 2) * m.power * atk / Math.max(1, df) / 50 + 2) * (me.types.indexOf(m.type) >= 0 ? stab : 1) * eff(m.type, w.types) * lvAdv(me.L, w.L) * scale * roll * crit;
+        return ((2 * me.L / 5 + 2) * m.power * atk / Math.max(1, df) / 50 + 2) * (me.types.indexOf(m.type) >= 0 ? stab : 1) * eff(m.type, w.types) * lvAdv(me.L, w.L) * scale * roll * crit * (1 + (tal[m.type] || 0)) * foe;
       });
       let t = 0, hits = 0;
       for (let k = 0; k < n; k++) {
@@ -233,7 +235,7 @@
       const species = h.ids.map(simWild); if (species.some(x => !x)) return null;
       return { cfg: { tickMs: FIELD.tickMs, corpseMs: FIELD.corpseMs, population: FIELD.population, movement: FIELD.movement, combat: C, wild: W, moves: MV }, chart: chart,
         hunt: { id: h.id, map: D.maps[h.map], species: species },
-        fighter: { level: me.L, types: me.types, stats: me.o, moves: me.moves.map(simMove), speedBonus: Number(o.speedBonus) || 0, talent: o.talent || {} },
+        fighter: { level: me.L, types: me.types, stats: me.o, moves: me.moves.map(simMove), speedBonus: Number(o.speedBonus) || 0, talent: o.talent || {}, prey: o.prey || {}, berry: Number(o.berry) || 0 },          // (lang-83: the damage buffs, as the game's engine has them)
         opt: { ms: o.ms || 3.6e6, seed: o.seed || 12345 } };
     }
     // the hunts ranked for one Pokémon. opts: { daily: the day's types, or null to leave the tipo do dia out; bonus: the XP multiplier without the tipo do dia (1.5 = +50%);
@@ -252,6 +254,7 @@
       const lo = byItem ? -Infinity : (opts.lo !== undefined ? opts.lo : me.L - WINDOW_BELOW), hi = byItem ? Infinity : (opts.hi !== undefined ? opts.hi : me.L + WINDOW_ABOVE);
       const dayTypes = Array.isArray(opts.daily) ? opts.daily : null, bonus = Number(opts.bonus) > 0 ? Number(opts.bonus) : 1, only = opts.speciesBonus && typeof opts.speciesBonus === 'object' ? opts.speciesBonus : {};
       const walk = Number(opts.walk) > 0 ? Number(opts.walk) : WALK_MS, krate = Number(opts.killRate) > 0 ? Number(opts.killRate) : 1;          // (the quick estimate's walk between kills, speed boosts in it)
+      const dm = opts.dmg && typeof opts.dmg === 'object' ? opts.dmg : null;          // (lang-83: the damage buffs, see killSim)
       const dex = opts.dex && typeof opts.dex === 'object' ? opts.dex : {}, gym = opts.gym && typeof opts.gym === 'object' ? opts.gym : {}, sim = opts.sim && typeof opts.sim === 'object' ? opts.sim : {};
       const rows = [];
       for (const h of D.hunts) {
@@ -262,7 +265,7 @@
         let tms = 0, hpk = 0, out = false;
         const S = sim[h.id] && sim[h.id].killsH > 0 ? sim[h.id] : null;
         if (S) { tms = 3.6e6 / S.killsH * h.ids.length; hpk = S.hpk * h.ids.length; }
-        else for (const id of h.ids) { const w = wildOf(id), r = w ? killSim(me, w, walk) : null; if (!r) { out = true; break; } tms += r.ms; hpk += r.hpk; }
+        else for (const id of h.ids) { const w = wildOf(id), r = w ? killSim(me, w, walk, undefined, dm, id) : null; if (!r) { out = true; break; } tms += r.ms; hpk += r.hpk; }
         if (out && !byItem) continue;
         if (out) { const isD = !!dayTypes && dayTypes.indexOf(h.type) >= 0, lb = isD ? 1 + dailyLoot : 1;          // (with an item: out of reach, still listed)
           rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isD, hpk: null, killsH: 0, xpKill: Math.round(xpFor(h.level)), extra: 0, xph: 0, reach: false, goldH: 0, capturesH: 0, goldKill: 0,
@@ -295,7 +298,25 @@
     // the speed boosts the game adds up (the speed item, the event, the profession's craft): the share for a list of their names
     const SPEED = Object.assign({ item: 0.5, event: 0.2, craft: 0.2 }, cfg.speedBoost || {});
     const speedOf = names => (Array.isArray(names) ? names : []).reduce((a, k) => a + (Number(SPEED[k]) || 0), 0);
-    return { eff, lvAdv, xpFor, statsOf, wildOf, movesOf, pokemon, killSim, dayAt, rank, speedOf, xpOfKill, simInput, tmOf, dexStars, dexShare, dailyBonus: dailyBonus, vipBonus: cfg.vipXpBonus === undefined ? 0.5 : cfg.vipXpBonus };
+    // lang-83: the damage buffs of the game's combat (its cv(): × (1 + talent of the move's type) × (1 + Prey damage on the wild species) × (1 + attack berry)):
+    // the talents: 75 points a tier, each tier worth 3 / 5 / 8 / 12% when full (a tier partly filled counts its share); Prey: +2% a star on its species, only a Prey whose
+    // bonus is damage and that has not ended (owner, 2026-12-09: an ended Prey stops counting, auto-renew or not, until the game sends it again); the attack berry: only on the
+    // Pok\u00e9mon that ate it, until it ends. r = the roster as roster.js sends it (talents, prey, berry), monId = the Pok\u00e9mon of the tool.
+    const TAL = Object.assign({ pointsPerTier: 75, tierBonuses: [0.03, 0.05, 0.08, 0.12] }, cfg.talents || {}), PREY_DMG = (cfg.prey && cfg.prey.starValue && cfg.prey.starValue.damage) || 0.02;
+    function talentShare(points) {
+      let left = Math.max(0, Math.min(Number(points) || 0, TAL.pointsPerTier * TAL.tierBonuses.length)), s = 0;
+      for (const b of TAL.tierBonuses) { if (left <= 0) break; const n = Math.min(left, TAL.pointsPerTier); s += b * n / TAL.pointsPerTier; left -= n; }
+      return s;
+    }
+    function dmgFrom(r, monId, now) {
+      const t = now === undefined ? Date.now() : now, talent = {}, prey = {}, preyList = [], T = r && r.talents, P = r && r.prey, B = r && r.berry;
+      if (T && T.points) Object.keys(T.points).forEach(k => { const s = talentShare(T.points[k]); if (s > 0) talent[k] = s; });
+      if (P && Array.isArray(P.slots)) P.slots.forEach(s => { if (s && s.bonus === 'damage' && s.speciesId !== null && s.speciesId !== undefined && Number(s.stars) > 0 && (typeof s.until !== 'number' || s.until > t)) {
+        const sh = Number(s.stars) * PREY_DMG; prey[s.speciesId] = (prey[s.speciesId] || 0) + sh; preyList.push({ id: s.speciesId, share: sh }); } });
+      const berryOn = !!(B && Number(B.bonus) > 0 && monId !== null && monId !== undefined && String(B.pokemonId) === String(monId) && (typeof B.until !== 'number' || B.until > t));
+      return { talent: talent, prey: prey, berry: berryOn ? Number(B.bonus) : 0, talentsRead: !!T, preyList: preyList };
+    }
+    return { eff, lvAdv, xpFor, statsOf, wildOf, movesOf, pokemon, killSim, dayAt, rank, speedOf, talentShare, dmgFrom, xpOfKill, simInput, tmOf, dexStars, dexShare, dailyBonus: dailyBonus, vipBonus: cfg.vipXpBonus === undefined ? 0.5 : cfg.vipXpBonus };
   }
 
   // The XP bonus a Pokémon gets, without the tipo do dia: 1 + VIP + the rest. The rest is read from the latest kill of the account (its xpBonus.pokemon parts, the

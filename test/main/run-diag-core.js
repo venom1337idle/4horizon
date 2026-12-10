@@ -419,12 +419,14 @@ ok('"Hide character names" does not leave a name in the combat lines either', !/
 }
 // ---------------------------------------------------------------- lang-83: the damage buffs as read (talents, Prey, attack berry) in the LEVELING TOOL section
 {
-  const BU = { talents: { ageSec: 120, types: 18, sent: 18, keyKind: 'TYPE', points: ['GROUND 150', 'ROCK 75'] }, prey: { ageSec: 2760, maxSlots: 3, slots: [{ speciesId: 387, bonus: 'damage', stars: 5, leftSec: 11100, autoRenew: true }, { speciesId: 453, bonus: 'exp', stars: 3, leftSec: -300, autoRenew: false }, { speciesId: null, bonus: null, stars: 0, leftSec: null, autoRenew: false }] },
+  const BU = { talents: { ageSec: 120, types: 18, sent: 18, keyKind: 'TYPE', points: ['GROUND 150', 'ROCK 75'] }, prey: { messages: 13, cards: 5, ageSec: 2760, maxSlots: 3, slots: [{ speciesId: 387, bonus: 'damage', stars: 5, leftSec: 11100, autoRenew: true }, { speciesId: 453, bonus: 'exp', stars: 3, leftSec: -300, autoRenew: false }, { speciesId: null, bonus: null, stars: 0, leftSec: null, autoRenew: false }] },
     berry: { onHunting: true, itemId: 'bot-atk-2', bonus: 0.15, leftSec: 7200 } };
   const rep = run(d => { d.main.roster = [{ n: 2, pokemon: 1, team: 1, buffs: BU }, { n: 3, pokemon: 1, team: 1, buffs: { talents: null, prey: null, berry: null } }]; }).report, line = re => rep.split('\n').find(l => re.test(l)) || '';
   ok('buffs: the talents read, how many types and which have points', line(/check · talents: read 2 min/) === '      check · talents: read 2 min ago · 18 entries sent (keys TYPE), 18 types read, 2 with points (GROUND 150, ROCK 75)', line(/talents: read/));
-  ok('...the Prey: active slots of the max, each with its kind, stars, species, time left (an ended one said so) and auto-renew', line(/check · prey: read/) === '      check · prey: read 46 min ago · 2 of 3 slots active (damage 5★ on 387, ends in 3h 05m, auto-renew on; exp 3★ on 453, ENDED 5 min ago, auto-renew off)', line(/prey: read/));
+  ok('...the Prey: active slots of the max, each with its kind, stars, species, time left (an ended one said so) and auto-renew', line(/check · prey: read/) === '      check · prey: read 46 min ago (13 Prey messages since the start) · Prey cards 5 · 2 of 3 slots active (damage 5★ on 387, ends in 3h 05m, auto-renew on; exp 3★ on 453, ENDED 5 min ago, auto-renew off)', line(/prey: read/));
   ok('...the attack berry: item, bonus, on the Pokémon hunting, time left', line(/check · attack berry: bot/) === '      check · attack berry: bot-atk-2 +15% on the Pokémon hunting, ends in 2h 00m', line(/attack berry: bot/));
+  const kept = run(d => { d.main.roster = [{ n: 1, pokemon: 1, team: 1, buffs: { talents: { saved: true, ageSec: 7200, types: 1, sent: 1, keyKind: 'TYPE', points: ['ROCK 10'] }, prey: null, berry: null } }]; }).report;
+  ok('...talents kept from an earlier start: said so', /check · talents: kept from an earlier start, read 2 h ago · 1 entries sent/.test(kept), kept.split('\n').find(l => /talents:/.test(l)));
   ok('...nothing read: says where to open it in the game; no berry: none', /check · talents: not read since the app started \(open Talentos in the game\)/.test(rep) && /check · prey: not read since the app started \(open Prey in the game\)/.test(rep) && /check · attack berry: none/.test(rep));
 }
 

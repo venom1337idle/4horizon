@@ -182,4 +182,26 @@ ok('fast: 20 rankings in under 2 s', Date.now() - t0 < 2000, Date.now() - t0);
   const at = (h, m) => new Date(2026, 11, 8, h, m).getTime(), sl = LV.evenSlot;
   ok('the even-hour slots of the clock: 00:00-01:59, 02:00-03:59... (14:00 and 15:59 one slot, 16:00 the next, 23:59 and the next day\'s 00:00 two)', sl(at(14, 0)) === sl(at(15, 59)) && sl(at(16, 0)) !== sl(at(15, 59)) && sl(at(23, 59)) !== sl(new Date(2026, 11, 9, 0, 0).getTime()) && sl(at(1, 0)) === sl(at(0, 0)), [sl(at(14, 0)), sl(at(16, 0))]);
 }
+// lang-83: the damage buffs (the game's cv(): talent of the move's type, Prey damage on the wild species, attack berry)
+{
+  ok('talents: 75 points a tier, 3 / 5 / 8 / 12% when full, a tier partly filled counts its share (max 28%)', near(M.talentShare(0), 0) && near(M.talentShare(75), 0.03) && near(M.talentShare(150), 0.08) && near(M.talentShare(112.5), 0.055) && near(M.talentShare(300), 0.28) && near(M.talentShare(999), 0.28),
+    [M.talentShare(75), M.talentShare(150), M.talentShare(300)]);
+  const T0 = 1796000000000, R0 = { talents: { at: T0, points: { GROUND: 150, ROCK: 0 } }, prey: { slots: [{ speciesId: 449, bonus: 'damage', stars: 9, until: T0 + 1000 }, { speciesId: 46, bonus: 'damage', stars: 5, until: T0 - 1 }, { speciesId: 27, bonus: 'exp', stars: 10, until: T0 + 1000 }] },
+    berry: { pokemonId: 'p1', bonus: 0.15, until: T0 + 1000 } };
+  const d = M.dmgFrom(R0, 'p1', T0);
+  ok('dmgFrom: the talents by type (0 points left out), a damage Prey still on (+2% a star: 9 stars = 18%), the berry on its Pokémon', near(d.talent.GROUND, 0.08) && !('ROCK' in d.talent) && near(d.prey[449], 0.18) && d.berry === 0.15 && d.talentsRead && d.preyList.length === 1, d);
+  ok('...an ended Prey and a Prey of another kind do not count (owner: stop at the end time)', !(46 in d.prey) && !(27 in d.prey), d.prey);
+  ok('...the berry of another Pokémon, or ended: 0; no talents read: said so', M.dmgFrom(R0, 'p2', T0).berry === 0 && M.dmgFrom(R0, 'p1', T0 + 2000).berry === 0 && M.dmgFrom({}, 'p1', T0).talentsRead === false);
+  const me = M.pokemon({ speciesId: 260, level: 677, stats: CARD }), wl0 = M.wildOf(449);
+  const plain = M.killSim(me, wl0, 3600, 60), buffed = M.killSim(me, wl0, 3600, 60, { talent: {}, prey: {}, berry: 0.5 }, 449);
+  ok('the quick estimate: a +50% berry makes the hits a kill fewer (or the same when it already one-shots)', buffed.hpk <= plain.hpk && (plain.hpk === 1 || buffed.hpk < plain.hpk), [plain, buffed]);
+  const mt = me.moves[0].type, t1 = M.killSim(me, wl0, 3600, 60, { talent: { [mt]: 0.28 }, prey: { 449: 0.2 }, berry: 0 }, 449), t2 = M.killSim(me, wl0, 3600, 60, { talent: {}, prey: { 1: 0.2 }, berry: 0 }, 449);
+  ok('...a talent of its moves’ type and a Prey on that species help; a Prey on another species does not', t1.hpk <= plain.hpk && t2.hpk === plain.hpk, [plain.hpk, t1.hpk, t2.hpk]);
+  const h = D.hunts.find(x => x.map && D.maps && D.maps[x.map]);
+  const inp = h ? M.simInput(me, h.id, { speedBonus: 0, talent: { GROUND: 0.08 }, prey: { 449: 0.18 }, berry: 0.15 }) : null;
+  ok('the simulation gets them as the game’s engine has them (fighter.talent / prey / berry)', !inp || (inp.fighter.talent.GROUND === 0.08 && inp.fighter.prey[449] === 0.18 && inp.fighter.berry === 0.15), inp && inp.fighter);
+  const rk0 = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: null, bonus: 1.5, lo: 250, hi: 737 }), rk1 = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: null, bonus: 1.5, lo: 250, hi: 737, dmg: { talent: {}, prey: {}, berry: 1 } });
+  const sum = rk => rk.rows.reduce((a, r) => a + (r.killsH || 0), 0);
+  ok('rank: the buffs reach the ranking (a +100% berry: at least as many kills an hour on every hunt, more in all)', sum(rk1) > sum(rk0) && rk1.rows.every(r => { const o = rk0.rows.find(x => x.id === r.id); return !o || r.killsH >= o.killsH; }), [sum(rk0), sum(rk1)]);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
