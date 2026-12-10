@@ -120,4 +120,36 @@ ok('the check: the session (10 min, 120 kills = 720 kills/h), the Pokémon hunti
   ck.predict && ck.predict.killsH === 700 && ck.predict.sim === true && ck.predict.hunt === 'turtwig', ck);
 R.predict(2, { hunt: 'turtwig', pokemon: 'someone-else', killsH: 1 });
 ok('...the tool’s numbers for another Pokémon than the one hunting are not shown', R.info().find(x => x.n === 2).check.predict === null);
+
+// lang-83, step 1: what changes the damage, read only: the attack berry (character / ready), the talent tree and the Prey slots (sent when the user opens them)
+{
+  const T0 = 1796000000000;
+  ok('nothing read yet: talents and Prey null, the berry not known', (() => { const b = R.buffsOf(R._state[2], T0); return b.talents === null && b.prey === null && b.berry === undefined; })(), R.buffsOf(R._state[2], T0));
+  R.handle(2, 'character', { character: { activePokemonId: act2, berries: { attack: { pokemonId: act2, itemId: 'bot-atk-2', bonus: 0.15, until: T0 + 7200000 }, defense: { pokemonId: act2, itemId: 'bot-def-1', bonus: 0.1, until: T0 } } } }, T0);
+  let b = R.buffsOf(R._state[2], T0);
+  ok('the attack berry: its item, bonus and end, on the Pokémon hunting (the defence berry is not kept)', b.berry && b.berry.itemId === 'bot-atk-2' && b.berry.bonus === 0.15 && b.berry.onHunting === true && b.berry.leftSec === 7200, b.berry);
+  R.handle(2, 'character', { character: { activePokemonId: act2 } }, T0);
+  ok('...a character message without berries keeps it', R.buffsOf(R._state[2], T0).berry && R.buffsOf(R._state[2], T0).berry.bonus === 0.15);
+  R.handle(2, 'character', { character: { berries: { attack: { pokemonId: 'other', itemId: 'bot-atk-1', bonus: 0.1, until: (T0 + 60000) / 1000 } } } }, T0);
+  b = R.buffsOf(R._state[2], T0);
+  ok('...on another Pokémon, an end in seconds read as a time', b.berry.onHunting === false && b.berry.leftSec === 60, b.berry);
+  R.handle(2, 'character', { character: { berries: {} } }, T0);
+  ok('...berries without an attack one: none', R.buffsOf(R._state[2], T0).berry === null);
+  R.handle(2, 'talents', { type: 'talents', points: { GROUND: 150, ROCK: 75, FIRE: 0, 'bad key': 9, WATER: 'x' }, missions: {} }, T0 - 120000);
+  b = R.buffsOf(R._state[2], T0);
+  ok('the talent tree: the points of each type (only type names and numbers), read 2 min ago', b.talents && b.talents.ageSec === 120 && b.talents.types === 3 && b.talents.sent === 5 && b.talents.keyKind === 'TYPE' && b.talents.points.join(',') === 'GROUND 150,ROCK 75', b.talents);
+  R.handle(2, 'prey', { type: 'prey', maxSlots: 3, slots: [
+    { options: [1, 2], speciesId: 387, roll: { bonus: 'damage', stars: 5, expiresAt: T0 + 11100000 }, freeAvailable: false, autoRenew: true },
+    { options: [], speciesId: 453, roll: { bonus: 'exp', stars: 3, expiresAt: T0 - 60000 }, freeAvailable: true, autoRenew: false },
+    { options: [], speciesId: null, roll: null, freeAvailable: true, autoRenew: false }] }, T0);
+  b = R.buffsOf(R._state[2], T0);
+  ok('the Prey slots: species, bonus kind, stars, time left (an ended one below 0), auto-renew; an empty slot has no bonus', b.prey && b.prey.maxSlots === 3 && b.prey.slots.length === 3 &&
+    b.prey.slots[0].bonus === 'damage' && b.prey.slots[0].stars === 5 && b.prey.slots[0].speciesId === 387 && b.prey.slots[0].leftSec === 11100 && b.prey.slots[0].autoRenew === true &&
+    b.prey.slots[1].leftSec === -60 && b.prey.slots[2].bonus === null, b.prey);
+  const gg = R.get(2);
+  ok('...all three go to the window with the roster (for step 2)', gg.talents && gg.talents.points.GROUND === 150 && gg.prey && gg.prey.slots[0].stars === 5 && gg.berry === null, [gg.talents, gg.prey, gg.berry]);
+  ok('...and to the report (info().buffs)', R.info().find(x => x.n === 2).buffs.talents.types === 3);
+  R.handle(2, 'ready', { type: 'ready', character: { activePokemonId: act2, berries: { attack: { pokemonId: act2, itemId: 'bot-atk-3', bonus: 0.15, until: T0 + 1000 } } }, data: {} }, T0);
+  ok('...the berry is read from the login message too', R.buffsOf(R._state[2], T0).berry.itemId === 'bot-atk-3');
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

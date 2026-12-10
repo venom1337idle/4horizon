@@ -357,7 +357,7 @@ function attachReader(wc, account, send) {
     return null;
   }
 
-  const WANTED = new Set(['character', 'inventory', 'hunt-session', 'pokemon-update', 'catch-result', 'party', 'party-leave', 'breeding', 'ready', 'pending', 'dex-stats', 'battle-pass', 'profile-stats']);
+  const WANTED = new Set(['character', 'inventory', 'hunt-session', 'pokemon-update', 'catch-result', 'party', 'party-leave', 'breeding', 'ready', 'pending', 'dex-stats', 'battle-pass', 'profile-stats', 'talents', 'prey']);          // (lang-83: talents and prey: the Leveling tool's damage; the game sends them when the user opens Talentos / Prey)
   // lang-71: the shinies of the account since it was created (shinyall.js): the game's answer when YOU open Perfil, plus what the reader counted since. Nothing is asked of the game.
   let charName = null, shownAll = '';
   const sendAll = () => { try { if (!charName) return; const v = shinyall.view(account, charName); const key = v ? [v.caught, v.balls, v.at].join('|') : ''; if (v && key !== shownAll) { shownAll = key; send(account, { shinyAll: v }); } } catch (e) { diag.error('shinyall', e); } };

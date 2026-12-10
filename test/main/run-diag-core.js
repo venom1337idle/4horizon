@@ -417,5 +417,15 @@ ok('"Hide character names" does not leave a name in the combat lines either', !/
   ok('...no check yet, the switch off: said so', /best-hunt alert: switch OFF · no check yet since the app started \(the first is at the next even hour or day change\)/.test(none), none.split('\n').find(l => /best-hunt/.test(l)));
   ok('...an older window (no alert data): no such line', !/best-hunt alert/.test(run(d => { d.main.roster = []; }).report));
 }
+// ---------------------------------------------------------------- lang-83: the damage buffs as read (talents, Prey, attack berry) in the LEVELING TOOL section
+{
+  const BU = { talents: { ageSec: 120, types: 18, sent: 18, keyKind: 'TYPE', points: ['GROUND 150', 'ROCK 75'] }, prey: { ageSec: 2760, maxSlots: 3, slots: [{ speciesId: 387, bonus: 'damage', stars: 5, leftSec: 11100, autoRenew: true }, { speciesId: 453, bonus: 'exp', stars: 3, leftSec: -300, autoRenew: false }, { speciesId: null, bonus: null, stars: 0, leftSec: null, autoRenew: false }] },
+    berry: { onHunting: true, itemId: 'bot-atk-2', bonus: 0.15, leftSec: 7200 } };
+  const rep = run(d => { d.main.roster = [{ n: 2, pokemon: 1, team: 1, buffs: BU }, { n: 3, pokemon: 1, team: 1, buffs: { talents: null, prey: null, berry: null } }]; }).report, line = re => rep.split('\n').find(l => re.test(l)) || '';
+  ok('buffs: the talents read, how many types and which have points', line(/check · talents: read 2 min/) === '      check · talents: read 2 min ago · 18 entries sent (keys TYPE), 18 types read, 2 with points (GROUND 150, ROCK 75)', line(/talents: read/));
+  ok('...the Prey: active slots of the max, each with its kind, stars, species, time left (an ended one said so) and auto-renew', line(/check · prey: read/) === '      check · prey: read 46 min ago · 2 of 3 slots active (damage 5★ on 387, ends in 3h 05m, auto-renew on; exp 3★ on 453, ENDED 5 min ago, auto-renew off)', line(/prey: read/));
+  ok('...the attack berry: item, bonus, on the Pokémon hunting, time left', line(/check · attack berry: bot/) === '      check · attack berry: bot-atk-2 +15% on the Pokémon hunting, ends in 2h 00m', line(/attack berry: bot/));
+  ok('...nothing read: says where to open it in the game; no berry: none', /check · talents: not read since the app started \(open Talentos in the game\)/.test(rep) && /check · prey: not read since the app started \(open Prey in the game\)/.test(rep) && /check · attack berry: none/.test(rep));
+}
 
 console.log = out; out('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

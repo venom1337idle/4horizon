@@ -5,6 +5,8 @@
 //   - "character": which one is the active (leading) Pokémon
 //   - "kill": the XP the Pokémon got for the kill and its bonuses, apart (xp.pokemon, xpBonus.pokemon: vip, boost, guild...); the tool reads the account's XP bonus
 //     from it. Only one kill every few seconds is read (the others are not even opened).
+//   - lang-83, the damage of the Pokémon (step 1: read and reported only): "character" / "ready" character.berries.attack (the attack berry: which Pokémon, bonus, until);
+//     "talents" (points per type: the game sends it when the user opens the talent tree); "prey" (the Prey slots: species, bonus kind, stars, end, auto-renew).
 // Nothing is sent anywhere: the window asks for one account's list when the tool is open ('roster:get'). Nothing is asked of the game.
 
 'use strict';
@@ -57,6 +59,16 @@ function take(m, p) {
 }
 
 // lang-81: the speed boosts on at a moment ('item', 'event', 'craft')
+// lang-83: a time from the game, in ms (it may come in seconds); null when not set
+const msOf = v => (typeof v === 'number' && isFinite(v) ? (v > 1e12 ? v : v * 1000) : null);
+// lang-83: the attack berry of a character message: undefined = not in this message (keep), null = none
+function berryOf(c) {
+  if (!c || typeof c !== 'object' || c.berries === undefined) return undefined;
+  const a = c.berries && typeof c.berries === 'object' ? c.berries.attack : null;
+  if (!a || typeof a !== 'object') return null;
+  return { pokemonId: a.pokemonId != null ? String(a.pokemonId).slice(0, 40) : null, itemId: typeof a.itemId === 'string' ? a.itemId.slice(0, 40) : null, bonus: num(a.bonus) || 0, until: msOf(a.until) };
+}
+const TALENT_TYPE = /^[A-Z]{3,10}$/;
 const speedNames = (st, t) => Object.keys(st.speedUntil || {}).filter(k => st.speedUntil[k] > t).sort();
 function handle(account, type, msg, now) {
   if (!msg || typeof msg !== 'object') return;
@@ -71,6 +83,19 @@ function handle(account, type, msg, now) {
     st.session = { huntId: typeof s.huntId === 'string' ? s.huntId.slice(0, 60) : null, gold: num(s.gold), kills: num(s.kills), party: st.party, elapsedMs: num(s.elapsedMs), startedAt: num(s.startedAt), speedTime: speedTime, at: t };
     return;
   }
+  // lang-83: the talent tree (points per type) and the Prey slots, as the game sends them when the user opens those windows
+  if (type === 'talents') {
+    const p = msg.points && typeof msg.points === 'object' ? msg.points : null; if (!p) return;
+    const points = {}; Object.keys(p).slice(0, 30).forEach(k => { const v = num(p[k]); if (TALENT_TYPE.test(k) && v !== undefined && v >= 0) points[k] = Math.min(10000, Math.round(v)); });
+    st.talents = { at: t, points: points, sent: Object.keys(p).length, keyKind: Object.keys(p).length ? (/^[A-Z]+$/.test(Object.keys(p)[0]) ? 'TYPE' : /^[a-z]+$/.test(Object.keys(p)[0]) ? 'type' : 'other') : null }; return;          // (sent / keyKind: for the report, in case the game's keys are not what we expect)
+  }
+  if (type === 'prey') {
+    if (!Array.isArray(msg.slots)) return;
+    st.prey = { at: t, maxSlots: num(msg.maxSlots) === undefined ? null : msg.maxSlots, slots: msg.slots.slice(0, 10).map(s => { const r = s && s.roll && typeof s.roll === 'object' ? s.roll : null;
+      return { speciesId: s && num(s.speciesId) !== undefined ? s.speciesId : null, bonus: r && typeof r.bonus === 'string' ? r.bonus.slice(0, 20) : null, stars: r ? (num(r.stars) || 0) : 0, until: r ? msOf(r.expiresAt) : null, autoRenew: !!(s && s.autoRenew) }; }) };
+    return;
+  }
+  if (type === 'character' || type === 'ready') { const b = berryOf(msg.character); if (b !== undefined) st.berry = b; }          // (lang-83: the attack berry)
   if (type === 'party' || type === 'party-leave') { const p = type === 'party' ? msg.party : null, mem = p && Array.isArray(p.members) ? p.members.filter(m => m && m.withParty !== false) : []; st.party = Math.max(1, mem.length); return; }
   if (type === 'character') { const c = msg.character; if (c && c.activePokemonId != null) st.activeId = String(c.activePokemonId); if (c && typeof c.goldenAmuletUntil === 'number') st.amuletUntil = c.goldenAmuletUntil > 1e12 ? c.goldenAmuletUntil : c.goldenAmuletUntil * 1000;
     // lang-81: the speed boosts (walking only): the item, the event, the profession's craft
@@ -195,7 +220,9 @@ function get(account, q) {
   return { pokemon: list.map(m => Object.assign({}, m)), activeId: st.activeId, readyAt: st.readyAt, kill: st.kill ? Object.assign({}, st.kill) : null, total: all.length, others: rest.length,
     dex: Object.assign({}, st.dex), bestiary: Object.assign({}, st.bestiary), gym: Object.assign({}, st.gym), activeMon: activeMon,
     fights: fightsOut(st),          // lang-81: the measured fights (the Leveling tool)
-    session: st.session ? { huntId: st.session.huntId, kills: st.session.kills, elapsedMs: st.session.elapsedMs, party: st.session.party, speedTime: Object.assign({}, st.session.speedTime) } : null, speedNow: speedNames(st, Date.now()), party: st.party || 1 };          // (lang-83: the party now: the best-hunt alert skips an account in a party)
+    session: st.session ? { huntId: st.session.huntId, kills: st.session.kills, elapsedMs: st.session.elapsedMs, party: st.session.party, speedTime: Object.assign({}, st.session.speedTime) } : null, speedNow: speedNames(st, Date.now()), party: st.party || 1,
+    talents: st.talents ? { at: st.talents.at, points: Object.assign({}, st.talents.points) } : null, prey: st.prey ? { at: st.prey.at, maxSlots: st.prey.maxSlots, slots: st.prey.slots.map(s => Object.assign({}, s)) } : null,
+    berry: st.berry ? Object.assign({}, st.berry) : null };          // (lang-83: what changes the damage: the talents, the Prey, the attack berry)          // (lang-83: the party now: the best-hunt alert skips an account in a party)
 }
 
 // lang-82: the Leveling tool's own numbers for the hunt an account is on and the Pokémon hunting (the window sends them), for the Diagnostics check
@@ -215,6 +242,13 @@ function checkOf(st) {
     kill: k ? { xp: k.xp, bonus: k.bonus, typeDay: k.typeDay, bestiary: k.bestiary, gym: k.gym, speciesId: k.speciesId, hunt: k.huntId || null, ageSec: Math.round((Date.now() - k.at) / 1000) } : null,
     predict: P && m && P.pokemon === String(m.id) ? Object.assign({ ageSec: Math.round((Date.now() - P.at) / 1000) }, P) : null };
 }
+// lang-83: the damage buffs as read (for the Diagnostics check): the talents (types with points), the Prey slots (kind, stars, time left, auto-renew), the attack berry
+function buffsOf(st, now) {
+  const t = now === undefined ? Date.now() : now, left = u => (typeof u === 'number' ? Math.round((u - t) / 1000) : null), T = st.talents, PR = st.prey, B = st.berry;
+  return { talents: T ? { ageSec: Math.round((t - T.at) / 1000), types: Object.keys(T.points).length, sent: T.sent, keyKind: T.keyKind, points: Object.keys(T.points).filter(k => T.points[k] > 0).sort((a, b) => T.points[b] - T.points[a]).map(k => k + ' ' + T.points[k]) } : null,
+    prey: PR ? { ageSec: Math.round((t - PR.at) / 1000), maxSlots: PR.maxSlots, slots: PR.slots.map(s => ({ speciesId: s.speciesId, bonus: s.bonus, stars: s.stars, leftSec: left(s.until), autoRenew: s.autoRenew })) } : null,
+    berry: B === undefined ? undefined : B ? { onHunting: !!(st.activeId && B.pokemonId === st.activeId), itemId: B.itemId, bonus: B.bonus, leftSec: left(B.until) } : null };
+}
 function info() {
   return Object.keys(accounts).map(n => { const st = accounts[n], list = Object.keys(st.mons).map(k => st.mons[k]);
     return { n: Number(n), pokemon: list.length, team: list.filter(m => m.slot !== null && m.slot !== undefined).length, withGrowth: list.filter(m => m.growth).length, withQuality: list.filter(m => m.quality !== undefined).length,
@@ -226,7 +260,7 @@ function info() {
         // lang-82: each move's average damage, crit share and type multiplier, and each wild species' HP (median), for the check of the damage model
         damage: Object.keys(f.moves).slice(0, 10).map(k => { const x = f.moves[k]; return k + ' ' + Math.round(x.dmg / Math.max(1, x.n)) + ' (' + x.n + ' hits, crit ' + Math.round(x.crit / Math.max(1, x.n) * 100) + '%, ×' + (Math.round(x.eff / Math.max(1, x.n) * 100) / 100) + ')'; }),
         hp: Object.keys(f.species).slice(0, 6).map(k => k + ': ' + (f.species[k].hp.length ? Math.round(med(f.species[k].hp)) + ' HP (' + f.species[k].hp.length + ')' : '?')) })),
-      hitShape: st.hitShape, check: checkOf(st) };
+      hitShape: st.hitShape, check: checkOf(st), buffs: buffsOf(st) };
   });
 }
 
@@ -258,4 +292,4 @@ function init() {
   electron.ipcMain.handle('roster:predict', (e, n, p) => { if (ours(e)) predict(Number(n), p); return null; });          // lang-82: the Leveling tool's numbers, for Diagnostics
 }
 
-module.exports = { init, handle, kill, wantKill, get, info, fight, predict, findPokemon, coinsCheck, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); } };
+module.exports = { init, handle, kill, wantKill, get, info, fight, predict, findPokemon, coinsCheck, buffsOf, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); } };
