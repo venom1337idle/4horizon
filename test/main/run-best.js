@@ -38,4 +38,26 @@ const m = last();
 expect('...and builds up again: best 120, one shiny, 3 seen', m.bestIV.iv === 120 && m.shinyCaptured === 1 && m.catchesSeen === 3, m);
 feed({ type: 'catch-result', success: false });
 expect('a failed catch changes nothing', last().catchesSeen === 3);
+
+// lang-83: an EMPTY session message (the game sends one now and then, then the same session again) keeps the bests; another hunt with the same start time does not
+const R = require(file);
+feed({ type: 'hunt-session', session: null }); feed(session(2, 5));
+feed(catchMsg(61, 1.0, false));
+expect('an empty session, then the same one again: the bests are kept (120, one shiny, 4 seen)', last().bestIV.iv === 120 && last().shinyCaptured === 1 && last().catchesSeen === 4, last());
+expect('...counted for the report: 1 new session, 1 empty message ignored', R.catchInfo()[4].newSession === 1 && R.catchInfo()[4].emptyIgnored === 1, R.catchInfo()[4]);
+// a restart of 4horizon while the game's session goes on: the bests come back (saved in best-catch.json), and the dashboard is told at once
+R._catchFlush(); R._catchForget();
+const sent2 = []; let h2;
+attachReader({ debugger: { attach() {}, sendCommand: async () => {}, on(e, f) { h2 = f; } }, isDestroyed: () => false, once() {}, on() {}, executeJavaScript: async () => '' }, 4, (a, d) => sent2.push(d));
+const feed2 = o => h2({}, 'Network.webSocketFrameReceived', { response: { payloadData: JSON.stringify(o) } });
+feed2(session(2, 9));
+const back = sent2.filter(d => d.bestIV !== undefined).pop() || {};
+expect('after a restart, the same session: the best catch, shinies and count come back with the session message', back.bestIV && back.bestIV.iv === 120 && back.shinyCaptured === 1 && back.catchesSeen === 4 && back.recentCatches.length === 4, back);
+expect('...counted as restored', R.catchInfo()[4].restored === 1, R.catchInfo()[4]);
+R._catchFlush(); R._catchForget();
+const sent3 = []; let h3;
+attachReader({ debugger: { attach() {}, sendCommand: async () => {}, on(e, f) { h3 = f; } }, isDestroyed: () => false, once() {}, on() {}, executeJavaScript: async () => '' }, 4, (a, d) => sent3.push(d));
+h3({}, 'Network.webSocketFrameReceived', { response: { payloadData: JSON.stringify(session(3, 0)) } });
+expect('...after a restart on ANOTHER session: nothing old comes back', !sent3.some(d => d.bestIV), sent3.filter(d => d.bestIV));
+try { require('fs').unlinkSync(R._catchPath()); } catch (e) {}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -176,6 +176,22 @@ try {
 }
 
 // Starts listening to one game panel. "send(account, data)" passes numbers on to the app.
+// lang-83: the best catch, the latest captures and the shiny / capture counts of each account's hunt session are kept in best-catch.json (the user-data folder),
+// tied to the game's session (its hunt and start time), so a restart of 4horizon finds them again while the game's session goes on. Saved a few seconds after a change.
+let catchFile = null, catchStore = null, catchTimer = null;
+const catchInfo = {};          // account -> { newSession, emptyIgnored, restored }: how often the best catch was reset or kept, for the Diagnostics report
+const catchPath = () => catchFile || (catchFile = (() => { try { return require('./datadir').file('best-catch.json'); } catch (e) { return path.join(__dirname, 'best-catch.json'); } })());
+function catchAll() {
+  if (catchStore) return catchStore;
+  try { catchStore = JSON.parse(fs.readFileSync(catchPath(), 'utf8')); } catch (e) { catchStore = null; }
+  if (!catchStore || typeof catchStore !== 'object' || Array.isArray(catchStore)) catchStore = {};
+  return catchStore;
+}
+function catchFlush() { if (catchTimer) { clearTimeout(catchTimer); catchTimer = null; } try { fs.writeFileSync(catchPath(), JSON.stringify(catchAll())); } catch (e) {} }
+function catchSave(account, rec) { catchAll()[account] = rec; if (!catchTimer) { catchTimer = setTimeout(catchFlush, 3000); if (catchTimer.unref) catchTimer.unref(); } }
+try { diag.catchKeepFrom = () => JSON.parse(JSON.stringify(catchInfo)); } catch (e) {}          // (the report asks for it: diag.js cannot require this file, it is required by it)
+try { if (app && app.on) app.on('before-quit', () => { if (catchTimer) catchFlush(); }); } catch (e) {}
+
 function attachReader(wc, account, send) {
   try { tidy.attach(account, wc); } catch (e) { diag.error('tidy', e); }
   try { savedAccounts.registerGuest(account, wc); } catch (e) { diag.error('savedAccounts', e); }
@@ -201,7 +217,8 @@ function attachReader(wc, account, send) {
   // what this reader remembers about its account
   const ballIds = ['poke-ball', 'great-ball', 'ultra-ball', 'master-ball'];
   let activePokemonId = null;
-  let startedAt = null;
+  let startedAt = null, sessionHunt = null, catchesChecked = false;          // (lang-83: the session as the game tells them apart: its hunt and its start time)
+  const cInfo = catchInfo[account] = catchInfo[account] || { newSession: 0, emptyIgnored: 0, restored: 0 };
   let catchSeq = 0;
   let autoBallId = null, shinyBallId = null, lastItems = null;
   const stockOf = id => (id && lastItems) ? (Number(lastItems[id]) || 0) : undefined;
@@ -296,8 +313,19 @@ function attachReader(wc, account, send) {
 
     if (type === 'hunt-session') {
       const s = msg.session || {};
-      if (startedAt !== null && s.startedAt !== startedAt) { recent = []; best = { iv: null, q: null, s: null }; shinyTotal = 0; catchTotal = 0; }   // a new hunt: forget old captures
-      startedAt = s.startedAt;
+      // lang-83: a new session (another hunt or another start time, as the game itself tells them apart) forgets the old captures; an EMPTY session message
+      // (the game sends one now and then, and the same session again right after) changes nothing; the first session seen after a start gets back what was saved for it
+      let catchNews = false;
+      if (!msg.session) cInfo.emptyIgnored++;
+      else {
+        if (!catchesChecked) { catchesChecked = true; const sv = catchAll()[account];
+          if (startedAt === null && sv && sv.huntId === s.huntId && sv.startedAt === s.startedAt && sv.best) {
+            recent = Array.isArray(sv.recent) ? sv.recent.slice(0, 60) : []; best = { iv: sv.best.iv || null, q: sv.best.q || null, s: sv.best.s || null }; shinyTotal = Number(sv.shinyTotal) || 0; catchTotal = Number(sv.catchTotal) || 0;
+            cInfo.restored++; catchNews = true; } }
+        if (startedAt !== null && (s.startedAt !== startedAt || s.huntId !== sessionHunt)) { recent = []; best = { iv: null, q: null, s: null }; shinyTotal = 0; catchTotal = 0; cInfo.newSession++; catchNews = true; }
+        startedAt = s.startedAt; sessionHunt = s.huntId;
+        if (catchNews) catchSave(account, { huntId: sessionHunt, startedAt: startedAt, best: best, recent: recent, shinyTotal: shinyTotal, catchTotal: catchTotal });
+      }
       const secs = Math.floor((s.elapsedMs || 0) / 1000);
       const hours = (s.elapsedMs || 0) / 3600000;
       const supplies = (s.ballCost || 0) + (s.potionCost || 0);
@@ -322,6 +350,7 @@ function attachReader(wc, account, send) {
         out.xpH = Math.round((s.xp || 0) / hours);
         out.killsH = Math.round((s.kills || 0) / hours / partySize);
       }
+      if (catchNews) Object.assign(out, catchSummary());          // (lang-83: the best catch kept or forgotten: the dashboard is told now, not at the next capture)
       return out;
     }
 
@@ -352,6 +381,7 @@ function attachReader(wc, account, send) {
       if (!best.iv || c.iv > best.iv.iv) best.iv = c;
       if (!best.q || c.quality * 1000 + c.iv / 1000 > best.q.quality * 1000 + best.q.iv / 1000) best.q = c;
       if (!best.s || c.score > best.s.score) best.s = c;
+      if (startedAt !== null) catchSave(account, { huntId: sessionHunt, startedAt: startedAt, best: best, recent: recent, shinyTotal: shinyTotal, catchTotal: catchTotal });          // (lang-83)
       return Object.assign(catchSummary(), { catchEvent: recent[0], catchSeq: ++catchSeq });
     }
     return null;
@@ -409,7 +439,7 @@ function attachReader(wc, account, send) {
   });
 }
 
-module.exports = { attachReader, loadItems, loadSpecies, loadHunts };
+module.exports = { attachReader, loadItems, loadSpecies, loadHunts, catchInfo: () => JSON.parse(JSON.stringify(catchInfo)), _catchFlush: catchFlush, _catchForget: () => { catchStore = null; }, _catchPath: catchPath };
 
 
 

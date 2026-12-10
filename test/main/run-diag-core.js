@@ -430,4 +430,10 @@ ok('"Hide character names" does not leave a name in the combat lines either', !/
   ok('...nothing read: says where to open it in the game; no berry: none', /check · talents: not read since the app started \(open Talentos in the game\)/.test(rep) && /check · prey: not read since the app started \(open Prey in the game\)/.test(rep) && /check · attack berry: none/.test(rep));
 }
 
+// lang-83: the best catch of the session: how often it was reset, kept or found again after a start (under each account of the dashboard)
+{
+  const rep = run(d => { d.main.catchKeep = { 1: { newSession: 2, emptyIgnored: 5, restored: 1 } }; }).report;
+  ok('best catch of the session: resets (new session), empty session messages ignored, restored after a start', /\n      best catch of the session: reset 2 times \(a new session\) · empty session messages ignored 5 · restored after a start 1\n/.test(rep), rep.split('\n').filter(l => /best catch of/.test(l)));
+  ok('...an older app (no such data): no line', !/best catch of the session/.test(run(d => { delete d.main.catchKeep; }).report));
+}
 console.log = out; out('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

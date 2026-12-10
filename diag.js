@@ -512,6 +512,7 @@ function collect() {
   try { out.shinyAll = require('./shinyall').info(); } catch (e) { out.shinyAll = undefined; }          // lang-71: the shinies of all time (Perfil): which accounts have them, how old, counted since
   try { out.streamer = require('./streamer').info(); } catch (e) { out.streamer = undefined; }          // lang-71: Streamer mode
   try { out.clean = require('./clean').info(); } catch (e) { out.clean = undefined; }          // lang-73: the clean mini screens (which panels are minis, and have their rules)
+  try { out.catchKeep = typeof module.exports.catchKeepFrom === 'function' ? module.exports.catchKeepFrom() : undefined; } catch (e) { out.catchKeep = undefined; }          // lang-83: how often each account's best catch was reset, kept or restored
   try { out.roster = require('./roster').info(); } catch (e) { out.roster = undefined; }          // lang-79: the Pokémon of each account for the Leveling tool (counts only), and the kinds of the kill's XP fields
   try { out.light = require('./light').info(); } catch (e) { out.light = undefined; }          // lang-70: Light mode, and whether each panel got reduced motion
   try { out.gpu = require('./gpu').info(); } catch (e) { out.gpu = undefined; }          // 1.0.7: the graphics cards (maker, name, driver), the one in use, acceleration on or off
