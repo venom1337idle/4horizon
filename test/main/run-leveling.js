@@ -34,7 +34,7 @@ const G = (() => {
   function rank(me, daily, lo, hi) { const res = [];
     for (const h of D.hunts) { if (h.level > hi || h.level < lo) continue;
       let tms = 0, hpk = 0; for (const id of h.ids) { const r = killSim(me, wildOf(id)); tms += r.ms; hpk += r.hpk; }
-      tms /= h.ids.length; hpk /= h.ids.length; const isD = daily.includes(h.type);
+      tms /= h.ids.length; hpk /= h.ids.length; const isD = h.ids.some(id => sp(id).types.some(t => daily.includes(t)));          // (lang-83: the tipo do dia on the Pokémon's types, as the game counts it; the guide had the hunt's type)
       res.push({ n: h.name, L: h.level, d: isD, hpk: hpk, xph: 3.6e6 / tms * xpFor(h.level) * 1.76 * (isD ? 1.25 : 1) * 1.384 }); }
     res.sort((a, b) => b.xph - a.xph); return res; }
   return { sp, rank, eff, xpFor };
@@ -43,11 +43,12 @@ const G = (() => {
 // the guide's example: Swampert Lv 677 with the stats of its card, the hunts of Lv 250 to 737, XP bonus x1.76
 const CARD = { hp: 3345, atk: 3045, def: 2695, spa: 2432, spd: 2450, spe: 2509 };
 const ref = G.rank({ sp: G.sp(260), L: 677, types: ['WATER', 'GROUND'], o: CARD }, ['GROUND', 'FLYING'], 250, 737);
+const dayHunt = (hid, types) => D.hunts.find(h => h.id === hid).ids.some(id => D.species[id].t.some(t => types.indexOf(t) >= 0));          // (lang-83: a hunt of the day = one of its Pokémon has one of the day's types)
 const mine = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND', 'FLYING'], bonus: 1.76, lo: 250, hi: 737, walk: 4000, killRate: LV.KILL_RATE });          // (the guide's own walk and kill-rate correction: lang-81 no longer uses them by default)
 ok('the guide\u2019s example (Swampert Lv 677, its card\u2019s stats): the same hunts as the guide\u2019s own code, in the same order', ref.length > 5 && ref.map(r => r.n).join('|') === mine.rows.map(r => r.name).join('|'), [ref.map(r => r.n), mine.rows.map(r => r.name)]);
 // (lang-82: the moves are now the game's own list and a kill's XP is rounded down at each bonus, as the game does: close to the guide, not equal)
 ok('...with about the same XP an hour (within 2%) and hits per kill (within 0.1)', ref.every((r, i) => near(mine.rows[i].xph, r.xph, r.xph * 0.02) && near(mine.rows[i].hpk, r.hpk, 0.1)), ref.map((r, i) => [r.n, r.xph, mine.rows[i].xph, r.hpk, mine.rows[i].hpk]));
-ok('...its best hunts: the daily-type list holds only hunts of the day\u2019s types, the other list none of them, both from the best down', mine.daily.length > 0 && mine.daily.every(r => ['GROUND', 'FLYING'].indexOf(r.type) >= 0) && mine.other.every(r => !r.daily) && mine.rows.every((r, i, a) => i === 0 || a[i - 1].xph >= r.xph), [mine.daily, mine.other.length]);
+ok('...its best hunts: the daily-type list holds only hunts of the day\u2019s types, the other list none of them, both from the best down', mine.daily.length > 0 && mine.daily.every(r => dayHunt(r.id, ['GROUND', 'FLYING'])) && mine.other.every(r => !dayHunt(r.id, ['GROUND', 'FLYING']) && !r.daily) && mine.rows.every((r, i, a) => i === 0 || a[i - 1].xph >= r.xph), [mine.daily, mine.other.length]);
 
 // ---- the pieces
 ok('type: x2 is 2.5, x4 is 5.5 (Water on Fire, Water on Fire/Rock)', near(M.eff('WATER', ['FIRE']), 2.5) && near(M.eff('WATER', ['FIRE', 'ROCK']), 5.5), [M.eff('WATER', ['FIRE']), M.eff('WATER', ['FIRE', 'ROCK'])]);
@@ -90,7 +91,7 @@ ok('...Sunday is Dark, Steel, Fairy', M.dayAt(Date.parse('2026-12-13T12:00:00Z')
 const a = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND'], bonus: 1.5 }), b = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND'], bonus: 1 });
 const c = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: null, bonus: 1 });
 ok('the XP bonus multiplies every hunt\u2019s XP an hour (x1.5 against x1, the XP of a kill rounded down), and not the kills an hour', a.rows.every(r => { const q = b.rows.find(x => x.id === r.id); return near(r.xph / q.xph, 1.5, 2e-3) && r.killsH === q.killsH; }));
-ok('...the tipo do dia adds +25% to the hunts of the day\u2019s types only', b.rows.every(r => { const q = c.rows.find(x => x.id === r.id); return near(r.xph / q.xph, r.type === 'GROUND' ? 1.25 : 1, 2e-3); }));
+ok('...the tipo do dia adds +25% to the hunts whose Pok\u00e9mon have one of the day\u2019s types (either of its two), only to them', b.rows.every(r => { const q = c.rows.find(x => x.id === r.id); return near(r.xph / q.xph, dayHunt(r.id, ['GROUND']) ? 1.25 : 1, 2e-3); }));
 ok('...without the tipo do dia: no daily list, the other list has the best 10', c.daily.length === 0 && c.other.length === Math.min(10, c.rows.length) && c.rows.every(r => !r.daily));
 ok('...XP an hour = kills an hour x XP of a kill (rounded down)', c.rows.every(r => near(r.xph, r.killsH * Math.floor(Math.round(M.xpFor(r.level))), r.xph * 0.6 / r.killsH)));
 ok('a species that is not in the data: no result, no error', M.rank({ speciesId: 99999, level: 10 }) === null);
@@ -203,5 +204,15 @@ ok('fast: 20 rankings in under 2 s', Date.now() - t0 < 2000, Date.now() - t0);
   const rk0 = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: null, bonus: 1.5, lo: 250, hi: 737 }), rk1 = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: null, bonus: 1.5, lo: 250, hi: 737, dmg: { talent: {}, prey: {}, berry: 1 } });
   const sum = rk => rk.rows.reduce((a, r) => a + (r.killsH || 0), 0);
   ok('rank: the buffs reach the ranking (a +100% berry: at least as many kills an hour on every hunt, more in all)', sum(rk1) > sum(rk0) && rk1.rows.every(r => { const o = rk0.rows.find(x => x.id === r.id); return !o || r.killsH >= o.killsH; }), [sum(rk0), sum(rk1)]);
+}
+// lang-83 (owner, 2026-12-11): the tipo do dia counts on either type of the Pokémon, not on the hunt's own type (Mina de Aço dos Bronzor: a STEEL hunt, Bronzor Steel/Psychic)
+{
+  const H = D.hunts.find(h => h.ids.length === 1 && D.species[h.ids[0]] && D.species[h.ids[0]].t.length === 2 && D.species[h.ids[0]].t.indexOf(h.type) >= 0), other = H && D.species[H.ids[0]].t.find(t => t !== H.type);
+  ok('(the fixture has a hunt of a two-type Pokémon)', !!H, null);
+  if (H) {
+    const lv = Math.max(H.level, 50), on = M.rank({ speciesId: 260, level: lv, stats: CARD }, { daily: [other], bonus: 1, lo: 0, hi: 2000 }), off = M.rank({ speciesId: 260, level: lv, stats: CARD }, { daily: null, bonus: 1, lo: 0, hi: 2000 });
+    const a1 = on.rows.find(r => r.id === H.id), a0 = off.rows.find(r => r.id === H.id);
+    ok('a day of the Pokémon’s OTHER type (' + other + ', the hunt is ' + H.type + '): the hunt is a daily-type hunt, +25% XP', a1 && a1.daily && a0 && near(a1.xph / a0.xph, 1.25, 3e-3), [a1 && a1.daily, a1 && a0 && a1.xph / a0.xph]);
+  }
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

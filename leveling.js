@@ -75,9 +75,10 @@
       return { perKill: per / h.ids.length, gold: gold / h.ids.length };
     }
     // one item in a hunt: its chance a kill and how many drop a kill on average (a hunt of several species: each species as often)
-    function dropOf(h, idx) {
+    // lb (lang-83): the loot-chance factor of each species (the tipo do dia's +25% on a daily-type species), 1 when not given
+    function dropOf(h, idx, lb) {
       let chance = 0, per = 0, any = false;
-      for (const id of h.ids) { const sp = D.species[id]; for (const d of (sp && sp.d) || []) if (d[0] === idx) { any = true; chance += d[1] / 1e5; per += d[1] / 1e5 * (d[2] + d[3]) / 2; } }
+      for (const id of h.ids) { const sp = D.species[id], f = lb ? lb(id) : 1; for (const d of (sp && sp.d) || []) if (d[0] === idx) { any = true; chance += d[1] / 1e5 * f; per += d[1] / 1e5 * (d[2] + d[3]) / 2 * f; } }
       return any ? { chance: chance / h.ids.length, per: per / h.ids.length } : null;
     }
     const tmById = {}, tmByMove = {};
@@ -255,31 +256,35 @@
       const dayTypes = Array.isArray(opts.daily) ? opts.daily : null, bonus = Number(opts.bonus) > 0 ? Number(opts.bonus) : 1, only = opts.speciesBonus && typeof opts.speciesBonus === 'object' ? opts.speciesBonus : {};
       const walk = Number(opts.walk) > 0 ? Number(opts.walk) : WALK_MS, krate = Number(opts.killRate) > 0 ? Number(opts.killRate) : 1;          // (the quick estimate's walk between kills, speed boosts in it)
       const dm = opts.dmg && typeof opts.dmg === 'object' ? opts.dmg : null;          // (lang-83: the damage buffs, see killSim)
+      // lang-83 (owner, 2026-12-11; the game: "+25% de XP e +25% de loot em Pokémon do tipo …", decided on each kill): the tipo do dia counts on a POKÉMON whose
+      // types include one of the day's, not on the hunt's single type (Mina de Aço dos Bronzor is a STEEL hunt, its Bronzor is Steel/Psychic: daily on a Psychic day)
+      const spDaily = id => !!dayTypes && !!D.species[id] && D.species[id].t.some(x => dayTypes.indexOf(x) >= 0), lootOf = id => (spDaily(id) ? 1 + dailyLoot : 1);
       const dex = opts.dex && typeof opts.dex === 'object' ? opts.dex : {}, gym = opts.gym && typeof opts.gym === 'object' ? opts.gym : {}, sim = opts.sim && typeof opts.sim === 'object' ? opts.sim : {};
       const rows = [];
       for (const h of D.hunts) {
         if (h.level < lo || h.level > hi || !Array.isArray(h.ids) || !h.ids.length) continue;
         if (typeof opts.maxUnlock === 'number' && (h.unlock || h.level) > opts.maxUnlock) continue;
-        const drop = byItem ? dropOf(h, idx) : null;
+        const drop = byItem ? dropOf(h, idx, lootOf) : null;          // (the tipo do dia's loot chance already in it, species by species)
+        const dailyShare = h.ids.filter(spDaily).length / h.ids.length, isDaily = dailyShare > 0;
         if (byItem && !drop) continue;
         let tms = 0, hpk = 0, out = false;
         const S = sim[h.id] && sim[h.id].killsH > 0 ? sim[h.id] : null;
         if (S) { tms = 3.6e6 / S.killsH * h.ids.length; hpk = S.hpk * h.ids.length; }
         else for (const id of h.ids) { const w = wildOf(id), r = w ? killSim(me, w, walk, undefined, dm, id) : null; if (!r) { out = true; break; } tms += r.ms; hpk += r.hpk; }
         if (out && !byItem) continue;
-        if (out) { const isD = !!dayTypes && dayTypes.indexOf(h.type) >= 0, lb = isD ? 1 + dailyLoot : 1;          // (with an item: out of reach, still listed)
-          rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isD, hpk: null, killsH: 0, xpKill: Math.round(xpFor(h.level)), extra: 0, xph: 0, reach: false, goldH: 0, capturesH: 0, goldKill: 0,
-            itemChance: drop.chance * lb, itemPerKill: drop.per * lb, itemH: 0 });
+        if (out) {          // (with an item: out of reach, still listed)
+          rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isDaily, hpk: null, killsH: 0, xpKill: Math.round(xpFor(h.level)), extra: 0, xph: 0, reach: false, goldH: 0, capturesH: 0, goldKill: 0,
+            itemChance: drop.chance, itemPerKill: drop.per, itemH: 0 });
           continue; }
         tms /= h.ids.length; hpk /= h.ids.length;
-        const isDaily = !!dayTypes && dayTypes.indexOf(h.type) >= 0, killsH = 3.6e6 / tms * (S ? 1 : krate), xpKill = xpFor(h.level);
+        const killsH = 3.6e6 / tms * (S ? 1 : krate), xpKill = xpFor(h.level);
         const extra = h.ids.reduce((s, id) => s + (Number(only[id]) > 0 ? Number(only[id]) : 0), 0) / h.ids.length;
         const spXp = id => xpFor((D.species[id] && D.species[id].h) || h.level);          // (lang-82: the game counts the XP by the species' own level)
-        const gain = h.ids.reduce((s, id) => s + xpOfKill(spXp(id), bonus + (Number(only[id]) > 0 ? Number(only[id]) : 0), isDaily ? dailyBonus : 0, Number(dex[id]) || 0, Number(gym[id]) || 0), 0) / h.ids.length;
+        const gain = h.ids.reduce((s, id) => s + xpOfKill(spXp(id), bonus + (Number(only[id]) > 0 ? Number(only[id]) : 0), spDaily(id) ? dailyBonus : 0, Number(dex[id]) || 0, Number(gym[id]) || 0), 0) / h.ids.length;
         rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isDaily, hpk: Math.round(hpk * 100) / 100, killsH: Math.round(killsH),
           xpKill: Math.round(xpKill), extra: extra, gain: gain, xph: killsH * gain, reach: true, sim: !!S });
-        if (drop) { const lb = isDaily ? 1 + dailyLoot : 1, r = rows[rows.length - 1]; r.itemChance = drop.chance * lb; r.itemPerKill = drop.per * lb; r.itemH = killsH * drop.per * lb; }
-        { const r = rows[rows.length - 1], cap = captureOf(h, ballId, catchOnly), goldKill = (h.coins || 0) * (1 + coinBonus) + (h.loot || 0) * (isDaily ? 1 + dailyLoot : 1) + cap.gold;
+        if (drop) { const r = rows[rows.length - 1]; r.itemChance = drop.chance; r.itemPerKill = drop.per; r.itemH = killsH * drop.per; }
+        { const r = rows[rows.length - 1], cap = captureOf(h, ballId, catchOnly), goldKill = (h.coins || 0) * (1 + coinBonus) + (h.loot || 0) * (1 + dailyLoot * dailyShare) + cap.gold;          // (a hunt's loot is the average of its species: the daily ones' share gets the +25%)
           r.goldKill = goldKill; r.goldH = killsH * goldKill; r.capturesH = killsH * cap.perKill; }
       }
       const key = byItem && opts.sort === 'item' ? 'itemH' : (gold ? 'goldH' : 'xph');
