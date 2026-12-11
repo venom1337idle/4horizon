@@ -14,6 +14,8 @@ const look = p => p.evaluate(() => ({ simple: ui.simple, solo: ui.solo, shown: [
 (async () => {
   const b = await chromium.launch();
   let p = await open(b, { extraInit: STUB, w: 1400, h: 900 });
+  const pills = await p.evaluate(() => Array.from(document.querySelectorAll('#accBtns [data-panel]')).map(e => e.title));
+  ok('each account button of the top bar names its shortcut: "\u2026 \u00b7 Show or hide this game screen \u00b7 Ctrl+N switches to it"', pills.length === 4 && pills.every((x, i) => new RegExp(' \\u00b7 Show or hide this game screen \\u00b7 Ctrl\\+' + (i + 1) + ' switches to it$').test(x)), pills);
   ok('the window listens for the screen keys', await p.evaluate(() => typeof window.__scr === 'function'));
   let v = await look(p);
   ok('at first: the 4 screens, nothing expanded', !v.simple && v.solo === null && v.shown === '1234', v);
@@ -53,6 +55,8 @@ const look = p => p.evaluate(() => ({ simple: ui.simple, solo: ui.solo, shown: [
   p = await open(b, { extraInit: STUB, w: 1400, h: 900, lang: 'pt-BR' });
   const pt = await p.evaluate(() => document.querySelector('#panel1 .ex').title);
   ok('in Portuguese: the expand button says its shortcut too', pt === 'Expandir: mostrar s\u00f3 este painel (Ctrl+1)', pt);
+  const ptPill = await p.evaluate(() => document.querySelector('#accBtns [data-panel="2"]').title);
+  ok('...and the account buttons of the top bar (owner, 2026-12-11): "\u2026 \u00b7 Ctrl+2 troca para ela"', /^.+ \u00b7 Mostrar ou ocultar esta tela do jogo \u00b7 Ctrl\+2 troca para ela$/.test(ptPill), ptPill);
   await p.context().close();
   await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();

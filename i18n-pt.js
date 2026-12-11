@@ -904,6 +904,7 @@
     "You are already hunting there: {name}": "Você já está caçando lá: {name}",
     "Zoom in": "Aumentar zoom",
     "Zoom out": "Diminuir zoom",
+    "{key} switches to it": "{key} troca para ela",
     "{n} game panels: the window is loading again…": "{n} painéis do jogo: a janela está recarregando…",
     "{n} things 4horizon needs were not found. See the Report tab (GAME CHECK)": "{n} coisas que o 4horizon usa não foram encontradas. Veja a aba Relatório (GAME CHECK)",
     "{ok} fine · {warn} to look at · {fail} failed · {unknown} cannot tell yet": "{ok} ok · {warn} para olhar · {fail} com falha · {unknown} ainda sem resposta",

@@ -186,6 +186,7 @@ EXACT = {
   'Accounts': 'Contas',
   'Settings': 'Configurações',
   'Show or hide this game screen': 'Mostrar ou ocultar esta tela do jogo',
+  '{key} switches to it': '{key} troca para ela',
   'Zoom in': 'Aumentar zoom',
   'Zoom out': 'Diminuir zoom',
   'Click to go back to 100%': 'Clique para voltar a 100%',

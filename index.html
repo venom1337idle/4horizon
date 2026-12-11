@@ -705,7 +705,7 @@
       const box = document.getElementById('accBtns');
       let html = '';
       for (let n = 1; n <= PANELS; n++) {
-        html += '<button class="pill' + (isShown(n) ? ' on' : '') + '" data-panel="' + n + '" style="--c:' + COLORS[n - 1] + '" title="' + esc(labelOf(n)) + ' \u00b7 ' + t('Show or hide this game screen') + '">' +
+        html += '<button class="pill' + (isShown(n) ? ' on' : '') + '" data-panel="' + n + '" style="--c:' + COLORS[n - 1] + '" title="' + esc(labelOf(n)) + ' \u00b7 ' + t('Show or hide this game screen') + ' \u00b7 ' + t('{key} switches to it', { key: (/Mac/.test(navigator.platform) ? '\u2318' : 'Ctrl+') + n }) + '">' +          // (owner, 2026-12-11: the keyboard shortcut in the tooltip)
                 '<span class="dot"></span><span class="lbl">' + esc(labelOf(n)) + '</span></button>';
       }
       if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
