@@ -7,6 +7,8 @@
 //     from it. Only one kill every few seconds is read (the others are not even opened).
 //   - lang-83, the damage of the Pokémon (step 1: read and reported only): "character" / "ready" character.berries.attack (the attack berry: which Pokémon, bonus, until);
 //     "talents" (points per type: the game sends it when the user opens the talent tree); "prey" (the Prey slots: species, bonus kind, stars, end, auto-renew).
+//   - lang-85, the catch buffs (Gold mode's captures): "character" / "ready" catchBoostUntil (the catch boost item), craftCatchUntil (the profession's craft),
+//     fixedBonuses.catchMastery (the guild's Catch Mastery skill level: +0.5% a level) and fixedBonuses.toyCatch (the toys' share per type).
 // Nothing is sent anywhere: the window asks for one account's list when the tool is open ('roster:get'). Nothing is asked of the game.
 
 'use strict';
@@ -68,6 +70,19 @@ function berryOf(c) {
   if (!a || typeof a !== 'object') return null;
   return { pokemonId: a.pokemonId != null ? String(a.pokemonId).slice(0, 40) : null, itemId: typeof a.itemId === 'string' ? a.itemId.slice(0, 40) : null, bonus: num(a.bonus) || 0, until: msOf(a.until) };
 }
+// lang-85: the catch buffs of a character message (Gold mode and the report). A field not in this message is kept; null = off / none.
+function catchOf(st, c) {
+  if (!c || typeof c !== 'object') return;
+  const C = st.catchB || (st.catchB = {});
+  [['boost', 'catchBoostUntil'], ['craft', 'craftCatchUntil']].forEach(([k, f]) => { if (c[f] !== undefined) C[k] = c[f] === null ? null : msOf(c[f]); });
+  const fb = c.fixedBonuses;
+  if (fb === undefined) return;
+  const o = fb && typeof fb === 'object' ? fb : {};
+  C.mastery = num(o.catchMastery) === undefined ? null : o.catchMastery;
+  const toy = {}, tc = o.toyCatch && typeof o.toyCatch === 'object' ? o.toyCatch : {};
+  Object.keys(tc).slice(0, 30).forEach(k => { const v = num(tc[k]); if (/^[A-Za-z-]{2,16}$/.test(k) && v !== undefined) toy[k] = v; });
+  C.toy = toy;
+}
 const TALENT_TYPE = /^[A-Z]{3,10}$/;
 // lang-83: the talents are kept in talents.json (the user-data folder) by character id: the game sends them only when Talentos is opened, so they are known again
 // after a restart. Only type names and point counts are kept. The Prey cards: item 'prey-card', in the items and in the game's bound list (for the report).
@@ -104,7 +119,7 @@ function handle(account, type, msg, now) {
     const same = prev && prev.startedAt !== undefined && prev.startedAt === num(s.startedAt) && prev.huntId === s.huntId;
     const speedTime = same ? prev.speedTime : {}, key = speedNames(st, t).join('+');
     if (same && prev.at) { const dt = Math.min(120000, Math.max(0, t - prev.at)); speedTime[key] = (speedTime[key] || 0) + dt; }
-    st.session = { huntId: typeof s.huntId === 'string' ? s.huntId.slice(0, 60) : null, gold: num(s.gold), kills: num(s.kills), party: st.party, elapsedMs: num(s.elapsedMs), startedAt: num(s.startedAt), speedTime: speedTime, at: t };
+    st.session = { huntId: typeof s.huntId === 'string' ? s.huntId.slice(0, 60) : null, gold: num(s.gold), kills: num(s.kills), captures: num(s.captures), party: st.party, elapsedMs: num(s.elapsedMs), startedAt: num(s.startedAt), speedTime: speedTime, at: t };          // (lang-85: captures, for the catch check)
     return;
   }
   // lang-83: the talent tree (points per type) and the Prey slots, as the game sends them when the user opens those windows
@@ -122,7 +137,7 @@ function handle(account, type, msg, now) {
       return { speciesId: s && num(s.speciesId) !== undefined ? s.speciesId : null, bonus: r && typeof r.bonus === 'string' ? r.bonus.slice(0, 20) : null, stars: r ? (num(r.stars) || 0) : 0, until: r ? msOf(r.expiresAt) : null, autoRenew: !!(s && s.autoRenew) }; }) };
     return;
   }
-  if (type === 'character' || type === 'ready') { charSeen(st, msg.character); const b = berryOf(msg.character); if (b !== undefined) st.berry = b; }          // (lang-83: the character's id (its saved talents) and the attack berry)
+  if (type === 'character' || type === 'ready') { charSeen(st, msg.character); const b = berryOf(msg.character); if (b !== undefined) st.berry = b; catchOf(st, msg.character); }          // (lang-83: the character's id (its saved talents) and the attack berry; lang-85: the catch buffs)
   if (type === 'inventory') { st.preyCards = cardsIn(msg.items) + cardsIn(msg.boundItems); return; }
   if (type === 'ready' && (msg.inventory || msg.boundItems)) st.preyCards = cardsIn(msg.inventory) + cardsIn(msg.boundItems);
   if (type === 'party' || type === 'party-leave') { const p = type === 'party' ? msg.party : null, mem = p && Array.isArray(p.members) ? p.members.filter(m => m && m.withParty !== false) : []; st.party = Math.max(1, mem.length); return; }
@@ -251,7 +266,8 @@ function get(account, q) {
     fights: fightsOut(st),          // lang-81: the measured fights (the Leveling tool)
     session: st.session ? { huntId: st.session.huntId, kills: st.session.kills, elapsedMs: st.session.elapsedMs, party: st.session.party, speedTime: Object.assign({}, st.session.speedTime) } : null, speedNow: speedNames(st, Date.now()), party: st.party || 1,
     talents: st.talents ? { at: st.talents.at, points: Object.assign({}, st.talents.points) } : null, prey: st.prey ? { at: st.prey.at, maxSlots: st.prey.maxSlots, slots: st.prey.slots.map(s => Object.assign({}, s)) } : null,
-    berry: st.berry ? Object.assign({}, st.berry) : null };          // (lang-83: what changes the damage: the talents, the Prey, the attack berry)          // (lang-83: the party now: the best-hunt alert skips an account in a party)
+    berry: st.berry ? Object.assign({}, st.berry) : null,
+    catchB: st.catchB ? { boost: st.catchB.boost, craft: st.catchB.craft, mastery: st.catchB.mastery, toy: st.catchB.toy ? Object.assign({}, st.catchB.toy) : undefined } : null };          // (lang-85: the catch buffs, for Gold mode's captures) (lang-83: what changes the damage: the talents, the Prey, the attack berry)          // (lang-83: the party now: the best-hunt alert skips an account in a party)
 }
 
 // lang-82: the Leveling tool's own numbers for the hunt an account is on and the Pokémon hunting (the window sends them), for the Diagnostics check
@@ -259,14 +275,17 @@ function predict(account, p) {
   if (!p || typeof p !== 'object' || !Number.isInteger(account) || account < 1 || account > 4) return;
   const n = v => (typeof v === 'number' && isFinite(v) ? v : null);
   state(account).predict = { at: Date.now(), hunt: typeof p.hunt === 'string' ? p.hunt.slice(0, 60) : null, pokemon: typeof p.pokemon === 'string' ? p.pokemon.slice(0, 40) : null, level: n(p.level),
-    killsH: n(p.killsH), hpk: n(p.hpk), xpKill: n(p.xpKill), xph: n(p.xph), sim: !!p.sim, speed: n(p.speed) };
+    killsH: n(p.killsH), hpk: n(p.hpk), xpKill: n(p.xpKill), xph: n(p.xph), sim: !!p.sim, speed: n(p.speed),
+    capturesH: n(p.capturesH), ball: typeof p.ball === 'string' ? p.ball.slice(0, 30) : null };          // (lang-85: the tool's captures an hour on that hunt, no catch buffs, with this ball (null: auto-catch off))
 }
 // lang-82: what the Diagnostics report needs to check the Leveling tool against the game: the session, the Pokémon hunting (as the model sees it),
 // the latest kill's XP with every part, and the tool's prediction. Game numbers only (no names).
 function checkOf(st) {
   const s = st.session, m = st.activeId ? st.mons[st.activeId] : null, k = st.kill, P = st.predict;
   return { session: s ? { hunt: s.huntId, minutes: s.elapsedMs ? Math.round(s.elapsedMs / 6000) / 10 : null, kills: s.kills === undefined ? null : s.kills, party: s.party || 1,
-      killsH: s.kills && s.elapsedMs ? Math.round(s.kills / s.elapsedMs * 3.6e6) : null, speed: Object.keys(s.speedTime || {}).map(key => (key || 'none') + ' ' + Math.round(s.speedTime[key] / 6000) / 10 + ' min') } : null,
+      killsH: s.kills && s.elapsedMs ? Math.round(s.kills / s.elapsedMs * 3.6e6) : null,
+      captures: s.captures === undefined ? null : s.captures, capturesH: s.captures !== undefined && s.elapsedMs ? Math.round(s.captures / s.elapsedMs * 3.6e7) / 10 : null,          // (lang-85)
+      speed: Object.keys(s.speedTime || {}).map(key => (key || 'none') + ' ' + Math.round(s.speedTime[key] / 6000) / 10 + ' min') } : null,
     pokemon: m ? { id: m.id, speciesId: m.speciesId, level: m.level, quality: m.quality, growth: m.growth || null, shiny: !!m.shiny, tms: m.tms || [] } : null,
     kill: k ? { xp: k.xp, bonus: k.bonus, typeDay: k.typeDay, bestiary: k.bestiary, gym: k.gym, speciesId: k.speciesId, hunt: k.huntId || null, ageSec: Math.round((Date.now() - k.at) / 1000) } : null,
     predict: P && m && P.pokemon === String(m.id) ? Object.assign({ ageSec: Math.round((Date.now() - P.at) / 1000) }, P) : null };
@@ -276,7 +295,14 @@ function buffsOf(st, now) {
   const t = now === undefined ? Date.now() : now, left = u => (typeof u === 'number' ? Math.round((u - t) / 1000) : null), T = st.talents, PR = st.prey, B = st.berry;
   return { talents: T ? { saved: !!T.saved, ageSec: Math.round((t - T.at) / 1000), types: Object.keys(T.points).length, sent: T.sent, keyKind: T.keyKind, points: Object.keys(T.points).filter(k => T.points[k] > 0).sort((a, b) => T.points[b] - T.points[a]).map(k => k + ' ' + T.points[k]) } : null,
     prey: PR ? { messages: st.preyN || 0, cards: st.preyCards === undefined ? null : st.preyCards, ageSec: Math.round((t - PR.at) / 1000), maxSlots: PR.maxSlots, slots: PR.slots.map(s => ({ speciesId: s.speciesId, bonus: s.bonus, stars: s.stars, leftSec: left(s.until), autoRenew: s.autoRenew })) } : null,
-    berry: B === undefined ? undefined : B ? { onHunting: !!(st.activeId && B.pokemonId === st.activeId), itemId: B.itemId, bonus: B.bonus, leftSec: left(B.until) } : null };
+    berry: B === undefined ? undefined : B ? { onHunting: !!(st.activeId && B.pokemonId === st.activeId), itemId: B.itemId, bonus: B.bonus, leftSec: left(B.until) } : null,
+    catch: catchBuffsOf(st, t, left) };
+}
+// lang-85: the catch buffs as read: undefined = not known yet (no character message with that field), null = off / none; the Prey slots whose bonus is catch
+function catchBuffsOf(st, t, left) {
+  const C = st.catchB || {}, at = v => (v === undefined ? undefined : v === null ? null : left(v));
+  return { boost: at(C.boost), craft: at(C.craft), mastery: C.mastery, toy: C.toy ? Object.assign({}, C.toy) : undefined,
+    prey: st.prey ? st.prey.slots.filter(s => s.bonus === 'catch').map(s => ({ speciesId: s.speciesId, stars: s.stars, leftSec: left(s.until) })) : null };
 }
 function info() {
   return Object.keys(accounts).map(n => { const st = accounts[n], list = Object.keys(st.mons).map(k => st.mons[k]);

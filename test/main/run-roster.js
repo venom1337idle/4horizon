@@ -171,4 +171,34 @@ ok('...the tool’s numbers for another Pokémon than the one hunting are not sh
   ok('...talents read before the character was known are saved once it is', (() => { try { return JSON.parse(fs.readFileSync(R._talentFile(), 'utf8'))['char-C'].points.FIRE === 5; } catch (e) { return false; } })());
   try { fs.unlinkSync(R._talentFile()); } catch (e) {}
 }
+// lang-85, step 1: the catch buffs, read only: the catch boost, the craft catch, the toys and the catch mastery (character / ready), Prey Captura, the guild's catch skill
+{
+  const T0 = 1796000000000;
+  R._reset(); R.handle(3, 'party-leave', {});
+  let c = R.buffsOf(R._state[3], T0).catch;
+  ok('catch buffs: nothing read yet: every one not known, Prey not read', c.boost === undefined && c.craft === undefined && c.toy === undefined && c.mastery === undefined && c.prey === null, c);
+  R.handle(3, 'character', { character: { catchBoostUntil: T0 + 4800000, craftCatchUntil: null, fixedBonuses: { catchMastery: 0.02, toyCatch: { GRASS: 0.0125, WATER: 0.005, 'bad key!': 1, FIRE: 'x' }, lootFactor: 1 } } }, T0);
+  c = R.buffsOf(R._state[3], T0).catch;
+  ok('...the catch boost ends in 80 min, the craft catch off, the catch mastery and the toys per type (only type names and numbers)', c.boost === 4800 && c.craft === null && c.mastery === 0.02 && JSON.stringify(c.toy) === '{"GRASS":0.0125,"WATER":0.005}', c);
+  R.handle(3, 'character', { character: { activePokemonId: 'x' } }, T0);
+  ok('...a character message without those fields keeps them', R.buffsOf(R._state[3], T0).catch.boost === 4800 && R.buffsOf(R._state[3], T0).catch.mastery === 0.02);
+  R.handle(3, 'ready', { type: 'ready', character: { catchBoostUntil: (T0 - 60000) / 1000, fixedBonuses: {} } }, T0);
+  c = R.buffsOf(R._state[3], T0).catch;
+  ok('...the login message too: an end in seconds, already past; no mastery, no toys', c.boost === -60 && c.mastery === null && JSON.stringify(c.toy) === '{}', c);
+  R.handle(3, 'prey', { type: 'prey', maxSlots: 3, slots: [{ speciesId: 374, roll: { bonus: 'catch', stars: 6, expiresAt: T0 + 3600000 }, autoRenew: true }, { speciesId: 387, roll: { bonus: 'damage', stars: 5, expiresAt: T0 } }] }, T0);
+  c = R.buffsOf(R._state[3], T0).catch;
+  ok('Prey Captura: only the catch slots, with species, stars and time left', c.prey.length === 1 && c.prey[0].speciesId === 374 && c.prey[0].stars === 6 && c.prey[0].leftSec === 3600, c.prey);
+  ok('...and in the report (info().buffs.catch)', R.info().find(x => x.n === 3).buffs.catch.prey.length === 1);
+  R.handle(3, 'character', { character: { catchBoostUntil: T0 + 600000, fixedBonuses: { catchMastery: 3, toyCatch: { ROCK: 0.015 } } } }, T0);
+  const g3 = R.get(3);
+  ok('the catch buffs go to the window with the roster (Gold mode): the boost’s end, the guild Catch Mastery level, the toys; Prey with the Prey slots', g3.catchB && g3.catchB.boost === T0 + 600000 && g3.catchB.mastery === 3 && g3.catchB.toy.ROCK === 0.015 && g3.prey.slots[0].bonus === 'catch', [g3.catchB, g3.prey]);
+  R.handle(3, 'guild', { type: 'guild', guild: { name: 'Secret', skills: { catch: 8 } } }, T0);
+  ok('the guild message is not read (its level comes as catchMastery with the character)', R._state[3].guild === undefined && R.buffsOf(R._state[3], T0).catch.mastery === 3);
+  // the measured captures of the session against the tool's captures an hour
+  R.handle(3, 'hunt-session', { session: { huntId: 'hippopotas', kills: 600, captures: 12, elapsedMs: 1800000, gold: 1 } }, T0);
+  R.handle(3, 'character', { character: { activePokemonId: 'm3' } }, T0); R._state[3].mons.m3 = { id: 'm3', speciesId: 260, level: 600 };
+  R.predict(3, { hunt: 'hippopotas', pokemon: 'm3', killsH: 1200, capturesH: 23.6, ball: 'great-ball' });
+  const ck = R.info().find(x => x.n === 3).check;
+  ok('the check: the session’s captures (12 in 30 min = 24 /h) and the tool’s captures an hour with its ball', ck.session.captures === 12 && ck.session.capturesH === 24 && ck.predict.capturesH === 23.6 && ck.predict.ball === 'great-ball', [ck.session, ck.predict]);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

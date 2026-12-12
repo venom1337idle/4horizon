@@ -105,6 +105,11 @@ EXACT = {
   'Talents ({list})': 'Talentos ({list})',
   'Prey {name} +{p}%': 'Prey {name} +{p}%',
   'talents not read yet': 'talentos ainda não lidos',
+  # lang-85: the catch buffs counted in Gold mode's captures (the tooltip of Capts / h)
+  'Catch Potion +{p}%': 'Poção de Captura +{p}%',
+  'Guild +{p}%': 'Guilda +{p}%',
+  'Toys ({list})': 'Brinquedos ({list})',
+  'Catch buffs counted: {list}': 'Bônus de captura contados: {list}',
   'Damage: {list}': 'Dano: {list}',
   'Prey (damage) on a Pokémon of this hunt: +{p}% damage on it': 'Prey (Dano) num Pokémon desta hunt: +{p}% de dano nele',
   'damage': 'dano',

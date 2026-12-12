@@ -60,19 +60,37 @@
     // price: balls a capture = (1 - (1 - p)^N) / p with N = price / ball value (rounded up). A Luxury Ball costs diamonds: $0 of gold.
     const baseCatch = (cfg.capture && cfg.capture.baseCatchChance) || 0.001, balls = {}; (D.balls || []).forEach(b => { balls[b.id] = b; });
     // (lang-79: as the account plays: ballId null = auto-catch off, no captures and no balls; only = the species auto-catch is limited to, the others are not thrown at)
-    function captureOf(h, ballId, only) {
+    // lang-85: cb = the catch buffs (catchFrom): they raise the chance of each throw (the game's: × (1 + guild) × the other buffs), never the Garantia meter
+    function captureOf(h, ballId, only, cb) {
       if (ballId === null) return { perKill: 0, gold: 0 };
       const b = balls[ballId] || balls['ultra-ball']; if (!b) return { perKill: 0, gold: 0 };
-      const p = Math.min(1, baseCatch * (b.catchRate || 1)), cost = b.diamonds ? 0 : (b.price || 0);
+      const cost = b.diamonds ? 0 : (b.price || 0);
       let per = 0, gold = 0;
       h.ids.forEach((id, i) => {
         if (only && only.indexOf(id) < 0) return;
+        const p = Math.min(1, baseCatch * (b.catchRate || 1) * catchMult(cb, id));
         const price = Array.isArray(h.sells) ? Number(h.sells[i]) || 0 : 0;
         if (price <= 0 || !(b.captureValue > 0)) { gold -= cost; return; }
         const n = Math.ceil(price / b.captureValue), ballsEach = (1 - Math.pow(1 - p, n)) / p;
         per += 1 / ballsEach; gold += price / ballsEach - cost;
       });
       return { perKill: per / h.ids.length, gold: gold / h.ids.length };
+    }
+    // lang-85: the catch buffs (the game's capture code: base × ball × (1 + 0.5% a guild Catch Mastery level) × the other buffs). The catch boost item +100%, Prey Captura
+    // +1.5% a star on its species, the toys' share of each of the species' types (the game sends the total per type; a two-type species gets both, a guess) are added up
+    // (the game multiplies two groups of them whose split is in code we do not have: added or multiplied differs by well under 1% here). The craft catch has a timer but
+    // no value in the game's data: not counted. r = the roster as roster.js sends it (catchB, prey).
+    const CATCH = { boost: 1, preyStar: (cfg.prey && cfg.prey.starValue && cfg.prey.starValue.catch) || 0.015, guildLevel: 0.005 };
+    function catchFrom(r, now) {
+      const t = now === undefined ? Date.now() : now, C = (r && r.catchB) || {}, P = r && r.prey, prey = {};
+      if (P && Array.isArray(P.slots)) P.slots.forEach(s => { if (s && s.bonus === 'catch' && s.speciesId !== null && s.speciesId !== undefined && Number(s.stars) > 0 && (typeof s.until !== 'number' || s.until > t)) prey[s.speciesId] = (prey[s.speciesId] || 0) + Number(s.stars) * CATCH.preyStar; });
+      const toy = {}; if (C.toy && typeof C.toy === 'object') Object.keys(C.toy).forEach(k => { const v = Number(C.toy[k]); if (v > 0 && v < 1) toy[k] = v; });
+      return { guild: Number(C.mastery) > 0 ? Math.min(100, Number(C.mastery)) * CATCH.guildLevel : 0, boost: typeof C.boost === 'number' && C.boost > t ? CATCH.boost : 0, toy: toy, prey: prey };
+    }
+    function catchMult(cb, id) {
+      if (!cb) return 1;
+      const sp = D.species[id], toy = sp && cb.toy ? sp.t.reduce((a, x) => a + (Number(cb.toy[x]) || 0), 0) : 0;
+      return (1 + (cb.guild || 0)) * (1 + (cb.boost || 0) + ((cb.prey && Number(cb.prey[id])) || 0) + toy);
     }
     // one item in a hunt: its chance a kill and how many drop a kill on average (a hunt of several species: each species as often)
     // lb (lang-83): the loot-chance factor of each species (the tipo do dia's +25% on a daily-type species), 1 when not given
@@ -247,7 +265,8 @@
     // ids auto-catch is limited to; coinBonus: the share added to the coins, the Golden Amulet 0.2 alone) instead of XP an hour;
     // speciesBonus: { speciesId: share } for the bonuses that count on one species only (Prey: +0.2 on it), added to the shared bonus on that species;
     // lang-82: dex / gym: { speciesId: share }, the bestiary and the gym bonus of each species, each its own step of the XP (see the top);
-    // sim: { huntId: { killsH, hpk } }, the hunts already simulated on their map (field-sim.js): their kills an hour and hits a kill replace the quick estimate }
+    // sim: { huntId: { killsH, hpk } }, the hunts already simulated on their map (field-sim.js): their kills an hour and hits a kill replace the quick estimate;
+    // lang-85: catchB: the catch buffs (catchFrom), in the chance of each throw }
     function rank(p, opts) {
       opts = opts || {};
       const me = p && p.moves ? p : pokemon(p || {}); if (!me) return null;
@@ -284,7 +303,7 @@
         rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isDaily, hpk: Math.round(hpk * 100) / 100, killsH: Math.round(killsH),
           xpKill: Math.round(xpKill), extra: extra, gain: gain, xph: killsH * gain, reach: true, sim: !!S });
         if (drop) { const r = rows[rows.length - 1]; r.itemChance = drop.chance; r.itemPerKill = drop.per; r.itemH = killsH * drop.per; }
-        { const r = rows[rows.length - 1], cap = captureOf(h, ballId, catchOnly), goldKill = (h.coins || 0) * (1 + coinBonus) + (h.loot || 0) * (1 + dailyLoot * dailyShare) + cap.gold;          // (a hunt's loot is the average of its species: the daily ones' share gets the +25%)
+        { const r = rows[rows.length - 1], cap = captureOf(h, ballId, catchOnly, opts.catchB), goldKill = (h.coins || 0) * (1 + coinBonus) + (h.loot || 0) * (1 + dailyLoot * dailyShare) + cap.gold;          // (a hunt's loot is the average of its species: the daily ones' share gets the +25%)
           r.goldKill = goldKill; r.goldH = killsH * goldKill; r.capturesH = killsH * cap.perKill; }
       }
       const key = byItem && opts.sort === 'item' ? 'itemH' : (gold ? 'goldH' : 'xph');
@@ -321,7 +340,7 @@
       const berryOn = !!(B && Number(B.bonus) > 0 && monId !== null && monId !== undefined && String(B.pokemonId) === String(monId) && (typeof B.until !== 'number' || B.until > t));
       return { talent: talent, prey: prey, berry: berryOn ? Number(B.bonus) : 0, talentsRead: !!T, preyList: preyList };
     }
-    return { eff, lvAdv, xpFor, statsOf, wildOf, movesOf, pokemon, killSim, dayAt, rank, speedOf, talentShare, dmgFrom, xpOfKill, simInput, tmOf, dexStars, dexShare, dailyBonus: dailyBonus, vipBonus: cfg.vipXpBonus === undefined ? 0.5 : cfg.vipXpBonus };
+    return { eff, lvAdv, xpFor, statsOf, wildOf, movesOf, pokemon, killSim, dayAt, rank, speedOf, talentShare, dmgFrom, catchFrom, catchMult, xpOfKill, simInput, tmOf, dexStars, dexShare, dailyBonus: dailyBonus, vipBonus: cfg.vipXpBonus === undefined ? 0.5 : cfg.vipXpBonus };
   }
 
   // The XP bonus a Pokémon gets, without the tipo do dia: 1 + VIP + the rest. The rest is read from the latest kill of the account (its xpBonus.pokemon parts, the

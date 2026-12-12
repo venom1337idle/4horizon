@@ -14,6 +14,7 @@ const ROSTERS = {
   3: { activeId: null, readyAt: 0, kill: null, pokemon: [], total: 0, others: 0 }
 };
 const STUB = `window.__lvNoSim = true; window.__go = []; window.__goWait = 0; window.__goAnswer = { ok: true }; __bridgeObject.navHunt = async (n, h) => { window.__go.push([n, h]); await new Promise(r => setTimeout(r, window.__goWait)); return window.__goAnswer; };
+  window.__pred = []; __bridgeObject.rosterPredict = async (n, p) => { window.__pred.push([n, p]); return null; };
   window.__rosters = ${JSON.stringify(ROSTERS)}; window.__asked = []; __bridgeObject.rosterGet = async (n, q) => { window.__asked.push(n); window.__q = q; const r = window.__rosters[n]; return r ? JSON.parse(JSON.stringify(r)) : { pokemon: [], activeId: null, readyAt: 0, kill: null }; };`;
 const wait = (p, ms) => p.waitForTimeout(ms || 250);
 const look = p => p.evaluate(() => {
@@ -56,6 +57,9 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   ok('VIP as the account has it (no switch: the numbers match the account); the XP bonus says +50%, the rest not known before a kill is read', !v.vipSwitch && /^XP bonus: \+50% \(VIP \+50%, Bestiary\) \u00b7 no kill read yet: the other bonuses are not known$/.test(v.bonus), v.bonus);
   ok('the day\u2019s types as icons (Thursday: Ground, Flying; their names on hover) and when the day changes; no switch: both lists are always there', /^Today:Ground=type-icons\/ground\.png,Flying=type-icons\/flying\.png:\(changes at .+\)$/.test(v.day) && !v.dailySwitch, v.day);
   ok('the table: #, Hunt, Lv, Hits / kill, Kills / h, XP / h, and the gold an hour too (dimmed, as the XP is in Gold mode)', v.heads.join('|') === '#|Hunt|Lv|Hits|Kills / h|XP / h|Gold / h' && /^\$[\d.,]+[KM]?$/.test(v.rows[1].cells[6]) && await p.evaluate(() => document.querySelector('#lvOut tbody tr:not(.sec) td:last-child').classList.contains('dim')), [v.heads, v.rows[1]]);
+  { const pr = await p.evaluate(() => window.__pred.filter(x => x[0] === 2).slice(-1)[0]), kh = pr && pr[1].killsH;          // lang-85: the catch check in Diagnostics
+    ok('the tool’s numbers for the hunt the account is on go to Diagnostics with its captures an hour (no catch buffs) and the account’s own auto-catch ball', pr && pr[1].hunt === 'hippopotas' && pr[1].ball === 'great-ball' &&
+      typeof pr[1].capturesH === 'number' && Math.abs(pr[1].capturesH - kh * 0.0015 / (1 - Math.pow(0.9985, 52))) < 0.2, pr); }
   const secs = v.rows.filter(r => r.sec).map(r => r.cells[0]);
   ok('...the daily-type hunts first, then the other hunts', secs.join('|') === 'Daily type|Other hunts' && v.secIcons === 'Ground,Flying' && v.rows[1] && !v.rows[1].sec, [secs, v.secIcons]);
   // the arrows: the next day (Friday: Psychic, Bug, Rock), its tipo do dia section; back to today

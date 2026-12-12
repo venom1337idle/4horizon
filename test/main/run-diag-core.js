@@ -429,6 +429,23 @@ ok('"Hide character names" does not leave a name in the combat lines either', !/
   ok('...talents kept from an earlier start: said so', /check · talents: kept from an earlier start, read 2 h ago · 1 entries sent/.test(kept), kept.split('\n').find(l => /talents:/.test(l)));
   ok('...nothing read: says where to open it in the game; no berry: none', /check · talents: not read since the app started \(open Talentos in the game\)/.test(rep) && /check · prey: not read since the app started \(open Prey in the game\)/.test(rep) && /check · attack berry: none/.test(rep));
 }
+// ---------------------------------------------------------------- lang-85: the catch buffs as read, and the session's captures against the tool's
+{
+  const K = { boost: 4800, craft: null, mastery: 3, toy: { GRASS: 0.0125, WATER: 0.005 }, prey: [{ speciesId: 374, stars: 6, leftSec: 3600 }] };
+  const none = { boost: undefined, craft: undefined, mastery: undefined, toy: undefined, prey: null };
+  const CK = { session: { hunt: 'hippopotas', minutes: 30, kills: 600, killsH: 1200, party: 1, speed: [], captures: 12, capturesH: 24 }, predict: { ageSec: 5, hunt: 'hippopotas', capturesH: 23.6, ball: 'great-ball' } };
+  const rep = run(d => { d.main.roster = [{ n: 2, pokemon: 1, team: 1, check: CK, buffs: { talents: null, prey: null, berry: null, catch: K } }, { n: 3, pokemon: 1, team: 1, check: { session: Object.assign({}, CK.session, { captures: 0, capturesH: 0 }), predict: null }, buffs: { talents: null, prey: null, berry: null, catch: none } },
+    { n: 4, pokemon: 1, team: 1, buffs: { talents: null, prey: null, berry: null, catch: Object.assign({}, none, { boost: -300, prey: [], toy: {}, mastery: null }) } }]; }).report;
+  const lines = re => rep.split('\n').filter(l => re.test(l));
+  ok('catch buffs: the boost and the craft catch (ends / off), Prey Captura with its share, the guild Catch Mastery level with its share, the toys as shares',
+    lines(/check · catch buffs/)[0] === '      check · catch buffs: catch boost ends in 1h 20m · craft catch off · Prey Captura 6★ on 374 (+9%), ends in 1h 00m · guild Catch Mastery level 3 (+1.5%) · toys GRASS +1.25%, WATER +0.5%', lines(/catch buffs/));
+  ok('...nothing read: not known yet, Prey not read',
+    lines(/check · catch buffs/)[1] === '      check · catch buffs: catch boost not known yet · craft catch not known yet · Prey Captura Prey not read · guild Catch Mastery not known yet · toys not known yet', lines(/catch buffs/));
+  ok('...an ended boost, no catch Prey, no guild Catch Mastery, no toys',
+    lines(/check · catch buffs/)[2] === '      check · catch buffs: catch boost ENDED 5 min ago · craft catch not known yet · Prey Captura none · guild Catch Mastery none · toys none', lines(/catch buffs/));
+  ok('captures: the session’s (and an hour) against the tool’s with its ball, catch buffs counted', lines(/check · captures/)[0] === '      check · captures: session 12 (24 /h) · the tool 23.6 /h with great-ball, catch buffs counted', lines(/check · captures/));
+  ok('...the tool not shown yet: said so', lines(/check · captures/)[1] === '      check · captures: session 0 (0 /h) · the tool: not shown yet (open Leveling on this account)', lines(/check · captures/));
+}
 
 // lang-83: the best catch of the session: how often it was reset, kept or found again after a start (under each account of the dashboard)
 {

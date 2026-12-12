@@ -1782,16 +1782,18 @@
         say('lvDmg', parts.length ? esc(t('Damage: {list}', { list: parts.join(' \u00b7 ') })) : ''); }
       { const info = document.getElementById('lvInfo'), tip = t('Talents: the game sends them only when you open the talent tree. Open it once on each account so the tool counts their extra damage (it updates every time you open it). Prey and the attack berry are read by themselves.') + '\n\n' + t('The game\u2019s Hunt Analyzer shows the account\u2019s (trainer) XP. This tool shows the Pok\u00e9mon\u2019s XP, so the numbers are different.');
         if (info.title !== tip) info.title = tip; }
+      const CB = M.catchFrom(r, Date.now());          // lang-85: the catch buffs (Gold mode's captures)
       const boostNow = M.speedOf(r.speedNow), walkMs = LEVELING.WALK_MS / (1 + boostNow), spec = { speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms };
       lvSimFor(M, spec, boostNow, DM);
       let res = null;
-      try { res = M.rank({ speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms }, { walk: walkMs, daily: dailyOn ? dayTypes : null, bonus: bonus.total, speciesBonus: spBonus, dex: dexBonus, gym: gymBonus, sim: lvSim.done(), item: lv.item, sort: lv.sort, goal: lv.goal, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live), catchOnly: lvCatchOnly(live), coinBonus: lvAmulet(live), dmg: DM, maxUnlock: typeof live.level === 'number' ? live.level : undefined }); } catch (e) { uiNote('leveling: ' + (e && e.message)); }          // (maxUnlock: the hunts the trainer cannot enter yet are not listed)
+      try { res = M.rank({ speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms }, { walk: walkMs, daily: dailyOn ? dayTypes : null, bonus: bonus.total, speciesBonus: spBonus, dex: dexBonus, gym: gymBonus, sim: lvSim.done(), item: lv.item, sort: lv.sort, goal: lv.goal, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live), catchOnly: lvCatchOnly(live), coinBonus: lvAmulet(live), dmg: DM, catchB: CB, maxUnlock: typeof live.level === 'number' ? live.level : undefined }); } catch (e) { uiNote('leveling: ' + (e && e.message)); }          // (maxUnlock: the hunts the trainer cannot enter yet are not listed)
       lvItemShow(res); lvGoalShow(); lvCard(mon, L, res);
       if (res) lvSim.want(res.daily.concat(res.other).filter(h => h.reach !== false).map(h => h.id));
       // lang-82: the tool's numbers for the hunt this account is on, with the Pok\u00e9mon hunting at its own level, go to the Diagnostics report (the check)
       { const cur = res && live.huntId && String(lv.id) === String(r.activeId) && !lv.level ? res.rows.find(h => h.id === live.huntId) : null;
         if (cur && cur.reach !== false) lvSim.want([cur.id]);          // (the hunt it is on is simulated too, even when it is not in the lists)
-        if (cur && api.rosterPredict) { const p = { hunt: cur.id, pokemon: String(mon.id), level: L, killsH: cur.killsH, hpk: cur.hpk, xpKill: cur.gain, xph: Math.round(cur.xph), sim: !!cur.sim, speed: boostNow }, j = JSON.stringify(p);
+        if (cur && api.rosterPredict) { const p = { hunt: cur.id, pokemon: String(mon.id), level: L, killsH: cur.killsH, hpk: cur.hpk, xpKill: cur.gain, xph: Math.round(cur.xph), sim: !!cur.sim, speed: boostNow,
+            capturesH: Math.round((cur.capturesH || 0) * 10) / 10, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live) }, j = JSON.stringify(p);          // (lang-85: the tool's captures an hour there, with the catch buffs: the catch check)
           if (lvSim.sent[lv.n] !== j) { lvSim.sent[lv.n] = j; api.rosterPredict(lv.n, p).catch(() => {}); } } }
       { const shown = res ? res.daily.concat(res.other).filter(h => h.reach !== false) : [], done = shown.filter(h => h.sim || h.id in lvSim.res).length;
         // lang-83: the line shows only the work in progress (gone once every hunt is simulated) and each speed boost on now, by name
@@ -1810,7 +1812,14 @@
       const C = [[t('Hits'), t('Hits a kill takes, on average (1 = one shot)'),          // (lang-82, owner: short headings, the meaning in the tooltip)
          h => est(h) + I18N.num(h.hpk, 2), ''], [t('Kills / h'), '', h => est(h) + I18N.int(h.killsH), '']];
       const goldTip = t('Gold an hour: the coins of each kill, the loot sold to the NPC (every drop at its average, Adupoke and Pelo de Eevee left out) and the captures sold, less the balls ({ball}: {price} each)', { ball: ballName, price: money(((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).diamonds ? 0 : (((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).price || 0)) }) + ' ' + (lvAmulet(live) ? t('Solo play: a party is not counted. The Golden Amulet of this account adds +{p}% to the coins.', { p: Math.round(lvAmulet(live) * 100) }) : t('Solo play: a party is not counted, nor a Golden Amulet (this account has none on).'));
-      if (gold) C.push([t('Capts / h'), (ballId === 'none' ? t('Auto-catch is off on this account: no captures, no balls') : t('Pok\u00e9mon caught an hour with auto-catch, one {ball} a kill', { ball: ballName })), h => perH(h.capturesH), ''], [t('XP / h'), '', h => lvM(h.xph), 'dim'],
+      // lang-85: the catch buffs counted in the captures, named in the tooltip (the toys: the share of each type, they count on the Pok\u00e9mon of that type)
+      const catchTip = (() => { const TN = TYPE_NAME(), pv = x => { const v = Math.round(x * 1000) / 10; return Number.isInteger(v) ? String(v) : I18N.num(v, 1); }, spName = id => (HUNT_DATA.species[id] ? HUNT_DATA.species[id].n : '#' + id), L = [];
+        if (CB.boost > 0) L.push(t('Catch Potion +{p}%', { p: pv(CB.boost) }));
+        if (CB.guild > 0) L.push(t('Guild +{p}%', { p: pv(CB.guild) }));
+        const toys = Object.keys(CB.toy).sort((a, b) => CB.toy[b] - CB.toy[a]); if (toys.length) L.push(t('Toys ({list})', { list: toys.map(x => (TN[x] || x) + ' +' + pv(CB.toy[x]) + '%').join(', ') }));
+        Object.keys(CB.prey).forEach(id => L.push(t('Prey {name} +{p}%', { name: spName(id), p: pv(CB.prey[id]) })));
+        return L.length ? ' \u00b7 ' + t('Catch buffs counted: {list}', { list: L.join(', ') }) : ''; })();
+      if (gold) C.push([t('Capts / h'), (ballId === 'none' ? t('Auto-catch is off on this account: no captures, no balls') : t('Pok\u00e9mon caught an hour with auto-catch, one {ball} a kill', { ball: ballName }) + catchTip), h => perH(h.capturesH), ''], [t('XP / h'), '', h => lvM(h.xph), 'dim'],
         [t('Gold / h'), goldTip, h => money(h.goldH), 'xp gold']);
       else C.push([t('XP / h'), '', h => lvM(h.xph), 'xp'], [t('Gold / h'), goldTip, h => money(h.goldH), 'dim']);          // (owner, 2026-12-07: XP mode shows the gold an hour too, as Gold mode shows the XP)
       if (byItem) C.push(['%', t('The chance a kill drops it (with the daily type\u2019s +25% loot chance on the day\u2019s hunts; boosts left out)'), h => chance(h.itemChance), '', true], [t('Items / h'), t('How many an hour: kills an hour \u00d7 chance \u00d7 the average amount'), h => perH(h.itemH), 'xp']);

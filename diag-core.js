@@ -556,12 +556,23 @@
           if (C.pokemon) P('      check · hunting: ' + J(C.pokemon));
           if (C.kill) P('      check · latest kill: ' + J(C.kill));
           P('      check · the tool: ' + (C.predict ? J(C.predict) : 'not shown for this hunt and Pok\u00e9mon yet (open Leveling on this account)'));
+          // lang-85: captures an hour, the session's against the tool's (with the catch buffs on now; a long session or one with party kills is only a rough check)
+          if (C.session && typeof C.session.captures === 'number') P('      check · captures: session ' + C.session.captures + ' (' + (C.session.capturesH === null ? '?' : C.session.capturesH) + ' /h)' +
+            (C.predict && typeof C.predict.capturesH === 'number' ? ' · the tool ' + Math.round(C.predict.capturesH * 10) / 10 + ' /h with ' + (C.predict.ball ? String(C.predict.ball).slice(0, 30) : 'auto-catch off') + ', catch buffs counted' : ' · the tool: not shown yet (open Leveling on this account)'));
         }
         if (x.buffs) {          // lang-83: the damage buffs as read (the talent tree and Prey: sent by the game when the user opens them; the attack berry: with the character)
           const B = x.buffs, s = v => String(v === undefined || v === null ? '?' : v), hm = v => (v >= 3600 ? Math.floor(v / 3600) + 'h ' + String(Math.floor(v % 3600 / 60)).padStart(2, '0') + 'm' : Math.max(1, Math.round(v / 60)) + ' min'), tl = v => (typeof v !== 'number' ? 'no end' : v <= 0 ? 'ENDED ' + hm(-v) + ' ago' : 'ends in ' + hm(v));
           P('      check · talents: ' + (B.talents ? (B.talents.saved ? 'kept from an earlier start, read ' : 'read ') + ago(B.talents.ageSec) + ' \u00b7 ' + num(B.talents.sent) + ' entries sent' + (B.talents.keyKind ? ' (keys ' + String(B.talents.keyKind).slice(0, 6) + ')' : '') + ', ' + num(B.talents.types) + ' types read, ' + B.talents.points.length + ' with points' + (B.talents.points.length ? ' (' + B.talents.points.slice(0, 18).map(v => s(v).slice(0, 16)).join(', ') + ')' : '') : 'not read since the app started (open Talentos in the game)'));
           P('      check · prey: ' + (B.prey ? 'read ' + ago(B.prey.ageSec) + ' (' + num(B.prey.messages) + ' Prey messages since the start) \u00b7 Prey cards ' + (B.prey.cards === null || B.prey.cards === undefined ? '?' : num(B.prey.cards)) + ' \u00b7 ' + B.prey.slots.filter(p => p.bonus).length + ' of ' + s(B.prey.maxSlots) + ' slots active' + (B.prey.slots.filter(p => p.bonus).length ? ' (' + B.prey.slots.filter(p => p.bonus).slice(0, 10).map(p => s(p.bonus).slice(0, 10) + ' ' + num(p.stars) + '\u2605 on ' + s(p.speciesId).slice(0, 6) + ', ' + tl(p.leftSec) + ', auto-renew ' + (p.autoRenew ? 'on' : 'off')).join('; ') + ')' : '') : 'not read since the app started (open Prey in the game)'));
           P('      check · attack berry: ' + (B.berry === undefined ? 'not known yet' : B.berry === null ? 'none' : s(B.berry.itemId).slice(0, 20) + ' +' + Math.round((Number(B.berry.bonus) || 0) * 1000) / 10 + '% on ' + (B.berry.onHunting ? 'the Pok\u00e9mon hunting' : 'another Pok\u00e9mon') + ', ' + tl(B.berry.leftSec)));
+          if (B.catch) {          // lang-85: the catch buffs as read (Gold mode counts them). Sizes from the game's data: boost +100%, Prey +1.5% a star, guild Catch Mastery +0.5% a level, toys as sent (a share)
+            const K = B.catch, onOff = v => (v === undefined ? 'not known yet' : v === null ? 'off' : tl(v)), raw = v => String(Math.round(Number(v) * 1e5) / 1e5);
+            const toyK = K.toy ? Object.keys(K.toy).filter(k => K.toy[k]) : [];
+            P('      check \u00b7 catch buffs: catch boost ' + onOff(K.boost) + ' \u00b7 craft catch ' + onOff(K.craft) +
+              ' \u00b7 Prey Captura ' + (K.prey === null || K.prey === undefined ? 'Prey not read' : K.prey.length ? K.prey.slice(0, 3).map(p => num(p.stars) + '\u2605 on ' + s(p.speciesId).slice(0, 6) + ' (+' + Math.round(num(p.stars) * 15) / 10 + '%), ' + tl(p.leftSec)).join('; ') : 'none') +
+              ' \u00b7 guild Catch Mastery ' + (K.mastery === undefined ? 'not known yet' : K.mastery === null ? 'none' : 'level ' + raw(K.mastery) + ' (+' + Math.round(Number(K.mastery) * 5) / 10 + '%)') +
+              ' \u00b7 toys ' + (K.toy === undefined ? 'not known yet' : toyK.length ? toyK.slice(0, 18).map(k => s(k).slice(0, 16) + ' +' + Math.round(Number(K.toy[k]) * 10000) / 100 + '%').join(', ') : 'none'));
+          }
         }
         if (x.hitShape) P('      a hit message: from ' + String(x.hitShape.from).slice(0, 10) + ', to ' + String(x.hitShape.to).slice(0, 10) + ', amount ' + String(x.hitShape.amount).slice(0, 10) + ', targetHp ' + String(x.hitShape.targetHp).slice(0, 10));
       });

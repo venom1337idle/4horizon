@@ -141,6 +141,19 @@ const onlyH = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', catchOnly: [449]
 ok('...limited to some species: only those are caught (and thrown at); the others as with auto-catch off', near(onlyH.rows.find(r => r.id === 'hippopotas').goldKill, on.goldKill, 1e-9) && onlyX.rows.find(r => r.id === 'hippopotas').capturesH === 0 && near(onlyX.rows.find(r => r.id === 'hippopotas').goldKill, off.goldKill, 1e-9));
 const am = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', coinBonus: 0.2 }).rows.find(r => r.id === 'hippopotas');
 ok('the Golden Amulet: +20% on the coins of a kill (383 -> 459.6), nothing else', near(am.goldKill - on.goldKill, 383 * 0.2, 1e-9), [am.goldKill, on.goldKill]);
+// ---- lang-85: the catch buffs in the chance of each throw (the game: base × ball × (1 + guild Catch Mastery) × the others), never in the Garantia meter
+{
+  const T0 = 1796000000000, RB = { catchB: { boost: T0 + 1000, craft: T0 + 1000, mastery: 3, toy: { GROUND: 0.02, FIRE: 0.5, ROCK: -1 } },
+    prey: { slots: [{ bonus: 'catch', speciesId: 449, stars: 6, until: T0 + 1000 }, { bonus: 'catch', speciesId: 450, stars: 2, until: T0 - 1 }, { bonus: 'damage', speciesId: 449, stars: 5, until: T0 + 1000 }] } };
+  const cb = M.catchFrom(RB, T0);
+  ok('catch buffs: the catch boost +100% while on, the guild Catch Mastery level 3 = +1.5%, the toys per type (a share; odd values left out), Prey Captura +1.5% a star on its species (an ended one and a damage Prey not)',
+    cb.boost === 1 && near(cb.guild, 0.015, 1e-12) && JSON.stringify(cb.toy) === '{"GROUND":0.02,"FIRE":0.5}' && JSON.stringify(Object.keys(cb.prey)) === '["449"]' && near(cb.prey[449], 0.09, 1e-12), cb);
+  ok('...the boost ended: not counted; nothing read: no buff at all', M.catchFrom(RB, T0 + 2000).boost === 0 && (z => z.boost === 0 && z.guild === 0 && !Object.keys(z.toy).length && !Object.keys(z.prey).length)(M.catchFrom({}, T0)));
+  const mult = 1.015 * (1 + 1 + 0.09 + 0.02), pB = 0.002 * mult, eB = (1 - Math.pow(1 - pB, 26)) / pB, bu = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', catchB: cb }).rows.find(r => r.id === 'hippopotas');
+  ok('...in Gold mode: Hippopotas (Ground) with every buff: ' + eB.toFixed(1) + ' Ultra Balls a capture instead of ' + eU.toFixed(1) + ' (the Garantia still sure after 26), captures and gold up',
+    near(M.catchMult(cb, 449), mult, 1e-12) && near(bu.capturesH, bu.killsH / eB, bu.capturesH * 1e-3) && near(bu.goldKill, 383 + hh.loot + 5200 / eB - 200, 1e-6) && bu.capturesH > on.capturesH, [bu.capturesH, on.capturesH, eB]);
+  ok('...a toy of another type does not count on it; no buffs given: as before', near(M.catchMult({ guild: 0, boost: 0, toy: { FIRE: 0.5 }, prey: {} }, 449), 1, 1e-12) && near(M.rank(SW, { daily: null, bonus: 1, goal: 'gold', catchB: M.catchFrom({}, T0) }).rows.find(r => r.id === 'hippopotas').goldKill, on.goldKill, 1e-9));
+}
 // lang-81/82: the quick estimate's walk between kills: 3.6 s, speed boosts divide it
 const oneW = (o) => M.rank({ speciesId: 260, level: 677, stats: CARD }, Object.assign({ daily: null, bonus: 1 }, o || {})).rows.find(r => r.id === 'hippopotas');
 const dflt = oneW(), fast = oneW({ walk: 3600 / 1.5 });
