@@ -14,7 +14,7 @@ def team_out(text):            # lang-40: the team of the Summary is one card pl
 def eggs_out(text):            # lang-44: the incubators are rings now (tested by run-eggs): the card, from its title to the next card, is left out
     ls = text.split('\n'); out = []; skip = False
     for l in ls:
-        if l.startswith('Incubators \u00b7'): skip = True; continue
+        if l.startswith('Incubators \u00b7') or (l == 'Incubators' and not skip): skip = True; continue          # (lang-85: the title alone, its explanation is a tooltip)
         if skip and l.startswith('Latest captures \u00b7'): skip = False
         if not skip: out.append(l)
     return '\n'.join(out)
@@ -26,8 +26,8 @@ def today_out(text):           # lang-47: the day's tracker (tested by run-today
 def today_row_out(text):       # lang-71: the Today row of the Overview: from "Today · <date>" and its explanation to the line under "Hunted" (its number of accounts)
     ls = text.split('\n')
     for i in range(len(ls) - 1):
-        if ls[i].startswith('Today \u00b7 ') and ls[i + 1].startswith('00:00 to now'):
-            for j in range(i + 2, min(len(ls), i + 40)):
+        if ls[i].startswith('Today \u00b7 ') and (ls[i + 1].startswith('00:00 to now') or 'Net gold' in ls[i + 1:i + 4]):          # (lang-85: its explanation is a tooltip now)
+            for j in range(i + 1, min(len(ls), i + 40)):
                 if ls[j] == 'Hunted': return '\n'.join(ls[:i] + ls[j + 2:])
     return text
 def best_card_out(text):       # lang-72: the best catch, the new last line of each card of the all-accounts Summary (after the \u23f1 line; tested by run-summary.js): "Best catch", then "\u2014" or (\u2726) the name, the tier, the IV
@@ -144,6 +144,8 @@ for k in g:
         if part == 'attrs' and k.startswith('dash:'): b = [x for x in b if not (x.startswith('title: Reset the Hunt Analyzer of every account') or x == 'aria-label: Reset the Hunt Analyzer of every account?')]
         if part == 'text' and k.startswith('dash:'): a = lastcatch_row(a); b = lastcatch_row(b)
         if part == 'text' and k.startswith('dash:'): b = today_row_out(b)          # lang-71: the Today row of the Overview (tested by run-today-row.js)
+        if part == 'text' and k.startswith('dash:'): a = a.replace('Per account · click a header to sort, a row to open it in the summary', 'Per account').replace('Incubators · breeding, every account', 'Incubators')          # lang-85 (owner): the card titles' explanations are tooltips now
+        if part == 'attrs' and k.startswith('dash:'): b = [x for x in b if x not in ('title: 00:00 to now · all accounts · counted even while 4horizon is in the tray', 'title: Breeding, every account.', 'title: Click a header to sort, a row to open it in the summary.') and not x.startswith('title: The Pokémon training in the Safari')]          # ...and those tooltips
         if part == 'attrs' and k.startswith('dash:'): b = [x for x in b if not (x.startswith('title: This session: ') or all(_re.match(r'^[^:\n]+: .+$', l) or l.startswith('The shinies encountered') for l in x[len('title: '):].split('\n')) and '\n' in x)]          # lang-71: its tooltips (each account's share) and the shiny line of the cards
         if part == 'attrs' and k.startswith('dash:'): b = [x for x in b if x not in ('aria-label: Hide the top bar', 'title: Hide the top bar (Ctrl+B)', 'aria-label: Show the top bar', 'title: Show the top bar (Ctrl+B)')]          # lang-71: the triangle beside the lock (tested by run-topbar.js)
         if part == 'text' and k.startswith('dash:'): b = '\n'.join(l for l in b.split('\n') if not l.startswith('\u23f1'))          # lang-70: the time left of the auto-catch ball, the new last line of each card (tested by run-balltime.js)

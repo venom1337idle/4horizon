@@ -278,7 +278,7 @@
   .card h2, .card .h { margin: 0 0 12px; display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 700; font-size: 12px; letter-spacing: .1em; color: var(--dim); text-transform: uppercase;
                        padding-bottom: 7px; border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, rgba(227, 192, 107, .38), rgba(227, 192, 107, 0) 70%) 1; }
   .card .h .grow { flex: 1; }
-  .card .h .tipTitle { cursor: help; }                                                       /* lang-76+: a cursor hint on the card titles that carry an explanatory tooltip */
+  .card .h .tipTitle, .th .tipTitle { cursor: help; }                                                       /* lang-76+: a cursor hint on the card titles that carry an explanatory tooltip */
   .card table { width: 100%; border-collapse: collapse; }
   .card th { text-align: left; font-size: 10px; letter-spacing: .12em; color: var(--dim); font-weight: 700; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; text-transform: uppercase; }
   .card td { padding: 8px 7px; border-bottom: 1px solid #141d3a; white-space: nowrap; }
@@ -462,7 +462,7 @@
         <div id="todayRow" class="hidden"></div>
         <div class="kpis" id="kpis"></div>
         <div class="card" id="tableCard">
-          <div class="h"><span>Per account &middot; click a header to sort, a row to open it in the summary</span><span class="grow"></span>
+          <div class="h"><span class="tipTitle" title="Click a header to sort, a row to open it in the summary.">Per account</span><span class="grow"></span>
             <label style="letter-spacing:0;text-transform:none">Best catch:
               <select id="bestMode"><option value="iv">IV</option><option value="quality">Quality</option></select></label>
             <span class="zerarWrap"><button type="button" id="btnZerar" class="zerarBtn" title="Reset the Hunt Analyzer of every account, like pressing its Zerar button on each one. The hunt session starts over: kills, XP, gold, drops, captures and the best catch."><span class="zi" aria-hidden="true">&#8635;</span>Reset</button><span id="zerarAsk" class="zerarAsk hidden" role="dialog" aria-label="Reset the Hunt Analyzer of every account?"><span class="q">Reset the Hunt Analyzer of every account?</span><span class="bs"><button type="button" id="zerarNo" class="zerarBtn">Cancel</button><button type="button" id="zerarYes" class="zerarBtn yes">Reset</button></span></span></span>          <!-- lang-83: Zerar on every account, asked first -->
@@ -470,11 +470,11 @@
           <div id="tableWrap"></div>
         </div>
         <div class="card hidden" id="eggCard">
-          <div class="h"><span>Incubators &middot; breeding, every account</span></div>
+          <div class="h"><span class="tipTitle" title="Breeding, every account.">Incubators</span></div>
           <div class="eggs" id="eggGrid"></div>
         </div>
         <div class="card hidden" id="safariCard">          <!-- lang-85: the Safari: the Pokémon training, every account (hidden when none is) -->
-          <div class="h"><span>Safari &middot; training, every account</span></div>
+          <div class="h"><span class="tipTitle" title="The Pokémon training in the Safari, every account. The game sends the runs at the login, so there is no need to open the Safari.">Safari</span></div>
           <div class="safgrid" id="safariGrid"></div>
         </div>
         <!-- lang-75: Latest captures, Today's highlights, Session drops: three cards of the same size. Two per row (flex-wrap); when only one of the three is shown, it takes its own row (half width). Session drops is combined (one line per item, per-account split in the tooltip; accounts unticked here still count behind the scenes; pins on the left of each row ride to the top and are kept). -->
@@ -1167,7 +1167,7 @@ function drawTodayRow() {
   let date = todayTotals.day; try { date = new Date(y, m - 1, d).toLocaleDateString(I18N.locale(), { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) {}
   const box = (v, cls, label, sub, tip) => '<div class="tc"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="v ' + cls + '">' + v + '</div><div class="l">' + label + '</div><div class="s">' + sub + '</div></div>';
   const g = total('gold');
-  const html = '<div class="th">' + t('Today') + ' \u00b7 ' + esc(date) + '<span class="sub">' + t('00:00 to now \u00b7 all accounts \u00b7 counted even while 4horizon is in the tray') + '</span></div><div class="tg">' +
+  const html = '<div class="th"><span class="tipTitle" title="' + esc(t('00:00 to now \u00b7 all accounts \u00b7 counted even while 4horizon is in the tray')) + '">' + t('Today') + ' \u00b7 ' + esc(date) + '</span></div><div class="tg">' +
     box(sgn(g), signCls(g), t('Net gold'), ph('gold', sgn), shares('gold', sgn)) +
     box(fmt(total('xp')), 'blue', 'XP', ph('xp', fmt), shares('xp', fmt)) +
     box((v => (v < 1e6 ? fullNum(v) : fmt(v)))(Math.round(total('kills'))), '', t('Kills'), ph('kills', v => fmt(Math.round(v))), shares('kills', v => fmt(Math.round(v)))) +

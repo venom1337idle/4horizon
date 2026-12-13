@@ -42,7 +42,7 @@ const tick = (fr, key) => fr.click('#ovSettings input[data-ov="' + key + '"]');
   // kept
   const saved = await fr.evaluate(() => JSON.parse(localStorage.getItem('4h.summary')));
   ok('the choice is kept with the Summary\u2019s other choices (so in Settings › Settings backup too): only "caps" is hidden', saved && saved.ovOff && saved.ovOff.caps === true && Object.keys(saved.ovOff).length === 1 && saved.hot === 10000, saved);
-  await fr.click('#tableCard .h span'); await p.waitForTimeout(200);
+  await fr.click('#tableCard .h', { position: { x: 500, y: 10 } }); await p.waitForTimeout(200);          // (lang-85: the title is short now and sits under the open panel: a click on the empty middle of the header)
   ok('a click outside closes the panel', !(await panel(fr)).open);
   await fr.evaluate(() => location.reload()); await p.waitForTimeout(1800); fr = p.dash(); P = await parts(fr);
   ok('after the Overview is loaded again (the app started again): "Latest captures" is still hidden, the rest shown', P.caps.off && !P.caps.shown && P.table.shown && P.live.shown && P.high.shown, P);

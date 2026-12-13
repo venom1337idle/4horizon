@@ -43,7 +43,8 @@ const look = p => p.dash().evaluate(() => {
   await p.s(1, { safariSlots: 2, safari: [{ slot: 0, name: 'Blaziken', hunt: 'Bosque', hours: 1, startAt: n2 - 2 * H, endAt: n2 - H }, { slot: 1, name: 'Eevee', hunt: 'Bosque', hours: 6, startAt: n2 - H, endAt: n2 + 5 * H }] }); await p.waitForTimeout(1400);
   v = await look(p);
   const head = await p.dash().evaluate(() => document.querySelector('#safariCard .h').textContent.trim());
-  ok('in Portuguese: "Safari · treinando, todas as contas", "Concluído · aperte Pegar", "termina em" in the tooltip', head === 'Safari · treinando, todas as contas' && v.cols[0].tiles[0].time === 'Concluído · aperte Pegar' && /termina em 5h 0m$/.test(v.cols[0].tiles[1].title), [head, v.cols]);
+  const headTip = await p.dash().evaluate(() => document.querySelector('#safariCard .h .tipTitle').title);
+  ok('in Portuguese: the title "Safari" with its tooltip, "Concluído · aperte Pegar", "termina em" in the tooltip', head === 'Safari' && /^Os Pokémon treinando no Safari/.test(headTip) && v.cols[0].tiles[0].time === 'Concluído · aperte Pegar' && /termina em 5h 0m$/.test(v.cols[0].tiles[1].title), [head, v.cols]);
   ok('no JavaScript errors (Portuguese)', p.errors.length === 0, p.errors);
   await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });
