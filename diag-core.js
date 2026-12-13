@@ -42,6 +42,34 @@
     return parts.join(' \u00b7 ');
   }
 
+  // lang-85: the section SAFARI (from safari.js): per account the counts, the runs as they are now, then the last events, oldest first
+  function safariSection(S, lab, ago) {
+    const L = [], s = v => String(v === undefined || v === null ? '?' : v), n = v => (typeof v === 'number' && isFinite(v) ? v : null);
+    const hm = v => (v >= 3600 ? Math.floor(v / 3600) + 'h ' + String(Math.floor(v % 3600 / 60)).padStart(2, '0') + 'm' : v >= 60 ? Math.round(v / 60) + ' min' : Math.round(v) + ' s');
+    const left = v => (n(v) === null ? 'end not known' : v > 0 ? 'ends in ' + hm(v) : v === 0 ? 'ends now' : 'ENDED ' + hm(-v) + ' ago');
+    const clock = ms => (n(ms) === null ? '' : ' · game clock ' + (ms >= 0 ? '+' : '−') + (Math.round(Math.abs(ms) / 100) / 10) + ' s from the PC');
+    const run = r => 'slot ' + s(r.slot) + ': #' + s(r.speciesId) + ' Lv ' + s(r.level) + ' on ' + s(r.hunt).slice(0, 40) + ', ' + s(r.mode) + ' ' + s(r.hours) + 'h, ' + left(r.leftSec);
+    L.push('SAFARI (the Safari card and the "Safari training done" notification; the game sends the runs at the login and when the Safari is used; game numbers only)');
+    if (!S.length) L.push('  nothing sent yet');
+    S.slice(0, 4).forEach(x => {
+      const c = x.counts || {};
+      L.push('  ' + lab(x.n) + ': messages: safari ' + (c.safari || 0) + ' · safari-result ' + (c.result || 0) + ' · notifications shown ' + (c.sent || 0));
+      if (x.runs) {
+        L.push('      runs (sent ' + ago(x.runsAgeSec) + '): ' + s(x.unlocked) + ' of 3 slots unlocked, ' + x.runs.length + ' training' + clock(x.clockMs));
+        x.runs.slice(0, 3).forEach(r => L.push('        ' + run(r) + ' · ' + (r.told ? 'announced (or ended before the app saw it)' : 'not announced yet')));
+      } else L.push('      runs: not sent yet');
+      (Array.isArray(x.events) ? x.events : []).forEach(e => {
+        let t = '';
+        if (e.type === 'safari') t = 'safari: ' + s(e.unlocked) + ' slots unlocked' + clock(e.clockMs) + (e.runs && e.runs.length ? ' · ' + e.runs.map(run).join(' · ') : ' · no run');
+        else if (e.type === 'result') t = 'safari-result: #' + s(e.speciesId) + ' on ' + s(e.hunt).slice(0, 40) + ', ' + s(e.mode) + ' ' + s(e.hours) + 'h, kills ' + s(e.kills) + ', XP ' + s(e.xp) + ', Lv ' + s(e.levelFrom) + ' → ' + s(e.levelTo);
+        else if (e.type === 'told') t = 'slot ' + s(e.slot) + ' done: ' + (e.sent ? 'notification shown' : 'notification not shown (switched off, quiet hours or silent)');
+        else t = s(e.type);
+        L.push('        ' + ago(e.ageSec) + ' · ' + t);
+      });
+    });
+    L.push('');
+    return L;
+  }
   // 1.0.7: the section CPU AND MEMORY (from perf.js): CPU is 4horizon's share of the whole PC, as in Windows' Task Manager
   function perfSection(Q) {
     const L = [], fn = v => typeof v === 'number' && isFinite(v);
@@ -530,6 +558,7 @@
       if (M.messages && M.messages.battlePass > 0 && M.messages.battlePass <= (M.accounts || []).length) P('  (the game has sent the battle pass only once per account so far: if it only does so at the login, a mission is noticed at the next login)');
       P();
     }
+    if (main && Array.isArray(main.safari)) safariSection(main.safari, lab, ago).forEach(l => P(l));          // lang-85: the Safari probe
     if (main && main.perf !== undefined) perfSection(main.perf).forEach(l => P(l));          // 1.0.7: CPU AND MEMORY
     if (main && main.shinyAll !== undefined) {          // lang-71: the shinies of all time (the game's Perfil, kept current by the reader)
       const SA = main.shinyAll || {}, sa = Array.isArray(SA.accounts) ? SA.accounts : [];

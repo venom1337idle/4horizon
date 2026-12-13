@@ -13,6 +13,7 @@ let supplies; try { supplies = require('./supplies'); } catch (e) { supplies = {
 let shinyballs; try { shinyballs = require('./shinyballs'); } catch (e) { shinyballs = { handle() {} }; }
 let shinyall; try { shinyall = require('./shinyall'); } catch (e) { shinyall = { profile() {}, add() {}, view() { return null; } }; }      // lang-71: the shinies since the account was created
 let missions; try { missions = require('./missions'); } catch (e) { missions = { handle() {} }; }
+let safari; try { safari = require('./safari'); } catch (e) { safari = { handle() {} }; }      // lang-85: the Safari card and its notification
 let roster; try { roster = require('./roster'); } catch (e) { roster = { handle() {}, kill() {}, wantKill() { return false; } }; }      // lang-79: every Pokémon of the account, for the Leveling tool
 
 // ---------- Pokémon names: Pokédex number -> name ----------
@@ -387,6 +388,8 @@ function attachReader(wc, account, send) {
     return null;
   }
 
+  const SAFARI_ONLY = new Set(['safari', 'safari-result']);          // lang-85: read by safari.js alone (the Safari card and its notification)
+  const safariNames = { species: nameOf, hunt: id => (gameData.hunts[id] && gameData.hunts[id].name) || huntNames[id] || id, send: send };
   const WANTED = new Set(['character', 'inventory', 'hunt-session', 'pokemon-update', 'catch-result', 'party', 'party-leave', 'breeding', 'ready', 'pending', 'dex-stats', 'battle-pass', 'profile-stats', 'talents', 'prey']);          // (lang-83: talents and prey: the Leveling tool's damage; the game sends them when the user opens Talentos / Prey)
   // lang-71: the shinies of the account since it was created (shinyall.js): the game's answer when YOU open Perfil, plus what the reader counted since. Nothing is asked of the game.
   let charName = null, shownAll = '';
@@ -412,6 +415,8 @@ function attachReader(wc, account, send) {
       }
     } catch (e) {}
     if (m && m[1] === 'field') { noteHunt(text); return; }
+    // lang-85: the Safari's messages (rare: at the login and when the Safari window is used): their field names, then safari.js only
+    if (m && SAFARI_ONLY.has(m[1])) { let o; try { o = JSON.parse(text); } catch (e) { return; } try { diag.fields(account, m[1], o); } catch (e) {} try { safari.handle(account, m[1], o, safariNames); } catch (e) { diag.error('safari', e); } return; }
     if (!m || !WANTED.has(m[1])) return;         // most messages stop here, before any parsing
     let msg;
     try { msg = JSON.parse(text); } catch (e) { return; }
@@ -419,8 +424,7 @@ function attachReader(wc, account, send) {
     const out = convert(m[1], msg);
     try { if (out && m[1] === 'hunt-session') combat.session(account, out.startedAt, out.partySize, out.partyKills); } catch (e) {}
     try { team.handle(account, m[1], msg, send, nameOf); } catch (e) { diag.error('team', e); }
-    try { roster.handle(account, m[1], msg); } catch (e) { diag.error('roster', e); }
-    const sb0 = (() => { try { return shinyballs.summary ? shinyballs.summary(account) : null; } catch (e) { return null; } })();
+    try { roster.handle(account, m[1], msg); } catch (e) { diag.error('roster', e); }    const sb0 = (() => { try { return shinyballs.summary ? shinyballs.summary(account) : null; } catch (e) { return null; } })();
     try { shinyballs.handle(account, m[1], msg, send); } catch (e) { diag.error('shinyballs', e); }
     // lang-71: the all-time shinies: the name of the character, a Perfil answer, and the shiny throws and captures counted just now
     try {

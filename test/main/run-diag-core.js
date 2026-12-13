@@ -446,7 +446,25 @@ ok('"Hide character names" does not leave a name in the combat lines either', !/
   ok('captures: the session’s (and an hour) against the tool’s with its ball, catch buffs counted', lines(/check · captures/)[0] === '      check · captures: session 12 (24 /h) · the tool 23.6 /h with great-ball, catch buffs counted', lines(/check · captures/));
   ok('...the tool not shown yet: said so', lines(/check · captures/)[1] === '      check · captures: session 0 (0 /h) · the tool: not shown yet (open Leveling on this account)', lines(/check · captures/));
 }
-
+// ---------------------------------------------------------------- lang-85: the Safari (card and notification)
+{
+  const SA = [{ n: 1, counts: { safari: 2, result: 1, sent: 1 }, unlocked: 2, clockMs: -700, runsAgeSec: 300,
+    runs: [{ slot: 0, speciesId: 257, level: 316, hunt: 'grass-300', mode: 'gold', hours: 1, leftSec: 3120, told: false }, { slot: 1, speciesId: 388, level: 1, hunt: 'rock-1', mode: 'gold', hours: 6, leftSec: -60, told: true }],
+    events: [{ ageSec: 300, type: 'safari', unlocked: 2, clockMs: -700, runs: [{ slot: 0, speciesId: 257, level: 316, hunt: 'grass-300', mode: 'gold', hours: 1, leftSec: 3420 }] },
+      { ageSec: 60, type: 'told', slot: 1, sent: true }, { ageSec: 50, type: 'told', slot: 2, sent: false },
+      { ageSec: 30, type: 'result', speciesId: 257, hunt: 'grass-300', mode: 'gold', hours: 1, kills: 900, xp: 412772, levelFrom: 316, levelTo: 330 }] },
+    { n: 2, counts: { safari: 0, result: 0, sent: 0 }, unlocked: null, clockMs: null, runsAgeSec: null, runs: null, events: [] }];
+  const rep = run(d => { d.main.safari = SA; }, { hideNames: true }).report, lines = rep.split('\n'), at = lines.findIndex(l => /^SAFARI \(the Safari card/.test(l)), sec = lines.slice(at, at + 12).join('\n');
+  ok('Safari: a section with the counts of each account', at > 0 && lines[at + 1] === '  Account 1: messages: safari 2 · safari-result 1 · notifications shown 1', sec);
+  ok('...the runs now: slots unlocked, the game clock, each run with its end and whether it was announced',
+    lines[at + 2] === '      runs (sent 5 min ago): 2 of 3 slots unlocked, 2 training · game clock −0.7 s from the PC' && lines[at + 3] === '        slot 0: #257 Lv 316 on grass-300, gold 1h, ends in 52 min · not announced yet' &&
+    lines[at + 4] === '        slot 1: #388 Lv 1 on rock-1, gold 6h, ENDED 1 min ago · announced (or ended before the app saw it)', sec);
+  ok('...the events: the Safari, a notification shown, one not shown, the result',
+    lines[at + 5] === '        5 min ago · safari: 2 slots unlocked · game clock −0.7 s from the PC · slot 0: #257 Lv 316 on grass-300, gold 1h, ends in 57 min' && lines[at + 6] === '        60 s ago · slot 1 done: notification shown' &&
+    lines[at + 7] === '        50 s ago · slot 2 done: notification not shown (switched off, quiet hours or silent)' && lines[at + 8] === '        30 s ago · safari-result: #257 on grass-300, gold 1h, kills 900, XP 412772, Lv 316 → 330', sec);
+  ok('...an account with no runs sent', lines[at + 9] === '  Account 2: messages: safari 0 · safari-result 0 · notifications shown 0' && lines[at + 10] === '      runs: not sent yet', sec);
+  ok('...no Safari data (an older app): no section', !/^SAFARI/m.test(run(d => { delete d.main.safari; }).report));
+}
 // lang-83: the best catch of the session: how often it was reset, kept or found again after a start (under each account of the dashboard)
 {
   const rep = run(d => { d.main.catchKeep = { 1: { newSession: 2, emptyIgnored: 5, restored: 1 } }; }).report;

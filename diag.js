@@ -258,7 +258,7 @@ async function probe(n, wc, opts) {
 // Closing the window only hides the app in the tray, so an update copied over the old files does nothing until the app is quit from the tray and started
 // again. These are the files whose version matters. Their fingerprints are taken when the app starts, and compared later.
 const WATCHED = ['main.js', 'preload.js', 'ws-reader.js', 'accounts.js', 'diag.js', 'diag-core.js', 'team.js', 'tidy.js', 'notify.js', 'history.js', 'schema.js', 'live.js',
-                 'index.html', 'dashboard.html', 'history-ui.js', 'analyzer.js', 'external.js', 'donate-guard.js', 'gamenav.js', 'supplies.js', 'theme.js', 'theme.css', 'hunt-data.js', 'combat.js', 'i18n.js', 'i18n-pt.js', 'settings.js', 'economy.js', 'missions.js', 'lockdown.js', 'datadir.js', 'vault.js', 'updates.js', 'selftest.js', 'backup.js', 'gpu.js', 'perf.js', 'light.js', 'shinyall.js', 'streamer.js', 'clean.js'];
+                 'index.html', 'dashboard.html', 'history-ui.js', 'analyzer.js', 'external.js', 'donate-guard.js', 'gamenav.js', 'supplies.js', 'theme.js', 'theme.css', 'hunt-data.js', 'combat.js', 'i18n.js', 'i18n-pt.js', 'settings.js', 'economy.js', 'missions.js', 'lockdown.js', 'datadir.js', 'vault.js', 'updates.js', 'selftest.js', 'backup.js', 'gpu.js', 'perf.js', 'light.js', 'shinyall.js', 'streamer.js', 'clean.js', 'safari.js'];
 const fingerprint = name => { try { const full = path.join(APP_DIR, name); if (!fs.existsSync(full)) return null; return crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex').slice(0, 16); } catch (e) { return null; } };
 let startPrints = null;
 function takePrints() { startPrints = {}; WATCHED.forEach(n => { startPrints[n] = fingerprint(n); }); }
@@ -518,6 +518,7 @@ function collect() {
   try { out.gpu = require('./gpu').info(); } catch (e) { out.gpu = undefined; }          // 1.0.7: the graphics cards (maker, name, driver), the one in use, acceleration on or off
   try { out.perf = require('./perf').info(); } catch (e) { out.perf = undefined; }        // 1.0.7: CPU and memory over the last 24 hours (now, average, highest, stretches of high CPU, warnings)
   try { out.lockdown = require('./lockdown').info(); } catch (e) { out.lockdown = undefined; }          // what the panels asked for and were refused (permission names and counts)
+  try { out.safari = require('./safari').info(); } catch (e) { out.safari = undefined; }          // lang-85: the Safari: its runs, the notifications, the last events (game numbers, no names)
   try { out.missions = require('./missions').info(); } catch (e) { out.missions = undefined; }          // battle pass, daily missions and eggs: how often the game sent them, what is watched (counts only)
   try { out.economy = require('./economy').info(); } catch (e) { out.economy = undefined; }          // economy mode: is it on, and what the samples of the last 24 hours say
   try { out.supplies = require('./supplies').info(); } catch (e) { out.supplies = undefined; }        // the items that end with "-ball" and were not counted as balls        // the button of the top bar that opens or closes the Hunt Analyzer of the game

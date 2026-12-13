@@ -126,7 +126,7 @@ i18n.setLang('en');
 
 // ---- notify.js: the three switches, on at first, in the settings the window reads
 const nsrc = fs.readFileSync('notify.js', 'utf8');
-ok('notify.js: the three switches (battlePass, dailyQuest, eggReady) are in its defaults, on, and missions.js can send through it (event, label)', /battlePass: true,/.test(nsrc) && /dailyQuest: true,/.test(nsrc) && /eggReady: true\s/.test(nsrc) && /module\.exports = \{ event, label,/.test(nsrc));
+ok('notify.js: the three switches (battlePass, dailyQuest, eggReady) are in its defaults, on, and missions.js can send through it (event, label)', /battlePass: true,/.test(nsrc) && /dailyQuest: true,/.test(nsrc) && /eggReady: true,/.test(nsrc) && /module\.exports = \{ event, label,/.test(nsrc));
 
 // ---- the reader of the project (frames shaped as the game sends them; nothing is patched any more)
 const w = fs.readFileSync('ws-reader.js', 'utf8');

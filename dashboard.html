@@ -324,6 +324,18 @@
   .ring .nm { margin-top: 4px; font-size: 11px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ring .eq { font-size: 10px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }          /* lang-76+: the projected quality and the IV of the egg */
   .ring .eq .ivv { color: var(--text); }
+  /* lang-85 (owner's style 2026-12-12): each Safari run is a tile, up to 3 side by side per account: the % done (big), the time LEFT, a bar that fills; blue when done */
+  .safgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px 28px; }
+  .safs { display: flex; gap: 10px 12px; }
+  .saf { width: 90px; text-align: center; }
+  .saf b { display: block; font-size: 22px; font-weight: 700; color: #fff; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .saf .tl { display: block; font-size: 12px; color: var(--dim); white-space: nowrap; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .saf .sbar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .09); margin: 6px 0 5px; overflow: hidden; }
+  .saf .sbar > i { display: block; height: 100%; border-radius: 4px; background: var(--green); }
+  .saf.done .tl { color: #5ab4f0; font-weight: 600; }
+  .saf.done .sbar > i { background: #5ab4f0; box-shadow: 0 0 6px rgba(90, 180, 240, .5); }
+  .saf .nm { font-size: 11px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saf .hn { font-size: 10px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* the captures card is the left half of its row; the right half is left empty for another table */
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   .split > .card { margin-bottom: 14px; min-width: 0; }
@@ -460,6 +472,10 @@
         <div class="card hidden" id="eggCard">
           <div class="h"><span>Incubators &middot; breeding, every account</span></div>
           <div class="eggs" id="eggGrid"></div>
+        </div>
+        <div class="card hidden" id="safariCard">          <!-- lang-85: the Safari: the Pokémon training, every account (hidden when none is) -->
+          <div class="h"><span>Safari &middot; training, every account</span></div>
+          <div class="safgrid" id="safariGrid"></div>
         </div>
         <!-- lang-75: Latest captures, Today's highlights, Session drops: three cards of the same size. Two per row (flex-wrap); when only one of the three is shown, it takes its own row (half width). Session drops is combined (one line per item, per-account split in the tooltip; accounts unticked here still count behind the scenes; pins on the left of each row ride to the top and are kept). -->
         <div class="split3">
@@ -768,7 +784,7 @@ const gemImg = '<img class="gem" src="gem.png" alt="">';
 const SUMKEY = '4h.summary';
 // lang-72: the parts of the Overview, in their order on screen, that its gear can hide (key, element, name in the list)
 const OV_PARTS = [{ key: 'today', id: 'todayRow', name: () => t('Today (daily totals)') }, { key: 'live', id: 'kpis', name: () => t('Live totals (per hour)') }, { key: 'table', id: 'tableCard', name: () => t('Per account') },
-  { key: 'eggs', id: 'eggCard', name: () => t('Incubators') }, { key: 'caps', id: 'capCard', name: () => t('Latest captures') }, { key: 'high', id: 'todayCard', name: () => t('Today\u2019s highlights') },
+  { key: 'eggs', id: 'eggCard', name: () => t('Incubators') }, { key: 'safari', id: 'safariCard', name: () => t('Safari') }, { key: 'caps', id: 'capCard', name: () => t('Latest captures') }, { key: 'high', id: 'todayCard', name: () => t('Today\u2019s highlights') },
   { key: 'drops', id: 'dropsCard', name: () => t('Session drops (combined)') }];          // lang-75: combined session drops across the accounts
 const sumCfg = (() => {
   let o = {}; try { o = JSON.parse(localStorage.getItem(SUMKEY)) || {}; } catch (e) {}
@@ -1585,6 +1601,31 @@ function drawEggs() {
 }
 
 // =====================================================================================
+//  Safari (lang-85): the runs of each account (safari.js sends them: a.safari = [{ slot, name, shiny, hunt, hours, startAt, endAt }], a.safariSlots)
+//  Owner's style: the % done, the time LEFT (from full to zero), a bar that fills; done: 100%, a full blue bar, "Done · press Pegar".
+//  The card is drawn with the rest but its HTML only changes when a number on it changes (about once a minute).
+// =====================================================================================
+function safariTile(r, at) {
+  const end = typeof r.endAt === 'number' ? r.endAt : null, start = typeof r.startAt === 'number' ? r.startAt : null;
+  const left = end === null ? null : Math.max(0, end - at), done = left !== null && left <= 0;
+  const pct = done ? 100 : end !== null && start !== null && end > start ? Math.max(0, Math.min(99, Math.floor((at - start) / (end - start) * 100))) : null;
+  const name = (r.shiny ? '✦ ' : '') + (r.name || '?'), hunt = r.hunt || '';
+  const time = left === null ? '' : done ? t('Done · press Pegar') : dur(left);
+  const tip = [name, hunt, r.hours ? r.hours + 'h' : '', pct === null ? '' : pct + '%', done ? t('Done · press Pegar') : left === null ? '' : t('ends in {t}', { t: dur(left) })].filter(Boolean).join(' · ');
+  return '<div class="saf' + (done ? ' done' : '') + '" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '"><b>' + (pct === null ? '?' : pct + '%') + '</b><span class="tl">' + esc(time) + '</span>' +
+    '<div class="sbar"><i style="width:' + (pct || 0) + '%"></i></div><div class="nm">' + esc(name) + '</div><div class="hn">' + esc(hunt) + '</div></div>';
+}
+function drawSafari() {
+  const card = document.getElementById('safariCard'), grid = document.getElementById('safariGrid'), at = Date.now();
+  const cols = accounts.map(a => ({ a: a, runs: (Array.isArray(a.safari) ? a.safari : []).filter(r => r && typeof r === 'object').slice(0, 3) })).filter(c => c.runs.length);
+  card.classList.toggle('hidden', !cols.length);
+  const html = cols.map(c => '<div class="eggcol"><div class="top"><span class="dot" style="background:' + COLORS[c.a.idx % COLORS.length] + '"></span>' + accName(c.a) +
+    '<span class="cnt">' + c.runs.length + (c.a.safariSlots ? ' / ' + c.a.safariSlots : '') + '</span></div><div class="safs">' +
+    c.runs.slice().sort((x, y) => (x.slot || 0) - (y.slot || 0)).map(r => safariTile(r, at)).join('') + '</div></div>').join('');
+  if (grid.dataset.html !== html) { grid.dataset.html = html; grid.innerHTML = html; }
+}
+
+// =====================================================================================
 //  Drawing everything, and the clicks
 // =====================================================================================
 // lang-70: what is KEPT (the hunts of each account, Today's highlights) is apart from what is DRAWN, so that it goes on while nothing is drawn
@@ -1610,6 +1651,7 @@ function renderAll() {
   if (ovDraw('today')) { try { drawTodayRow(); } catch (e) { diagNote('today row: ' + (e && e.message)); } }
   if (ovDraw('table')) drawTable();
   if (ovDraw('eggs')) drawEggs();
+  if (ovDraw('safari')) { try { drawSafari(); } catch (e) { diagNote('safari: ' + (e && e.message)); } }          // lang-85
   if (ovDraw('caps')) drawCaptures();
   if (ovDraw('high')) drawToday();
   if (ovDraw('drops')) drawDropsCombined();          // lang-75: combined session drops

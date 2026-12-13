@@ -31,7 +31,8 @@ const DEFAULTS = {
     huntUnlocked: true,   // the trainer level opened a new hunt
     battlePass: true,     // a battle pass mission (or the challenge of the week) was completed (missions.js)
     dailyQuest: true,     // a daily mission was completed (missions.js)
-    eggReady: true        // an egg is ready to hatch (missions.js)
+    eggReady: true,       // an egg is ready to hatch (missions.js)
+    safariDone: true      // lang-85: a Pokémon finished its Safari training (safari.js)
   },
   goodCatch: { minIV: 175, minQuality: 1.7, mode: 'or' },        // IV out of 192, quality multiplier (1.7 = Lendaria and above); mode 'or': one of the two is enough, 'and': both are needed
   goodCatch2: { enabled: false, minIV: 170, minQuality: 5, mode: 'or' },     // lang-70: a second rule (off at first); a catch is great when it meets the first rule OR this one

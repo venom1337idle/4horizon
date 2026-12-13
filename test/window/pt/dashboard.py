@@ -212,6 +212,10 @@ EXACT = {
   'Captures appear here as they happen, from all accounts. The list starts when this window opens.': 'As capturas aparecem aqui conforme acontecem, de todas as contas. A lista começa quando esta janela abre.',
   'ready': 'pronto',
   'ready in {t}': 'pronto em {t}',
+  'Safari · training, every account': 'Safari · treinando, todas as contas',
+  'Safari': 'Safari',
+  'Done · press Pegar': 'Concluído · aperte Pegar',
+  'ends in {t}': 'termina em {t}',
   'Egg {n}': 'Ovo {n}',
 }
 PREFIX = {
