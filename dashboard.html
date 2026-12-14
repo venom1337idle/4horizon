@@ -334,7 +334,7 @@
   .ring .pt b { font-size: 13px; font-weight: 700; color: #fff; margin-right: 4px; }
   .ring.ready .pt span { color: #5ab4f0; font-weight: 600; }
   .ring .eq { font-size: 10px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }          /* lang-76+: the projected quality and the IV of the egg */
-  .ring .eq .ivv, .saf .eq .ivv { color: var(--text); }
+  .saf .eq .dash { color: var(--text); }
   /* lang-85 (owner's sketch 2026-12-13): each Safari run is a small row: name and sprite, the bar, the time LEFT and the % done; blue and "Done" when it ends */
   .safgrid { display: flex; flex-wrap: wrap; gap: 12px 22px; }
   .safgrid .eggcol { flex: 1 1 auto; min-width: 150px; }          /* an account column as wide as its runs (up to 3 side by side) */
@@ -865,7 +865,11 @@ const rarityParts = r => { const p = String(r || '').split(' \u00d7'); return { 
 // The quality is shown as its multiplier and the IV only ("×1.16  121/192"), in the colour of the tier. Set this to true to show the tier word again (Incomum, Rara...).
 const SHOW_TIER_WORD = false;
 const rarityColor = w => (window.HG_TIER && window.HG_TIER(w)) || RARITY[String(w).toLowerCase()] || '#e9edf6';
-const ivColor = iv => window.HG_IV ? window.HG_IV(iv) : (iv > 180 ? '#95101b' : iv >= 168 ? '#ffa500' : iv >= 144 ? '#8a00c4' : iv >= 113 ? '#0f52ba' : iv >= 90 ? '#88e788' : '#d3d3d3');
+const ivColor = iv => window.HG_IV ? window.HG_IV(iv) : '#e9edf6';
+// lang-85: the game's own colours (theme.js): the tier of a quality by its number when there is one (the game's badge does so), else by its word; the glow of M\u00edtica, Anci\u00e3 and Divina included
+const tierCss = r => { const n = parseFloat(String(r.mult || '').replace(/[^\d.]/g, '')); return window.HG_TIER_CSS ? (isFinite(n) && r.mult ? window.HG_TIER_CSS(window.HG_QWORD(n)) : window.HG_TIER_CSS(r.word)) || 'color:' + rarityColor(r.word) : 'color:' + rarityColor(r.word); };
+const qCss = q => window.HG_TIER_CSS ? window.HG_TIER_CSS(window.HG_QWORD(q)) : '';
+const ivCss = iv => window.HG_IV_CSS ? window.HG_IV_CSS(iv) : 'color:' + ivColor(iv);
 
 // the round emblem with the ring in the colour of the hunt's type (the panel number inside), like the game's hunt cards
 function emblem(a) { return '<span class="emb"><b>' + (a.idx + 1) + '</b></span>'; }
@@ -1205,8 +1209,8 @@ function drawTodayRow() {
 function catchParts(c) {
   const r = rarityParts(c.rarity);
   const text = r.mult ? ((SHOW_TIER_WORD && r.word ? r.word + ' ' : '') + r.mult) : r.word;      // no multiplier: the word is all there is
-  const tier = text ? '<span class="tw" style="color:' + rarityColor(r.word) + '">' + esc(text) + '</span>' : '';
-  const iv = (c.iv !== undefined && c.iv !== null) ? '<span style="color:' + ivColor(c.iv) + '">' + esc(c.iv) + '/' + esc(c.max || 192) + '</span>' : '';
+  const tier = text ? '<span class="tw" style="' + tierCss(r) + '">' + esc(text) + '</span>' : '';
+  const iv = (c.iv !== undefined && c.iv !== null) ? '<span style="' + ivCss(c.iv) + '">' + esc(c.iv) + '/' + esc(c.max || 192) + '</span>' : '';
   return { tier: tier, iv: iv };
 }
 const bestModeName = () => ({ iv: t('IV'), quality: t('Quality'), score: t('IV \u00d7 Quality') }[bestMode] || '');          // the words of the selector of the table
@@ -1505,11 +1509,11 @@ function drawCaptures() {
     const r = rarityParts(x.rarity);
     const t = new Date(x.ts);
     const hhmm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
-    const c = rarityColor(r.word);
+    const c = tierCss(r);
     return '<div class="cap' + ((x.shiny || x.iv >= 170) ? ' rare' : '') + '"><span class="dot" style="background:' + COLORS[x.acc % COLORS.length] + '"></span>' +
-      '<span class="nm">' + (x.shiny ? star + ' ' : '') + '<b>' + esc(x.name) + '</b>' + (SHOW_TIER_WORD && r.word ? ' <span class="tw" style="color:' + c + '">' + esc(r.word) + '</span>' : '') +
+      '<span class="nm">' + (x.shiny ? star + ' ' : '') + '<b>' + esc(x.name) + '</b>' + (SHOW_TIER_WORD && r.word ? ' <span class="tw" style="' + c + '">' + esc(r.word) + '</span>' : '') +
       ' <span class="dim">\u00b7 ' + esc(accounts[x.acc] ? accounts[x.acc].name : '') + '</span></span>' +
-      '<span class="mult tw" style="color:' + c + '">' + esc(r.mult) + '</span><span class="iv" style="color:' + ivColor(x.iv) + '">' + x.iv + '/' + x.max + '</span><span class="ctime">' + hhmm + '</span></div>';
+      '<span class="mult tw" style="' + c + '">' + esc(r.mult) + '</span><span class="iv" style="' + ivCss(x.iv) + '">' + x.iv + '/' + x.max + '</span><span class="ctime">' + hhmm + '</span></div>';
   }).join('');
   if (el.dataset.html === html && el.dataset.sig === sig) return;                 // nothing new: leave the list alone, so scrolling is never interrupted
   // rows that arrived on top while you were looking further down: move the view by the same number of rows, so you keep seeing the same ones
@@ -1609,8 +1613,9 @@ function drawEggs() {
       const pct = x.pct === null ? 0 : x.pct, ready = x.left !== null ? x.left <= 0 : pct >= 100;
       const time = x.left === null ? '' : ready ? t('ready') : dur(x.left);
       const P = eggProjection(e), q2 = v => v.toFixed(2);
-      const qTxt = P.lo === null ? '' : (Math.abs(P.hi - P.lo) < 0.005 ? '\u00d7' + q2(P.lo) : '\u00d7' + q2(P.lo) + '\u2013' + q2(P.hi));
-      const eq = qTxt + (qTxt && P.iv !== null ? ' \u00b7 ' : '') + (P.iv !== null ? '<span class="ivv">IV ' + P.iv + '</span>' : '');
+      const qs = v => '<span style="' + qCss(v) + '">' + q2(v) + '</span>';          // lang-85: each quality in the colour of its tier, the dash white (owner 2026-12-13)
+      const qTxt = P.lo === null ? '' : (Math.abs(P.hi - P.lo) < 0.005 ? '\u00d7' + qs(P.lo) : '\u00d7' + qs(P.lo) + '<span class="dash">\u2013</span>' + qs(P.hi));
+      const eq = qTxt + (qTxt && P.iv !== null ? ' \u00b7 ' : '') + (P.iv !== null ? '<span class="ivv" style="' + ivCss(P.iv) + '">IV ' + P.iv + '</span>' : '');
       const projTip = [P.lo === null ? '' : t('Quality {lo} \u2013 {hi}', { lo: P.lo.toFixed(3), hi: P.hi.toFixed(3) }), P.iv === null ? '' : t('IV {iv}/192', { iv: P.iv }) + (P.ivChance ? ' (' + t('Adupoke: 10% chance of +1 IV') + ')' : '')].filter(Boolean).join(' \u00b7 ');
       const tip = [(e.shiny ? '\u2726 ' : '') + name, x.pct === null ? '' : Math.floor(pct) + '%', x.left === null ? '' : ready ? t('ready') : t('ready in {t}', { t: dur(x.left) }), projTip].filter(Boolean).join(' \u00b7 ');
       return '<div class="saf eggt' + (ready ? ' done' : '') + '" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '"><div class="st"><span class="nm">' + esc(name) + (e.shiny ? ' ' + star : '') + '</span>' + monPic(e.speciesId, e.shiny === true, name) + '</div>' +
