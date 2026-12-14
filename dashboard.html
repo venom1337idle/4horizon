@@ -312,7 +312,7 @@
   .egg .bar > i { background: linear-gradient(90deg, #3d863a, var(--green)); }
   /* lang-44: each egg is a ring that fills as it incubates (green, darker at the start and brighter at the tip), with the % and the time LEFT inside */
   /* lang-85 (owner 2026-12-13): Incubators and Safari side by side, half the width each, tighter; the Pokémon's sprite (the team's pixel set) in each */
-  .ovpair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .ovpair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }          /* the two cards always the same height
   .ovpair > .card { min-width: 0; padding: 12px 14px; }
   .ovpair .eggcol .top { margin-bottom: 6px; font-size: 13px; }
   .ovpair .eggs { gap: 12px 22px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
@@ -334,7 +334,7 @@
   .ring .pt b { font-size: 13px; font-weight: 700; color: #fff; margin-right: 4px; }
   .ring.ready .pt span { color: #5ab4f0; font-weight: 600; }
   .ring .eq { font-size: 10px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }          /* lang-76+: the projected quality and the IV of the egg */
-  .ring .eq .ivv { color: var(--text); }
+  .ring .eq .ivv, .saf .eq .ivv { color: var(--text); }
   /* lang-85 (owner's sketch 2026-12-13): each Safari run is a small row: name and sprite, the bar, the time LEFT and the % done; blue and "Done" when it ends */
   .safgrid { display: flex; flex-wrap: wrap; gap: 12px 22px; }
   .safgrid .eggcol { flex: 1 1 auto; min-width: 150px; }          /* an account column as wide as its runs (up to 3 side by side) */
@@ -489,7 +489,7 @@
         <div class="ovpair">
         <div class="card hidden" id="eggCard">
           <div class="h"><span class="tipTitle" title="Breeding, every account.">Incubators</span></div>
-          <div class="eggs" id="eggGrid"></div>
+          <div class="safgrid" id="eggGrid"></div>
         </div>
         <div class="card hidden" id="safariCard">          <!-- lang-85: the Safari: the Pokémon training, every account (hidden when none is) -->
           <div class="h"><span class="tipTitle" title="The Pokémon training in the Safari, every account. The game sends the runs at the login, so there is no need to open the Safari.">Safari</span></div>
@@ -1601,21 +1601,21 @@ function drawEggs() {
   if (!cols.length) { document.getElementById('eggGrid').innerHTML = ''; return; }
   document.getElementById('eggGrid').innerHTML = cols.map(c => {
     const a = c.a;
-    const rings = c.eggs.map((x, i) => {
+    // lang-85 (owner 2026-12-13): each egg is a bar like a Safari run: the name and the sprite, a bar that fills (blue when ready), the time LEFT and the %, then the quality and IV
+    const tiles = c.eggs.map((x, i) => {
       const e = x.e, name = (typeof e.speciesName === 'string' && e.speciesName) || (typeof e.species === 'string' && e.species) || t('Egg {n}', { n: i + 1 });
       const pct = x.pct === null ? 0 : x.pct, ready = x.left !== null ? x.left <= 0 : pct >= 100;
       const time = x.left === null ? '' : ready ? t('ready') : dur(x.left);
       const P = eggProjection(e), q2 = v => v.toFixed(2);
       const qTxt = P.lo === null ? '' : (Math.abs(P.hi - P.lo) < 0.005 ? '\u00d7' + q2(P.lo) : '\u00d7' + q2(P.lo) + '\u2013' + q2(P.hi));
-      const eqLine = (qTxt || P.iv !== null) ? '<div class="eq">' + qTxt + (qTxt && P.iv !== null ? ' \u00b7 ' : '') + (P.iv !== null ? '<span class="ivv">IV ' + P.iv + '</span>' : '') + '</div>' : '';
+      const eq = qTxt + (qTxt && P.iv !== null ? ' \u00b7 ' : '') + (P.iv !== null ? '<span class="ivv">IV ' + P.iv + '</span>' : '');
       const projTip = [P.lo === null ? '' : t('Quality {lo} \u2013 {hi}', { lo: P.lo.toFixed(3), hi: P.hi.toFixed(3) }), P.iv === null ? '' : t('IV {iv}/192', { iv: P.iv }) + (P.ivChance ? ' (' + t('Adupoke: 10% chance of +1 IV') + ')' : '')].filter(Boolean).join(' \u00b7 ');
       const tip = [(e.shiny ? '\u2726 ' : '') + name, x.pct === null ? '' : Math.floor(pct) + '%', x.left === null ? '' : ready ? t('ready') : t('ready in {t}', { t: dur(x.left) }), projTip].filter(Boolean).join(' \u00b7 ');
-      return '<div class="ring' + (ready ? ' ready' : '') + '" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '"><div class="dial"><div class="arc" style="--p:' + pct.toFixed(1) + ';--tip:' + eggTip(pct) + '"></div>' +
-        '<div class="in">' + monPic(e.speciesId, e.shiny === true, name) + '</div></div>' +
-        '<div class="nm">' + (e.shiny ? star + ' ' : '') + esc(name) + '</div><div class="pt"><b>' + (x.pct === null ? '?' : Math.floor(pct) + '%') + '</b>' + (time ? '<span>' + esc(time) + '</span>' : '') + '</div>' + eqLine + '</div>';          // (lang-85: the sprite in the ring, the % and the time under the name)
+      return '<div class="saf eggt' + (ready ? ' done' : '') + '" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '"><div class="st"><span class="nm">' + esc(name) + (e.shiny ? ' ' + star : '') + '</span>' + monPic(e.speciesId, e.shiny === true, name) + '</div>' +
+        '<div class="sbar"><i style="width:' + (ready ? 100 : Math.floor(pct)) + '%"></i></div><div class="sb"><span class="tl">' + esc(time) + '</span><b>' + (x.pct === null ? '?' : Math.floor(pct) + '%') + '</b></div><div class="hn eq">' + eq + '</div></div>';
     }).join('');
     return '<div class="eggcol"><div class="top"><span class="dot" style="background:' + COLORS[a.idx % COLORS.length] + '"></span>' + accName(a) +
-      '<span class="cnt">' + c.eggs.length + (a.breedSlots ? ' / ' + a.breedSlots : '') + '</span></div><div class="rings">' + rings + '</div></div>';
+      '<span class="cnt">' + c.eggs.length + (a.breedSlots ? ' / ' + a.breedSlots : '') + '</span></div><div class="safs">' + tiles + '</div></div>';
   }).join('');
 }
 
