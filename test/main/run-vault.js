@@ -110,6 +110,29 @@ const use = s => { V._set(s); V._reset(); };
   const PP = {}; [1, 2, 3, 4].forEach(n => { PP[n] = mkPanel(); A.registerGuest(n, PP[n].wc); });
   r = await H['accounts:save'](WIN, { autoLogin: false, rows: [{ n: 1, name: 'renamed', user: ' pipi@X.com ', password: 'newpw' }, { n: 2, name: 'b', user: 'pipi@x.com' }, { n: 3, clearAll: true, name: '', user: '' }, { n: 4, name: 'd', user: 'pupu@x.com', password: 'p4' }] });
   ok('Save: panels 2 (e-mail changed), 3 (removed) and 4 (added) are signed out; panel 1 (the same e-mail, a new name and password) is not', r.ok && JSON.stringify(r.signedOut) === '[{"n":2,"login":true},{"n":3,"login":false},{"n":4,"login":true}]' && PP[1].reloads === 0 && PP[2].reloads === 1 && PP[3].reloads === 1 && PP[4].reloads === 1, [r, [1, 2, 3, 4].map(n => PP[n].reloads)]);
+  // the owner's test (2026-12-14): after the sign-out the panel's last game message was ~20 s old, so the login said "already signed in" and pressed nothing
+  const D = require('./diag'), keepAge = D.lastFrameAge, keepOpen = D.socketOpen;
+  let age = 5; D.lastFrameAge = () => age; D.socketOpen = () => null;
+  const mkLoginPanel = () => { const P = { opened: 0, typed: 0, reloads: 0 };
+    P.wc = { isDestroyed: () => false, once() {}, on() {}, getURL: () => 'https://pokehorizonidle.com/', reload: () => { P.reloads++; }, session: { cookies: { get: async () => [], remove: async () => {} } },
+      executeJavaScript: async code => {
+        if (/^\(function signOutInPage/.test(code)) return 1;
+        if (/^\(function openLoginInPage/.test(code)) { P.opened++; P.form = true; return { clicked: true, found: true }; }
+        if (/^\(function loginFormShown/.test(code)) return !!P.form;
+        if (/^\(function loginInPage/.test(code)) { if (!P.form) return { ok: false, reason: 'no-login-form' }; P.typed++; P.form = false; return { ok: true }; }          // (a login closes the window)
+        return null; } };
+    return P; };
+  const rows1 = JSON.parse(fs.readFileSync(file, 'utf8')); rows1.rows[1] = rows1.rows[2]; fs.writeFileSync(file, JSON.stringify(rows1));          // panel 1: never signed out above, with a saved login
+  const L1 = mkLoginPanel(); A.registerGuest(1, L1.wc);
+  let lr = await A.loginOne(1);
+  ok('(as before) a panel that sent game data 5 s ago counts as signed in: nothing is pressed', L1.opened === 0 && lr.ok === false && lr.reason === 'no-login-form', lr);
+  await A.signOutPanel(1);
+  lr = await A.loginOne(1);
+  ok('...but right after 4horizon signed it out, it is signed out (its last game message came before): "Entrar" is pressed and the saved login typed', L1.opened === 1 && L1.typed === 1 && lr.ok === true, [lr, L1]);
+  await new Promise(r => setTimeout(r, 1100)); age = 0;
+  lr = await A.loginOne(1);
+  ok('...and once it sends game data again (after the sign-out), it is signed in again: nothing more is pressed', L1.opened === 1 && lr.reason === 'no-login-form', [lr, L1]);
+  D.lastFrameAge = keepAge; D.socketOpen = keepOpen;
   try { fs.unlinkSync(file); } catch (e) {}
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });

@@ -29,8 +29,12 @@ const SILENT_AFTER_SEC = 30;                 // a panel that sent no game messag
 let diag = null;
 try { diag = require('./diag'); } catch (e) { diag = null; }
 // signed out = the connection to the game was closed (signing out closes it at once), or nothing has come through for a while
+const outAt = {};                            // lang-85: when 4horizon signed each panel out of the game (see signOutPanel)
 const isSilent = n => {
   try {
+    // lang-85 (owner's test 2026-12-14): right after a sign-out the panel's last game message is only seconds old, so it looked "already signed in" and the
+    // login was skipped. Signed out until a game message comes AFTER the sign-out.
+    if (outAt[n] && diag && diag.lastFrameAge) { const a = diag.lastFrameAge(n); if (a === null || Date.now() - a * 1000 <= outAt[n] + 1000) return true; delete outAt[n]; }
     if (!diag) return false;
     if (diag.socketOpen && diag.socketOpen(n) === false) return true;
     if (!diag.lastFrameAge) return false;
@@ -269,6 +273,7 @@ async function signOutPanel(n) {
     }
   } catch (e) {}
   if (watch[n]) watch[n] = { seen: 0, attempts: [], gaveUp: false };
+  outAt[n] = Date.now();
   try { g.reload(); } catch (e) { return { n: n, ok: false, reason: 'reload-failed' }; }
   return { n: n, ok: true, page: page, cookies: cookies };
 }
