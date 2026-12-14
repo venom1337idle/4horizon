@@ -1607,7 +1607,19 @@ function drawEggs() {
     return '<div class="eggcol"><div class="top"><span class="dot" style="background:' + COLORS[a.idx % COLORS.length] + '"></span>' + accName(a) +
       '<span class="cnt">' + c.eggs.length + (a.breedSlots ? ' / ' + a.breedSlots : '') + '</span></div><div class="safs">' + tiles + '</div></div>';
   }).join('');
-  if (grid.dataset.html !== html) { grid.dataset.html = html; grid.innerHTML = html; }          // lang-85: only when something on it changed (about once a minute), not every second: the sprites are not made again each time
+  if (grid.dataset.html !== html) { grid.dataset.html = html; grid.innerHTML = html; grid.dataset.fit = ''; }          // lang-85: only when something on it changed (about once a minute), not every second: the sprites are not made again each time
+  if (grid.dataset.fit !== '1') fitEggLines(grid);
+}
+// lang-85: a quality and IV line that does not fit its tile (a wider font: Linux has no Segoe UI; a display that draws text wider) gets smaller, half a pixel at a
+// time, down to 10 px, so it is never cut. With Segoe UI it fits at its 11.5 px and nothing changes. Measured only after a change, or once the card can be seen.
+function fitEggLines(grid) {
+  if (!grid.offsetParent) return;                    // not on screen (another tab): measured when it is
+  grid.querySelectorAll('.saf .hn.eq').forEach(n => {
+    n.style.fontSize = '';
+    let px = parseFloat(getComputedStyle(n).fontSize) || 11.5;
+    while (n.scrollWidth > n.clientWidth && px > 10) { px -= 0.5; n.style.fontSize = px + 'px'; }
+  });
+  grid.dataset.fit = '1';
 }
 
 // =====================================================================================

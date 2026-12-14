@@ -51,7 +51,22 @@ const look = p => p.dash().evaluate(() => {
   ok('an egg without the breeding bonus (its base is unknown): the IV only, no quality', lv && lv.eq === 'IV 120' && !/Quality/.test(lv.tip), lv);
   const gg = eq.find(x => x.nm === 'Gengar');
   ok('a Poção da Força that hit (strengthStat) is not given away either (IV 172, not 173), and a Poção da Qualidade that hit is taken out of the base (2.832…, not 2.932…)', gg && gg.eq === '2.83–2.88 · IV 172' && !/\b173\b/.test(gg.tip), gg);
-  ok('the quality and IV at 11.5 px, the IV bold, the whole line fits the tile with room to spare (8 px or more: displays draw text a little wider, owner 2026-12-13)', await p.dash().evaluate(() => { const e = Array.from(document.querySelectorAll('#eggGrid .saf .hn.eq')).filter(n => n.textContent); return e.length === 4 && e.every(n => getComputedStyle(n).fontSize === '11.5px' && (() => { const g = document.createRange(); g.selectNodeContents(n); return g.getBoundingClientRect().width <= n.clientWidth - 8; })() && getComputedStyle(n.querySelector('.ivv')).fontWeight === '700'); }));
+  // lang-85: the quality and IV line never cut. GitHub's Linux machine has no Segoe UI (a wider font): there the line gets smaller to fit (down to 10 px).
+  const fit = () => p.dash().evaluate(() => { const e = Array.from(document.querySelectorAll('#eggGrid .saf .hn.eq')).filter(n => n.textContent);
+    const seg = (() => { const c = document.createElement('canvas').getContext('2d'); c.font = '40px monospace'; const m = c.measureText('IV 190 · 2.83–2.88 mmmWw').width; c.font = '40px "Segoe UI", monospace'; return c.measureText('IV 190 · 2.83–2.88 mmmWw').width !== m; })();
+    return { seg: seg, rows: e.map(n => { const g = document.createRange(); g.selectNodeContents(n); return { px: parseFloat(getComputedStyle(n).fontSize), w: g.getBoundingClientRect().width, room: n.clientWidth, cut: n.scrollWidth > n.clientWidth, bold: getComputedStyle(n.querySelector('.ivv')).fontWeight === '700' }; }) }; });
+  let F = await fit();
+  ok('the quality and IV: 11.5 px at most (10 px at least), the IV bold, and the line is never cut, whatever the font', F.rows.length === 4 && F.rows.every(r => r.px <= 11.5 && r.px >= 10 && !r.cut && r.bold), F);
+  if (F.seg) ok('...with Segoe UI (Windows): it stays at 11.5 px, with room to spare (8 px or more: displays draw text a little wider, owner 2026-12-13)', F.rows.every(r => r.px === 11.5 && r.w <= r.room - 8), F);
+  else console.log('  (no Segoe UI on this machine: the 11.5 px with 8 px to spare is checked on Windows only)');
+  await p.dash().evaluate(() => { const s = document.createElement('style'); s.id = 'wide'; s.textContent = '#eggGrid .saf .hn.eq { letter-spacing: .9px; }'; document.head.appendChild(s); document.getElementById('eggGrid').dataset.fit = ''; renderAll(); });          // (in the app live.js redraws every second)
+  await p.waitForTimeout(1300);
+  F = await fit();
+  ok('a much wider font: the line gets smaller to fit, and is still not cut', F.rows.some(r => r.px < 11.5) && F.rows.every(r => !r.cut || r.px === 10), F);
+  await p.dash().evaluate(() => { document.getElementById('wide').remove(); document.getElementById('eggGrid').dataset.fit = ''; renderAll(); });
+  await p.waitForTimeout(1300);
+  F = await fit();
+  ok('...and back to the normal font: back to its size as before', F.rows.every(r => !r.cut) && (!F.seg || F.rows.every(r => r.px === 11.5)), F);
   ok('...an egg without those numbers (an older shape): an empty last line', !eq.some(x => ['Trapinch', 'Aron', 'Larvitar', 'Gengar'].indexOf(x.nm) < 0 && x.eq), eq);
   // the Incubators and the Safari: one row, the same height
   await p.s(1, { safariSlots: 1, safari: [{ slot: 0, speciesId: 388, name: 'Turtwig', hunt: 'Rochas', hours: 6, startAt: now - H, endAt: now + 5 * H }] }); await p.waitForTimeout(1400);
