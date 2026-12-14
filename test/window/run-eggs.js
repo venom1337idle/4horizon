@@ -26,7 +26,7 @@ const look = p => p.dash().evaluate(() => {
   let v = await look(p);
   ok('only the accounts with an egg in an incubator: trainer1 (6/6) and trainer2 (1/2); trainer3 (its egg hatched) and trainer4 (none) are not shown', v.shown && v.cols.map(c => c.name).join('|') === 'trainer16 / 6|trainer21 / 2', v.cols.map(c => c.name));
   const r = v.cols[0].tiles;
-  ok('each egg is a bar tile the size of a Safari run (140 px), no rings any more', r.length === 6 && r.every(x => x.w === 140) && v.rings === 0, r.map(x => [x.w, x.h]));
+  ok('each egg is a bar tile the size of a Safari run (92 px: the longest name, owner 2026-12-13), no rings any more', r.length === 6 && r.every(x => x.w === 92) && v.rings === 0, r.map(x => [x.w, x.h]));
   ok('the time counts DOWN from 6h: just started "0%, 6h 0m", a quarter "25%, 4h 30m", half "50%, 3h 0m", 97% "11m"', r[1].pct === '0%' && r[1].time === '6h 0m' && r[0].pct === '25%' && r[0].time === '4h 30m' && r[2].pct === '50%' && r[2].time === '3h 0m' && r[4].pct === '97%' && r[4].time === '11m', r.map(x => x.pct + ' ' + x.time));
   ok('the bar fills with it, green', r[0].bar === '25%' && r[3].bar === '80%' && r[0].barBg !== 'rgb(90, 180, 240)', [r[0].bar, r[3].bar, r[0].barBg]);
   ok('a ready egg: "100%", "ready", a full blue bar', r[5].pct === '100%' && r[5].time === 'ready' && r[5].ready && r[5].bar === '100%' && r[5].barBg === 'rgb(90, 180, 240)' && r.filter(x => x.ready).length === 1, r[5]);
