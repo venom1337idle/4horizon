@@ -45,12 +45,13 @@ const look = p => p.dash().evaluate(() => {
   await p.waitForTimeout(1400);
   const eq = await p.dash().evaluate(() => Array.from(document.querySelectorAll('#eggGrid .saf')).map(r => ({ nm: r.querySelector('.nm').textContent.trim(), eq: r.querySelector('.eq').textContent, tip: r.title })));
   const tr = eq.find(x => x.nm === 'Trapinch'), ar = eq.find(x => x.nm === 'Aron'), lv = eq.find(x => x.nm === 'Larvitar');
-  ok('the owner’s Trapinch: "×1.55–1.75 · IV 181" under the bar, the game’s own projection (base 1.448 = 1.668 − 0.054 − 0.166, + 0.05–0.10 + Adupoke 0.05–0.20)', tr && tr.eq === '×1.55–1.75 · IV 181', tr);
+  ok('the owner’s Trapinch: "×1.55–1.75 · IV 181" under the bar, the game’s own projection (base 1.448 = 1.668 − 0.054 − 0.166, + 0.05–0.10 + Adupoke 0.05–0.20)', tr && tr.eq === '1.55–1.75 · IV 181', tr);          // lang-85: no × any more (owner 2026-12-13)
   ok('...its tooltip: "Quality 1.548 – 1.748 · IV 181/192 (Adupoke: 10% chance of +1 IV)", and the exact 1.668 is nowhere', tr && /Quality 1\.548 – 1\.748 · IV 181\/192 \(Adupoke: 10% chance of \+1 IV\)/.test(tr.tip) && !/1\.668|1\.67\b/.test(tr.tip + tr.eq), tr && tr.tip);
-  ok('doubled cost + Adupoke: "×1.28–1.53"; the +1 IV that was already rolled is not given away (IV 60, not 61)', ar && ar.eq === '×1.28–1.53 · IV 60' && !/\b61\b/.test(ar.tip), ar);
+  ok('doubled cost + Adupoke: "×1.28–1.53"; the +1 IV that was already rolled is not given away (IV 60, not 61)', ar && ar.eq === '1.28–1.53 · IV 60' && !/\b61\b/.test(ar.tip), ar);
   ok('an egg without the breeding bonus (its base is unknown): the IV only, no quality', lv && lv.eq === 'IV 120' && !/Quality/.test(lv.tip), lv);
   const gg = eq.find(x => x.nm === 'Gengar');
-  ok('a Poção da Força that hit (strengthStat) is not given away either (IV 172, not 173), and a Poção da Qualidade that hit is taken out of the base (2.832…, not 2.932…)', gg && gg.eq === '×2.83–2.88 · IV 172' && !/\b173\b/.test(gg.tip), gg);
+  ok('a Poção da Força that hit (strengthStat) is not given away either (IV 172, not 173), and a Poção da Qualidade that hit is taken out of the base (2.832…, not 2.932…)', gg && gg.eq === '2.83–2.88 · IV 172' && !/\b173\b/.test(gg.tip), gg);
+  ok('the quality and IV at 11.5 px, the IV bold, the whole line fits the tile (owner 2026-12-13)', await p.dash().evaluate(() => { const e = Array.from(document.querySelectorAll('#eggGrid .saf .hn.eq')).filter(n => n.textContent); return e.length === 4 && e.every(n => getComputedStyle(n).fontSize === '11.5px' && n.scrollWidth <= n.clientWidth && getComputedStyle(n.querySelector('.ivv')).fontWeight === '700'); }));
   ok('...an egg without those numbers (an older shape): an empty last line', !eq.some(x => ['Trapinch', 'Aron', 'Larvitar', 'Gengar'].indexOf(x.nm) < 0 && x.eq), eq);
   // the Incubators and the Safari: one row, the same height
   await p.s(1, { safariSlots: 1, safari: [{ slot: 0, speciesId: 388, name: 'Turtwig', hunt: 'Rochas', hours: 6, startAt: now - H, endAt: now + 5 * H }] }); await p.waitForTimeout(1400);

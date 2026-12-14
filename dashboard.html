@@ -335,6 +335,7 @@
   .ring.ready .pt span { color: #5ab4f0; font-weight: 600; }
   .ring .eq { font-size: 10px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }          /* lang-76+: the projected quality and the IV of the egg */
   .saf .eq .dash { color: var(--text); }
+  #eggGrid .saf .hn.eq { font-size: 11.5px; } #eggGrid .saf .hn.eq .ivv { font-weight: 700; }          /* lang-85 (owner 2026-12-13): the quality and IV a bit bigger, the IV bold; no \u00d7, so that the line fits the 92 px tile */
   /* lang-85 (owner's sketch 2026-12-13): each Safari run is a small row: name and sprite, the bar, the time LEFT and the % done; blue and "Done" when it ends */
   .safgrid { display: flex; flex-wrap: wrap; gap: 12px 22px; }
   .safgrid .eggcol { flex: 1 1 auto; min-width: 150px; }          /* an account column as wide as its runs (up to 3 side by side) */
@@ -1614,7 +1615,7 @@ function drawEggs() {
       const time = x.left === null ? '' : ready ? t('ready') : dur(x.left);
       const P = eggProjection(e), q2 = v => v.toFixed(2);
       const qs = v => '<span style="' + qCss(v) + '">' + q2(v) + '</span>';          // lang-85: each quality in the colour of its tier, the dash white (owner 2026-12-13)
-      const qTxt = P.lo === null ? '' : (Math.abs(P.hi - P.lo) < 0.005 ? '\u00d7' + qs(P.lo) : '\u00d7' + qs(P.lo) + '<span class="dash">\u2013</span>' + qs(P.hi));
+      const qTxt = P.lo === null ? '' : (Math.abs(P.hi - P.lo) < 0.005 ? qs(P.lo) : qs(P.lo) + '<span class="dash">\u2013</span>' + qs(P.hi));
       const eq = qTxt + (qTxt && P.iv !== null ? ' \u00b7 ' : '') + (P.iv !== null ? '<span class="ivv" style="' + ivCss(P.iv) + '">IV ' + P.iv + '</span>' : '');
       const projTip = [P.lo === null ? '' : t('Quality {lo} \u2013 {hi}', { lo: P.lo.toFixed(3), hi: P.hi.toFixed(3) }), P.iv === null ? '' : t('IV {iv}/192', { iv: P.iv }) + (P.ivChance ? ' (' + t('Adupoke: 10% chance of +1 IV') + ')' : '')].filter(Boolean).join(' \u00b7 ');
       const tip = [(e.shiny ? '\u2726 ' : '') + name, x.pct === null ? '' : Math.floor(pct) + '%', x.left === null ? '' : ready ? t('ready') : t('ready in {t}', { t: dur(x.left) }), projTip].filter(Boolean).join(' \u00b7 ');
