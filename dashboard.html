@@ -303,39 +303,22 @@
 
   .caps { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
   #capShiny { font-size: 14px; padding: 0 10px; }                              /* lang-76: just the ✦ glyph, tooltip "Shiny only" */
-  .eggs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px 28px; }
   .eggcol .top { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-bottom: 8px; }
   .eggcol .top .cnt { margin-left: auto; color: var(--dim); font-weight: 500; }
   .egg { margin-bottom: 10px; }
   .egg .t { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
   .egg .raw { color: var(--dim2); font-size: 11px; word-break: break-word; margin-top: 3px; line-height: 1.5; }
   .egg .bar > i { background: linear-gradient(90deg, #3d863a, var(--green)); }
-  /* lang-44: each egg is a ring that fills as it incubates (green, darker at the start and brighter at the tip), with the % and the time LEFT inside */
   /* lang-85 (owner 2026-12-13): Incubators and Safari side by side, half the width each, tighter; the Pokémon's sprite (the team's pixel set) in each */
-  .ovpair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }          /* the two cards always the same height
+  .ovpair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }          /* the two cards always the same height: the shorter one stretches */
   .ovpair > .card { min-width: 0; padding: 12px 14px; }
   .ovpair .eggcol .top { margin-bottom: 6px; font-size: 13px; }
-  .ovpair .eggs { gap: 12px 22px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-  /* lang-44: each egg is a ring that fills as it incubates (green, darker at the start and brighter at the tip); lang-85: the sprite inside, the % and the time LEFT under it */
-  .rings { display: flex; flex-wrap: wrap; gap: 8px 12px; }
-  .ring { width: 86px; text-align: center; }
-  .ring .dial { position: relative; width: 66px; height: 66px; margin: 0 auto; }
-  .ring .arc { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#1d6b3a 0deg, var(--tip) calc(var(--p) * 3.6deg), rgba(255, 255, 255, .09) calc(var(--p) * 3.6deg));
-               -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
-  .ring.ready .arc { box-shadow: none; background: conic-gradient(#1f5a96 0deg, #5ab4f0 360deg); filter: drop-shadow(0 0 5px rgba(90, 180, 240, .5)); }          /* (owner, 2026-12-10: a ready egg's ring turns blue) */
-  .ring .in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   .pic { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; }
   .pic img { image-rendering: pixelated; }
   .pic .ini { display: none; font-family: var(--serif); font-weight: 700; color: var(--dim); }
   .pic.nospr img { display: none; } .pic.nospr .ini { display: block; }
-  .ring .pic img { width: 64px; height: 64px; } .ring .pic .ini { font-size: 20px; }
-  .ring .nm { margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ring .pt { font-size: 11px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.25; }
-  .ring .pt b { font-size: 13px; font-weight: 700; color: #fff; margin-right: 4px; }
-  .ring.ready .pt span { color: #5ab4f0; font-weight: 600; }
-  .ring .eq { font-size: 10px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }          /* lang-76+: the projected quality and the IV of the egg */
   .saf .eq .dash { color: var(--text); }
-  #eggGrid .saf .hn.eq { font-size: 11.5px; } #eggGrid .saf .hn.eq .ivv { font-weight: 700; }          /* lang-85 (owner 2026-12-13): the quality and IV a bit bigger, the IV bold; no \u00d7, so that the line fits the 92 px tile */
+  #eggGrid .saf .hn.eq { font-size: 11.5px; } #eggGrid .saf .hn.eq .ivv { font-weight: 700; }          /* lang-85 (owner 2026-12-13): the quality and IV a bit bigger, the IV bold; no \u00d7, so that the line fits the tile (104 px) */
   /* lang-85 (owner's sketch 2026-12-13): each Safari run is a small row: name and sprite, the bar, the time LEFT and the % done; blue and "Done" when it ends */
   .safgrid { display: flex; flex-wrap: wrap; gap: 12px 22px; }
   .safgrid .eggcol { flex: 1 1 auto; min-width: 150px; }          /* an account column as wide as its runs (up to 3 side by side) */
@@ -1578,8 +1561,6 @@ function eggState(e) {
   const m = eggModel(e);                                            // an older shape (progress / target): the % only
   return { gone: gone, left: null, pct: m.pct };
 }
-// the colour of the tip of the ring: a deep green at the start, a bright one when it is ready
-const eggTip = pct => { const k = Math.max(0, Math.min(1, (pct || 0) / 100)); const mix = (a, b) => Math.round(a + (b - a) * k); return 'rgb(' + mix(52, 150) + ',' + mix(168, 245) + ',' + mix(92, 170) + ')'; };
 // lang-76+: the egg's projection, the same one the game shows before the egg is made. Owner's rule: the exact result must NOT be shown before it hatches.
 // The game rolls the bonuses when the egg is made and keeps them in the egg (quality = base + breedBonus + adupokeBonus + qualityPotionBonus), so the base is
 // taken back out and the game's ranges are added to it (its data module: normalDelta 0.05-0.10, doubledDelta 0.10-0.20, adupokeDelta 0.05-0.20, qualityCap 4).
@@ -1605,8 +1586,9 @@ function drawEggs() {
   // only the eggs that are in an incubator; an account without one is not shown, and neither is the card when no account has one
   const cols = accounts.map(a => ({ a: a, eggs: (Array.isArray(a.eggs) ? a.eggs : []).map(e => Object.assign({ e: e }, eggState(e))).filter(x => !x.gone) })).filter(c => c.eggs.length);
   card.classList.toggle('hidden', !cols.length);
-  if (!cols.length) { document.getElementById('eggGrid').innerHTML = ''; return; }
-  document.getElementById('eggGrid').innerHTML = cols.map(c => {
+  const grid = document.getElementById('eggGrid');
+  if (!cols.length) { grid.dataset.html = ''; grid.innerHTML = ''; return; }
+  const html = cols.map(c => {
     const a = c.a;
     // lang-85 (owner 2026-12-13): each egg is a bar like a Safari run: the name and the sprite, a bar that fills (blue when ready), the time LEFT and the %, then the quality and IV
     const tiles = c.eggs.map((x, i) => {
@@ -1625,11 +1607,12 @@ function drawEggs() {
     return '<div class="eggcol"><div class="top"><span class="dot" style="background:' + COLORS[a.idx % COLORS.length] + '"></span>' + accName(a) +
       '<span class="cnt">' + c.eggs.length + (a.breedSlots ? ' / ' + a.breedSlots : '') + '</span></div><div class="safs">' + tiles + '</div></div>';
   }).join('');
+  if (grid.dataset.html !== html) { grid.dataset.html = html; grid.innerHTML = html; }          // lang-85: only when something on it changed (about once a minute), not every second: the sprites are not made again each time
 }
 
 // =====================================================================================
 //  Safari (lang-85): the runs of each account (safari.js sends them: a.safari = [{ slot, name, shiny, hunt, hours, startAt, endAt }], a.safariSlots)
-//  Owner's style: the % done, the time LEFT (from full to zero), a bar that fills; done: 100%, a full blue bar, "Done · press Pegar".
+//  Owner's style: the % done, the time LEFT (from full to zero), a bar that fills (amber); done: 100%, a full blue bar, "Done".
 //  The card is drawn with the rest but its HTML only changes when a number on it changes (about once a minute).
 // =====================================================================================
 // lang-85: a Pokémon's sprite (the same pixel set as the team and the Leveling tool, by national dex number; the shiny one for a shiny), its first letter if the picture is missing

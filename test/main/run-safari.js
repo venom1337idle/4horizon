@@ -36,6 +36,10 @@ ok('a new run on the same slot is announced in its turn', shown.length === 2 && 
 S.handle(3, 'safari', { type: 'safari', now: NOW, unlocked: 1, runs: [run(0, mon('q1', 999, 5, true), 'cave-9', 1, NOW - H + 5000)] }, names);
 NOW += 6000; S.tick();
 ok('a shiny gets its star; a name or hunt not known: its number and the game’s id', shown.length === 3 && shown[2].body === '✦ #999 finished 1h in cave-9. Press Pegar in the Safari.', shown[2]);
+// review 2026-12-13: the Pokémon evolved while it trained (the result names another species): the ended run of that hunt and length goes all the same
+S.handle(3, 'safari-result', { type: 'safari-result', speciesId: 1000, shiny: true, name: 'x', huntId: 'cave-9', mode: 'gold', hours: 1, kills: 1, xp: 1, levelFrom: 5, levelTo: 40 }, names);
+w = win[win.length - 1];
+ok('"Pegar" for a Pokémon that evolved while it trained: its run is gone too (by its hunt and length)', w[0] === 3 && w[1].safari.length === 0, w);
 S._setNotify({ event: () => false, label: n => 'trainer' + n });
 S.handle(4, 'safari', { type: 'safari', now: NOW, unlocked: 1, runs: [run(0, mon('r1', 257, 5), 'grass-300', 1, NOW - H + 1000)] }, names);
 NOW += 2000; S.tick();

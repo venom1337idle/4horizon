@@ -93,7 +93,7 @@ const tiles = fr => fr.evaluate(() => ({ balls: document.querySelectorAll('.duo 
   await fr.evaluate(() => { document.getElementById('btnSumSettings').click(); selected = 2; renderAll(); }); await p.waitForTimeout(250);
   const bestRow = () => fr.evaluate(() => { const row = Array.from(document.querySelectorAll('#sideBody .row')).find(r => /Best catch|Last catch/.test(r.querySelector('.k').textContent)); return row ? { key: row.querySelector('.k').textContent.replace(/\s+/g, ' ').trim(), text: row.querySelector('.v').innerText.replace(/\s+/g, ' ').trim(), ivs: Array.from(row.querySelectorAll('span')).filter(e => e.children.length === 0 && /^\d+\/192$/.test(e.textContent.trim())).map(e => [e.textContent.trim(), getComputedStyle(e).color]), lastRow: Array.from(document.querySelectorAll('#sideBody .k')).some(k => /Last catch/.test(k.textContent)) } : null; });
   let br = await bestRow();
-  ok('the account has "Best catch (IV)" with the best catch by IV (Alpha, 181/192 in red) and no "Last catch" row any more', br && br.key === 'Best catch (IV)' && /^Alpha .*181\/192$/.test(br.text) && br.ivs[0][1] === 'rgb(149, 16, 27)' && !br.lastRow, br);
+  ok('the account has "Best catch (IV)" with the best catch by IV (Alpha, 181/192 in red) and no "Last catch" row any more', br && br.key === 'Best catch (IV)' && /^Alpha .*181\/192$/.test(br.text) && br.ivs[0][1] === 'rgb(229, 72, 77)' && !br.lastRow, br);
   await open_(p, fr);
   await fr.evaluate(() => { const s = document.getElementById('ssBest'); s.value = 'quality'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(250);
   br = await bestRow();

@@ -60,7 +60,9 @@ function result(account, msg) {
     hours: fin(msg.hours) ? msg.hours : null, kills: fin(msg.kills) ? msg.kills : null, xp: fin(msg.xp) ? msg.xp : null, levelFrom: fin(msg.levelFrom) ? msg.levelFrom : null, levelTo: fin(msg.levelTo) ? msg.levelTo : null });
   // that run was collected: take it away (the ended run of that Pokémon and hunt; the soonest one if there are two)
   if (!a.runs) return;
-  const done = a.runs.filter(r => r.endAt !== null && r.endAt <= at + 60000 && r.speciesId === msg.speciesId && (!msg.huntId || r.huntId === msg.huntId)).sort((x, y) => x.endAt - y.endAt)[0];
+  const ended = a.runs.filter(r => r.endAt !== null && r.endAt <= at + 60000 && (!msg.huntId || r.huntId === msg.huntId)).sort((x, y) => x.endAt - y.endAt);
+  // by its Pokémon; if none matches, the Pokémon may have evolved while it trained (its levels go up: a Turtwig can come back a Grotle), so the ended run of that hunt and length
+  const done = ended.find(r => r.speciesId === msg.speciesId) || ended.find(r => !fin(msg.hours) || r.hours === msg.hours);
   if (done) { a.runs = a.runs.filter(r => r !== done); tellWindow(account, a); }
 }
 
