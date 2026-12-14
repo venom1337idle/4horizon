@@ -340,7 +340,7 @@
   .safgrid { display: flex; flex-wrap: wrap; gap: 12px 22px; }
   .safgrid .eggcol { flex: 1 1 auto; min-width: 150px; }          /* an account column as wide as its runs (up to 3 side by side) */
   .safs { display: flex; flex-wrap: wrap; gap: 8px 14px; }
-  .saf { width: 92px; position: relative; }          /* lang-85 (owner 2026-12-13): as wide as the longest name, "Nidoran Female \u2726" at 10.5 px */
+  .saf { width: 104px; position: relative; }          /* lang-85 (owner 2026-12-13): 104 px, room for the egg's quality and IV line (11.5 px, bold IV) with about 13 px to spare on any display; was 92 px, the width of "Nidoran Female \u2726" */
   .saf + .saf::before { content: ''; position: absolute; left: -7px; top: 2px; bottom: 2px; width: 1px; background: linear-gradient(180deg, rgba(227, 192, 107, .38), rgba(227, 192, 107, 0)); }          /* the Summary's faded gold line between the Pok\u00e9mon of an account */
   .saf .st { display: flex; flex-direction: column-reverse; align-items: flex-start; }          /* the sprite on top, the name under it */
   .saf .nm { max-width: 100%; font-size: 10.5px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
