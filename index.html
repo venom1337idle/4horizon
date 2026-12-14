@@ -130,14 +130,15 @@
          padding: 22px 24px 18px; box-shadow: 0 24px 70px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .06); }
   .dlg h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 19px; letter-spacing: .08em; color: var(--gold); }
   .dlg p { margin: 0 0 14px; color: var(--dim); font-size: 12px; line-height: 1.55; }
-  .arow { display: grid; grid-template-columns: 12px 92px 1fr 1fr auto auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .arow { display: grid; grid-template-columns: 12px 92px 1fr 1fr auto auto auto; gap: 8px; align-items: center; margin-bottom: 8px; }
   .arow .dot { width: 9px; height: 9px; border-radius: 50%; }
   .dlg input[type=text], .dlg input[type=password] { height: 36px; background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 11px; font: inherit; min-width: 0; }
   .dlg input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 2px rgba(227, 192, 107, .15); }
   .dlg button { font: inherit; cursor: pointer; height: 36px; border-radius: var(--r-sm); background: linear-gradient(180deg, var(--tile-a), var(--tile-b)); color: #dbe4ee;
                 border: 1px solid var(--line); padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
   .dlg button:hover { border-color: var(--line2); }
-  .dlg button.trash { padding: 0 9px; }
+  .dlg button.trash, .dlg button.sout { padding: 0 9px; }
+  .dlg .anote { margin: 2px 0 12px; font-size: 11.5px; }          /* lang-85: what Save and the sign-out button do to the game panels */
   .dlg button.primary { background: linear-gradient(180deg, var(--gold-a) 0%, var(--gold-b) 55%, var(--gold-c) 100%); color: var(--on-gold); border: 1px solid rgba(249, 234, 196, .65);
                         font-weight: 700; padding: 0 24px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 2px 12px rgba(227, 192, 107, .22); }
   .dlg .foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
@@ -536,6 +537,7 @@
       <p>Fill in the e-mail/username and password for each panel. Passwords are encrypted on this PC and never leave it. "Log in all" does what you would: on a panel that is signed out it presses "Entrar" to open the login window, waits for the Cloudflare check to pass by itself (it never touches that box), types the e-mail and password and presses "Entrar". A panel that is signed in is left alone. Nothing else in the game is touched.</p>
       <div class="warn hidden" id="noCrypt">Passwords cannot be saved on this computer (no encryption available). Names and e-mails can still be saved.</div>
       <div id="arows"></div>
+      <p class="anote">When you save, a panel whose e-mail you added, changed or removed is signed out of the game, then signed in with its new login. The door button signs a panel out now. Signing out only erases the game's login kept on this PC; nothing is sent to the game.</p>
       <div class="foot">
         <label title="If a panel shows the login form again, sign it in again. Tries at most 3 times in 15 minutes."><input type="checkbox" id="autoLogin"> Log in again by itself if a session drops</label>
         <span class="grow"></span>
@@ -1099,6 +1101,7 @@
     // ---------- Accounts window ----------
     const modal = document.getElementById('modal');
     const trashSvg = '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg>';
+    const doorSvg = '<svg class="i" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>';          // lang-85: sign a panel out of the game
     const brushSvg = '<svg class="i" viewBox="0 0 24 24"><path d="M19 3l2 2-9 9-3-3 10-8zM9 14c-3 0-4 2-4 4 0 1-1 2-2 3 4 1 8 0 9-4"/></svg>';
 
     async function openAccounts() {
@@ -1114,6 +1117,7 @@
           '<input type="text" class="f-user" placeholder="' + t('E-mail or username') + '" maxlength="200" value="' + esc(r.user) + '" autocomplete="off">' +
           '<input type="password" class="f-pass" placeholder="' + (r.hasPassword ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 ' + t('(saved)') : t('Password')) + '" maxlength="500" autocomplete="new-password">' +
           '<button class="clr" title="' + t('Empty the browser cache of this panel (you stay signed in)') + '">' + brushSvg + t('Clear cache') + '</button>' +
+          '<button class="sout" title="' + t('Sign this panel out of the game now (its game login on this PC is erased; nothing is sent to the game)') + '" aria-label="' + t('Sign out') + '">' + doorSvg + '</button>' +
           '<button class="trash" title="' + t('Remove this saved account') + '">' + trashSvg + '</button></div>').join('');
       modal.classList.remove('hidden');
       const first = modal.querySelector('.f-name'); if (first) first.focus();
@@ -1140,6 +1144,10 @@
       if (e.target.closest('.clr')) {
         const r = api.accountsClearCache ? await api.accountsClearCache(n) : null;
         toast(r && r.ok ? t('Cache cleared for {name} (you stay signed in)', { name: labelOf(n) }) : t('Could not clear the cache'), r && r.ok ? '' : 'warn');
+      } else if (e.target.closest('.sout')) {          // lang-85: sign this panel out of the game now
+        const who = labelOf(n), r = api.accountsSignOut ? await api.accountsSignOut(n) : null;
+        if (r && r.ok) { delete gameNames[n]; renderPills(); }          // the old character's name goes with it
+        toast(r && r.ok ? t('{name} signed out of the game', { name: who }) : t('Could not sign {name} out (the panel is not ready)', { name: who }), r && r.ok ? '' : 'warn');
       } else if (e.target.closest('.trash')) {
         row.querySelector('.f-name').value = ''; row.querySelector('.f-user').value = ''; row.querySelector('.f-pass').value = '';
         row.querySelector('.f-pass').placeholder = t('Password');
@@ -1165,7 +1173,12 @@
       rows.forEach(o => { if (o.name) savedNames[o.n] = o.name; else delete savedNames[o.n]; });
       renderPills();
       closeAccounts();
-      toast(r.warning === 'no-encryption' ? t('Saved, but passwords were NOT saved: encryption is not available here') : t('Saved'), r.warning ? 'warn' : '');
+      const out = Array.isArray(r.signedOut) ? r.signedOut : [];          // lang-85: the panels whose login changed were signed out of the game; those with a saved login are signed in again
+      const said = r.warning === 'no-encryption' ? t('Saved, but passwords were NOT saved: encryption is not available here') : t('Saved');
+      toast(out.length ? said + '   \u00b7   ' + t('Signed out of the game: {list}', { list: out.map(x => labelOf(x.n)).join(', ') }) : said, r.warning ? 'warn' : '');
+      if (out.length) { out.forEach(x => { delete gameNames[x.n]; }); renderPills(); }
+      const again = out.filter(x => x.login).map(x => x.n);
+      if (again.length) setTimeout(() => { again.forEach((n, i) => setTimeout(() => doLogin(n), i * 1500)); }, 6000);          // the page needs a moment to load its start page
     };
 
     // ---------- numbers coming straight from the game's connection (see ws-reader.js) ----------

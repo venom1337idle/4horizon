@@ -126,6 +126,17 @@ function openLoginInPage(dry) {
   return { clicked: true, found: true, text: found[0].t };
 }
 
+// lang-85 (a user's report, 2026-12-13): the GAME keeps the account a panel is signed in to inside that panel (its own code: "idle:account" in sessionStorage,
+// "idle:last-account" / "idle:session" / "idle:tokens" in localStorage, a session cookie), and signs straight back in at every reload, with no login form. So a
+// saved login that was changed or removed was never used: the panel stayed on its old account (Popo open in panels 2 and 3 at once), and only quitting 4horizon
+// (which drops the sessionStorage and the session cookies) helped. This erases what the game's own "sign out" erases, in this panel only. Nothing is sent to the game.
+function signOutInPage() {
+  let n = 0;
+  try { ['idle:account', 'idle:last-account', 'idle:session', 'idle:tokens', 'idle:refresh'].forEach(k => { if (localStorage.getItem(k) !== null) { n++; localStorage.removeItem(k); } }); } catch (e) {}
+  try { n += sessionStorage.length; sessionStorage.clear(); } catch (e) {}
+  return n;
+}
+
 function loginFormShown() {
   return Array.prototype.slice.call(document.querySelectorAll('input[type="password"]'))
     .some(el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
@@ -241,6 +252,27 @@ async function loginMany(which) {
   return results;
 }
 
+// lang-85: sign one panel out of the game (see signOutInPage): the game's login in the page, the session cookies of the panel (a full quit drops them too; the
+// lasting ones, like Cloudflare's check, stay), then the page is loaded again and shows the game's start page
+async function signOutPanel(n) {
+  const g = guests[n];
+  if (!g || (g.isDestroyed && g.isDestroyed())) return { n: n, ok: false, reason: 'panel-not-ready' };
+  let page = 0, cookies = 0;
+  try { page = Number(await evalIn(g, signOutInPage)) || 0; } catch (e) {}
+  try {
+    const s = g.session || session.fromPartition('persist:conta' + n);
+    for (const c of await s.cookies.get({})) {
+      if (!c.session) continue;
+      const host = String(c.domain || '').replace(/^\./, '');
+      if (!host) continue;
+      try { await s.cookies.remove('https://' + host + (c.path || '/'), c.name); cookies++; } catch (e) {}
+    }
+  } catch (e) {}
+  if (watch[n]) watch[n] = { seen: 0, attempts: [], gaveUp: false };
+  try { g.reload(); } catch (e) { return { n: n, ok: false, reason: 'reload-failed' }; }
+  return { n: n, ok: true, page: page, cookies: cookies };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // optional: log in again by itself when the session drops (off unless switched on in the Accounts window)
 // ---------------------------------------------------------------------------------------------------------------
@@ -304,11 +336,14 @@ ipcMain.handle('accounts:save', async (e, payload) => {
   const data = load();
   const rows = (payload && Array.isArray(payload.rows)) ? payload.rows : [];
   let blocked = false;
+  const changed = [];          // lang-85: the panels whose e-mail / username was added, changed or removed: signed out of the game after the save (see signOutPanel)
+  const sameUser = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   for (const r of rows) {
     const n = Number(r && r.n);
     if (PANELS.indexOf(n) < 0) continue;
     const old = data.rows[n] || {};
     const next = { name: clean(r.name, 40), user: clean(r.user, 200), pass: old.pass || '' };
+    if (!sameUser(old.user, r.clearAll ? '' : next.user)) changed.push(n);
     if (r.clearAll) { delete data.rows[n]; continue; }
     if (typeof r.password === 'string' && r.password.length) {
       if (!(await vault.available())) { blocked = true; }         // never store a password without encryption
@@ -320,7 +355,17 @@ ipcMain.handle('accounts:save', async (e, payload) => {
   data.autoLogin = !!(payload && payload.autoLogin);
   try { save(data); } catch (err) { return { ok: false, error: 'could-not-save' }; }
   if (data.autoLogin) startWatcher();
-  return blocked ? { ok: true, warning: 'no-encryption' } : { ok: true };
+  // lang-85: a panel whose login changed is signed out of the game, so that it shows the login form and the saved login (if any) is the one used
+  const signedOut = [];
+  for (const n of changed) { if (!guests[n]) continue; try { const s = await signOutPanel(n); if (s.ok) signedOut.push({ n: n, login: !!(data.rows[n] && data.rows[n].user && data.rows[n].pass) }); } catch (e) {} }
+  return Object.assign(blocked ? { ok: true, warning: 'no-encryption' } : { ok: true }, { signedOut: signedOut });
+});
+
+ipcMain.handle('accounts:signout', async (e, n) => {
+  if (!fromOurWindow(e)) return { ok: false };
+  n = Number(n);
+  if (PANELS.indexOf(n) < 0) return { ok: false };
+  return signOutPanel(n);
 });
 
 ipcMain.handle('accounts:clear-cache', async (e, n) => {
@@ -338,6 +383,6 @@ ipcMain.handle('accounts:login', async (e, which) => {
 try { app.whenReady().then(() => { vault.available().catch(() => {}); if (load().autoLogin) startWatcher(); }); } catch (e) {}          // (the encryption is checked once at the start: the Diagnostics know it from then on)
 
 module.exports = {
-  registerGuest, loginInPage, openLoginInPage, loginFormShown, loginMany, loginOne, watchOnce,
+  registerGuest, loginInPage, openLoginInPage, loginFormShown, signOutInPage, signOutPanel, loginMany, loginOne, watchOnce,
   _setStagger: ms => { staggerMs = ms; }, _setRetry: ms => { retryMs = ms; }, _setWaits: w => { Object.assign(waits, w); }, _watch: watch, _guests: guests, _describe: describe
 };

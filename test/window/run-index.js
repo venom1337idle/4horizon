@@ -13,6 +13,7 @@ const BRIDGE = `
     accountsGet: async () => JSON.parse(JSON.stringify(window.__saved)),
     accountsSave: async p => { window.__calls.push(['save', p]); return window.__saveAnswer || { ok: true }; },
     accountsClearCache: async n => { window.__calls.push(['cache', n]); return { ok: true }; },
+    accountsSignOut: async n => { window.__calls.push(['signout', n]); return { n: n, ok: true }; },
     accountsLogin: async w => { window.__calls.push(['login', w]); return { results: [{ n: 1, ok: true }, { n: 2, ok: false, reason: 'no-saved-login' }, { n: 3, ok: false, reason: 'no-login-form' }, { n: 4, ok: false, reason: 'panel-not-ready' }] }; },
     getHistory: async () => ({ days: {}, today: '2026-10-28', now: 0 }), exportCsv: async () => ({ ok: true })
   };
@@ -123,11 +124,27 @@ const BRIDGE = `
   ok('the pill takes the new saved name', (await p.locator('.pill .lbl').allInnerTexts())[1] === 'trainer2');
   ok('the typed password is not left sitting in the page', (await p.evaluate(() => Array.from(document.querySelectorAll('input')).some(i => i.value === 'TypedSecret-2'))) === false);
 
+  // lang-85 (a user's report 2026-12-13): signing a panel out of the game
+  await p.evaluate(() => document.getElementById('btnAccounts').click());
+  ok('each row has a sign-out button (the door), with its tooltip, and the window says what Save and the door do', (await p.locator('.arow .sout').count()) === 4 &&
+    /Sign this panel out of the game now/.test(await p.getAttribute('.arow[data-n="1"] .sout', 'title')) && /signed out of the game, then signed in with its new login/.test(await p.locator('#modal .anote').innerText()));
+  await p.click('.arow[data-n="1"] .sout'); await p.waitForTimeout(150);
+  ok('the door signs that panel out at once and says so', JSON.stringify((await p.evaluate(() => window.__calls)).filter(c => c[0] === 'signout')) === '[["signout",1]]' && (await p.locator('#toast').innerText()) === 'trainer1 signed out of the game', await p.locator('#toast').innerText());
+  await p.evaluate(() => { window.__saveAnswer = { ok: true, signedOut: [{ n: 2, login: true }, { n: 3, login: false }] }; });
+  const loginsBefore = (await p.evaluate(() => window.__calls)).filter(c => c[0] === 'login').length;
+  await p.click('#aSave'); await p.waitForTimeout(150);
+  const soText = (await p.locator('#toast').innerText()).replace(/\s+/g, ' ');
+  ok('Save: the panels whose login changed were signed out, and the message says which (a name is shown as text, never run)', /^Saved · Signed out of the game: trainer2, /.test(soText) && soText.includes('<img') && !(await p.evaluate(() => window.__xss)), soText);
+  await p.waitForTimeout(6400);
+  const logins = (await p.evaluate(() => window.__calls)).filter(c => c[0] === 'login').slice(loginsBefore);
+  ok('...a few seconds later the one with a saved login (panel 2) is signed in with it; the one without (panel 3) is left at the login page', JSON.stringify(logins) === '[["login",2]]', logins);
+  await p.evaluate(() => { window.__saveAnswer = null; });
+
   // cancel / escape change nothing
-  const callsBefore = (await p.evaluate(() => window.__calls)).length;
+  const callsBefore = (await p.evaluate(() => window.__calls)).length, savesBefore = (await p.evaluate(() => window.__calls)).filter(c => c[0] === 'save').length;
   await p.evaluate(() => document.getElementById('btnAccounts').click()); await p.fill('.arow[data-n="4"] .f-user', 'should-not-save'); await p.click('#aCancel');
   await p.evaluate(() => document.getElementById('btnAccounts').click()); await p.keyboard.press('Escape');
-  ok('Cancel and Escape close the window without saving', await p.locator('#modal').isHidden() && (await p.evaluate(() => window.__calls)).filter(c => c[0] === 'save').length === 1 && (await p.evaluate(() => window.__calls)).length === callsBefore);
+  ok('Cancel and Escape close the window without saving', await p.locator('#modal').isHidden() && (await p.evaluate(() => window.__calls)).filter(c => c[0] === 'save').length === savesBefore && (await p.evaluate(() => window.__calls)).length === callsBefore);
 
   // no encryption: warning
   await p.evaluate(() => { window.__saved.encryption = false; window.__saveAnswer = { ok: true, warning: 'no-encryption' }; });

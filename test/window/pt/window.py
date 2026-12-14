@@ -224,6 +224,14 @@ EXACT = {
   'Clear cache': 'Limpar cache',
   'Empty the browser cache of this panel (you stay signed in)': 'Esvaziar o cache do navegador deste painel (você continua conectado)',
   'Remove this saved account': 'Remover esta conta salva',
+  # lang-85: signing a panel out of the game (a user's report 2026-12-13)
+  'When you save, a panel whose e-mail you added, changed or removed is signed out of the game, then signed in with its new login. The door button signs a panel out now. Signing out only erases the game\'s login kept on this PC; nothing is sent to the game.':
+    'Ao salvar, o painel cujo e-mail você adicionou, mudou ou removeu é desconectado do jogo e depois entra com o novo login. O botão da porta desconecta um painel na hora. Desconectar só apaga o login do jogo guardado neste PC; nada é enviado ao jogo.',
+  'Sign this panel out of the game now (its game login on this PC is erased; nothing is sent to the game)': 'Desconectar este painel do jogo agora (o login do jogo guardado neste PC é apagado; nada é enviado ao jogo)',
+  'Sign out': 'Desconectar',
+  '{name} signed out of the game': '{name} desconectado do jogo',
+  'Could not sign {name} out (the panel is not ready)': 'Não foi possível desconectar {name} (o painel não está pronto)',
+  'Signed out of the game: {list}': 'Desconectados do jogo: {list}',
   'Cache cleared for {name} (you stay signed in)': 'Cache de {name} limpo (você continua conectado)',
   'Could not clear the cache': 'Não foi possível limpar o cache',
   'Could not save the accounts': 'Não foi possível salvar as contas',

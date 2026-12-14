@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('bridge', {
   accountsGet: () => ipcRenderer.invoke('accounts:get'),
   accountsSave: (payload) => ipcRenderer.invoke('accounts:save', payload),
   accountsClearCache: (n) => ipcRenderer.invoke('accounts:clear-cache', n),
+  accountsSignOut: (n) => ipcRenderer.invoke('accounts:signout', n),          // lang-85: sign a panel out of the game (its game login on this PC is erased)
   accountsLogin: (which) => ipcRenderer.invoke('accounts:login', which),
   getHistory: () => ipcRenderer.invoke('history:get'),
   exportCsv: (text, name) => ipcRenderer.invoke('history:export', text, name),

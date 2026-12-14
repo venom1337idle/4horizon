@@ -83,6 +83,33 @@ const use = s => { V._set(s); V._reset(); };
   const self = vv => { const r = Core.analyse({ main: { meta: {}, settings: { accounts: { saved: 2, withPassword: 2, autoLogin: true, encryption: true, vault: vv } } }, ui: {} }); return r.report; };
   ok('Diagnostics: the self-check says which functions keep the passwords, and how many moved to the new form', /password encryption: Electron’s new functions · 3 moved to the new form/.test(self({ api: 'async', migrated: 3, failed: 0 })));
   ok('...and when some could not be read, to type them again in Accounts', /password encryption: Electron’s old functions · 1 could not be read \(type them again in Accounts\)/.test(self({ api: 'sync', migrated: 0, failed: 1 })));
+  // ---- lang-85 (a user's report 2026-12-13): signing a panel out of the game
+  // the part that runs in the game page: it erases what the game's own sign-out erases (and the whole sessionStorage), nothing else
+  const mkStore = o => ({ d: Object.assign({}, o), getItem(k) { return k in this.d ? this.d[k] : null; }, removeItem(k) { delete this.d[k]; }, clear() { this.d = {}; }, get length() { return Object.keys(this.d).length; } });
+  global.localStorage = mkStore({ 'idle:last-account': 'popo', 'idle:session': '1', 'idle:tokens': '{}', 'idle:locale': 'pt-BR', 'idle:attribution': 'x' });
+  global.sessionStorage = mkStore({ 'idle:account': 'popo', 'idle:ref': 'y' });
+  const erased = A.signOutInPage();
+  ok('in the game page: the game’s login keys and the sessionStorage are erased; the game’s other settings (its language) stay', erased === 5 && JSON.stringify(Object.keys(localStorage.d).sort()) === '["idle:attribution","idle:locale"]' && sessionStorage.length === 0, [erased, localStorage.d, sessionStorage.d]);
+  delete global.localStorage; delete global.sessionStorage;
+  // the panel: the page script, its session cookies only (a lasting one, like Cloudflare's, stays), then a reload
+  const mkPanel = () => { const P = { ran: [], removed: [], reloads: 0 };
+    P.wc = { isDestroyed: () => false, executeJavaScript: async code => { P.ran.push(code); return /signOutInPage/.test(code) ? 2 : { ok: true }; }, once() {}, on() {}, getURL: () => 'https://pokehorizonidle.com/',
+      reload: () => { P.reloads++; }, session: { cookies: { get: async () => [{ name: 'sid', domain: 'pokehorizonidle.com', path: '/', session: true }, { name: 'cf_clearance', domain: '.pokehorizonidle.com', path: '/', session: false }],
+        remove: async (url, name) => { P.removed.push(url + ' ' + name); } } } };
+    return P; };
+  const P4 = mkPanel(); A.registerGuest(4, P4.wc);
+  let so = await A.signOutPanel(4);
+  ok('signing a panel out: the page script runs there, its session cookie goes, the lasting Cloudflare cookie stays, the page is loaded again', so.ok === true && so.page === 2 && so.cookies === 1 && JSON.stringify(P4.removed) === '["https://pokehorizonidle.com/ sid"]' && P4.reloads === 1 && P4.ran.some(c => /sessionStorage\.clear\(\)/.test(c)), [so, P4.removed]);
+  ok('...a panel that is not ready: nothing, and it says so', (await A.signOutPanel(1)).reason === 'panel-not-ready');
+  ok('...only our window may ask (not a game panel)', (await H['accounts:signout']({ sender: {} }, 4)).ok === false && (await H['accounts:signout'](WIN, 9)).ok === false && P4.reloads === 1);
+  so = await H['accounts:signout'](WIN, 4);
+  ok('...the window’s door button: that panel', so.ok === true && P4.reloads === 2);
+  // Save: a panel whose e-mail was added, changed or removed is signed out; the same e-mail (other case, spaces) or only a new name / password: not
+  use(Object.assign({}, oldFns, asyncFns('object')));
+  fs.writeFileSync(file, JSON.stringify({ version: 1, autoLogin: false, rows: { 1: { name: 'a', user: 'Pipi@x.com', pass: 'a1:QTpw' }, 2: { name: 'b', user: 'popo@x.com', pass: 'a1:QTpw' }, 3: { name: 'c', user: 'pipi@x.com', pass: 'a1:QTpw' } } }));
+  const PP = {}; [1, 2, 3, 4].forEach(n => { PP[n] = mkPanel(); A.registerGuest(n, PP[n].wc); });
+  r = await H['accounts:save'](WIN, { autoLogin: false, rows: [{ n: 1, name: 'renamed', user: ' pipi@X.com ', password: 'newpw' }, { n: 2, name: 'b', user: 'pipi@x.com' }, { n: 3, clearAll: true, name: '', user: '' }, { n: 4, name: 'd', user: 'pupu@x.com', password: 'p4' }] });
+  ok('Save: panels 2 (e-mail changed), 3 (removed) and 4 (added) are signed out; panel 1 (the same e-mail, a new name and password) is not', r.ok && JSON.stringify(r.signedOut) === '[{"n":2,"login":true},{"n":3,"login":false},{"n":4,"login":true}]' && PP[1].reloads === 0 && PP[2].reloads === 1 && PP[3].reloads === 1 && PP[4].reloads === 1, [r, [1, 2, 3, 4].map(n => PP[n].reloads)]);
   try { fs.unlinkSync(file); } catch (e) {}
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });
