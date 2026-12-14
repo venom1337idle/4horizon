@@ -33,6 +33,7 @@ const eggCard = p => p.dash().evaluate(() => { const e = document.getElementById
   ok('each run has the Pokémon’s sprite (the team’s pixel set by dex number; the shiny one for a shiny)', /black-white\/257\.png$/.test(T[0].img) && /black-white\/shiny\/388\.png$/.test(T[1].img), T.map(x => x.img));
   ok('the time LEFT and the % done: 3h 47m with 37%, a new run 6h 0m with 0%; the bar as wide as the %', T[0].pct === '37%' && T[0].time === '3h 47m' && T[0].bar === '37%' && T[1].pct === '0%' && T[1].time === '6h 0m' && T[1].bar === '0%', T.map(x => [x.pct, x.time, x.bar]));
   ok('the hunt under it; the tooltip says it all', T[0].hn === 'Bosque dos Treecko' && T[0].title === 'Blaziken · Bosque dos Treecko · 6h · 37% · ends in 3h 47m', T[0].title);
+  ok('a run that trains: an amber bar (owner 2026-12-13; an egg incubates in green)', T[0].barBg === 'rgb(240, 160, 75)' && T[1].barBg === 'rgb(240, 160, 75)', T.map(x => x.barBg));
   ok('a run that is done: 100%, "Done", a full blue bar', T[2].pct === '100%' && T[2].time === 'Done' && T[2].bar === '100%' && T[2].done && T[2].barBg === 'rgb(90, 180, 240)' && !T[0].done, T[2]);
   await p.dash().evaluate(() => { const i = document.querySelector('#safariGrid .pic img'); i.dispatchEvent(new Event('error')); });
   ok('a sprite that cannot load: the first letter instead', (await p.dash().evaluate(() => { const s = document.querySelector('#safariGrid .pic'); return s.classList.contains('nospr') && getComputedStyle(s.querySelector('.ini')).display !== 'none' && s.querySelector('.ini').textContent; })) === 'B');
