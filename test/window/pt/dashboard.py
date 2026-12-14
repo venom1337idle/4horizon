@@ -214,7 +214,7 @@ EXACT = {
   'ready in {t}': 'pronto em {t}',
   'The Pokémon training in the Safari, every account. The game sends the runs at the login, so there is no need to open the Safari.': 'Os Pokémon treinando no Safari, todas as contas. O jogo envia os treinos no login, então não é preciso abrir o Safari.',
   'Safari': 'Safari',
-  'Done · press Pegar': 'Concluído · aperte Pegar',
+  'Done': 'Pronto',
   'ends in {t}': 'termina em {t}',
   'Egg {n}': 'Ovo {n}',
 }

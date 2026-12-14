@@ -7,7 +7,7 @@ const H = 3600e3;
 const look = p => p.dash().evaluate(() => {
   const card = document.getElementById('eggCard');
   return { shown: !card.classList.contains('hidden'), cols: Array.from(document.querySelectorAll('#eggGrid .eggcol')).map(c => ({ name: c.querySelector('.top').textContent.replace(/\s+/g, ' ').trim(),
-    rings: Array.from(c.querySelectorAll('.ring')).map(r => ({ pct: r.querySelector('.in b').textContent, time: (r.querySelector('.in span') || {}).textContent || '', nm: r.querySelector('.nm').textContent, ready: r.classList.contains('ready'), title: r.title,
+    rings: Array.from(c.querySelectorAll('.ring')).map(r => ({ pct: r.querySelector('.pt b').textContent, time: (r.querySelector('.pt span') || {}).textContent || '', img: (r.querySelector('.in .pic img') || {}).src || '', nm: r.querySelector('.nm').textContent, ready: r.classList.contains('ready'), title: r.title,
       p: r.querySelector('.arc').style.getPropertyValue('--p'), tip: r.querySelector('.arc').style.getPropertyValue('--tip'), w: Math.round(r.getBoundingClientRect().width), h: Math.round(r.querySelector('.dial').getBoundingClientRect().height),
       bg: getComputedStyle(r.querySelector('.arc')).backgroundImage })) })), oldBars: document.querySelectorAll('#eggGrid .egg .bar').length };
 });
@@ -27,7 +27,7 @@ const green = rgb => Number((/rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(rgb) || [])[2
   let v = await look(p);
   ok('only the accounts with an egg in an incubator: trainer1 (6/6) and trainer2 (1/2); trainer3 (its egg hatched) and trainer4 (none) are not shown', v.shown && v.cols.map(c => c.name).join('|') === 'trainer16 / 6|trainer21 / 2', v.cols.map(c => c.name));
   const r = v.cols[0].rings;
-  ok('each egg is a ring (78 px), six side by side, no long bars any more', r.length === 6 && r.every(x => x.w === 78 && x.h === 78) && v.oldBars === 0, r.map(x => [x.w, x.h]));
+  ok('each egg is a ring (66 px in an 86 px column, lang-85: smaller, the sprite inside), six side by side, no long bars any more', r.length === 6 && r.every(x => x.w === 86 && x.h === 66) && v.oldBars === 0, r.map(x => [x.w, x.h]));
   ok('the time counts DOWN from 6h: just started "0%, 6h 0m", a quarter "25%, 4h 30m", half "50%, 3h 0m", 97% "11m"', r[1].pct === '0%' && r[1].time === '6h 0m' && r[0].pct === '25%' && r[0].time === '4h 30m' && r[2].pct === '50%' && r[2].time === '3h 0m' && r[4].pct === '97%' && r[4].time === '11m', r.map(x => x.pct + ' ' + x.time));
   ok('the ring fills with it (its % drives the arc) and the arc goes from a deep green at the start to its tip', r[0].p === '25.0' && /conic-gradient\(rgb\(29, 107, 58\)/.test(r[0].bg), [r[0].p, r[0].bg.slice(0, 80)]);
   ok('...the tip gets brighter as the egg gets closer to hatching (green 0% < 25% < 50% < 80% < 97%)', green(r[1].tip) < green(r[0].tip) && green(r[0].tip) < green(r[2].tip) && green(r[2].tip) < green(r[3].tip) && green(r[3].tip) < green(r[4].tip), r.map(x => x.tip));

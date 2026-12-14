@@ -311,31 +311,47 @@
   .egg .raw { color: var(--dim2); font-size: 11px; word-break: break-word; margin-top: 3px; line-height: 1.5; }
   .egg .bar > i { background: linear-gradient(90deg, #3d863a, var(--green)); }
   /* lang-44: each egg is a ring that fills as it incubates (green, darker at the start and brighter at the tip), with the % and the time LEFT inside */
-  .rings { display: flex; flex-wrap: wrap; gap: 10px 12px; }
-  .ring { width: 78px; text-align: center; }
-  .ring .dial { position: relative; width: 78px; height: 78px; }
+  /* lang-85 (owner 2026-12-13): Incubators and Safari side by side, half the width each, tighter; the Pokémon's sprite (the team's pixel set) in each */
+  .ovpair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .ovpair > .card { min-width: 0; padding: 12px 14px; }
+  .ovpair .eggcol .top { margin-bottom: 6px; font-size: 13px; }
+  .ovpair .eggs { gap: 12px 22px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  /* lang-44: each egg is a ring that fills as it incubates (green, darker at the start and brighter at the tip); lang-85: the sprite inside, the % and the time LEFT under it */
+  .rings { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+  .ring { width: 86px; text-align: center; }
+  .ring .dial { position: relative; width: 66px; height: 66px; margin: 0 auto; }
   .ring .arc { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#1d6b3a 0deg, var(--tip) calc(var(--p) * 3.6deg), rgba(255, 255, 255, .09) calc(var(--p) * 3.6deg));
-               -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); }
+               -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
   .ring.ready .arc { box-shadow: none; background: conic-gradient(#1f5a96 0deg, #5ab4f0 360deg); filter: drop-shadow(0 0 5px rgba(90, 180, 240, .5)); }          /* (owner, 2026-12-10: a ready egg's ring turns blue) */
-  .ring .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
-  .ring .in b { font-size: 16px; font-weight: 700; color: #fff; }
-  .ring .in span { font-size: 11px; color: var(--dim); white-space: nowrap; }
-  .ring.ready .in span { color: #5ab4f0; font-weight: 600; }
-  .ring .nm { margin-top: 4px; font-size: 11px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ring .in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .pic { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .pic img { image-rendering: pixelated; }
+  .pic .ini { display: none; font-family: var(--serif); font-weight: 700; color: var(--dim); }
+  .pic.nospr img { display: none; } .pic.nospr .ini { display: block; }
+  .ring .pic img { width: 64px; height: 64px; } .ring .pic .ini { font-size: 20px; }
+  .ring .nm { margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ring .pt { font-size: 11px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .ring .pt b { font-size: 13px; font-weight: 700; color: #fff; margin-right: 4px; }
+  .ring.ready .pt span { color: #5ab4f0; font-weight: 600; }
   .ring .eq { font-size: 10px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }          /* lang-76+: the projected quality and the IV of the egg */
   .ring .eq .ivv { color: var(--text); }
-  /* lang-85 (owner's style 2026-12-12): each Safari run is a tile, up to 3 side by side per account: the % done (big), the time LEFT, a bar that fills; blue when done */
-  .safgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px 28px; }
-  .safs { display: flex; gap: 10px 12px; }
-  .saf { width: 90px; text-align: center; }
-  .saf b { display: block; font-size: 22px; font-weight: 700; color: #fff; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .saf .tl { display: block; font-size: 12px; color: var(--dim); white-space: nowrap; margin-top: 1px; font-variant-numeric: tabular-nums; }
-  .saf .sbar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .09); margin: 6px 0 5px; overflow: hidden; }
-  .saf .sbar > i { display: block; height: 100%; border-radius: 4px; background: var(--green); }
+  /* lang-85 (owner's sketch 2026-12-13): each Safari run is a small row: name and sprite, the bar, the time LEFT and the % done; blue and "Done" when it ends */
+  .safgrid { display: flex; flex-wrap: wrap; gap: 12px 22px; }
+  .safgrid .eggcol { flex: 1 1 auto; min-width: 150px; }          /* an account column as wide as its runs (up to 3 side by side) */
+  .safs { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+  .saf { width: 140px; }
+  .saf .st { display: flex; align-items: flex-end; gap: 4px; height: 36px; }
+  .saf .nm { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 3px; }
+  .saf .pic img { width: 52px; height: 52px; margin: -12px -6px -8px 0; } .saf .pic .ini { font-size: 15px; }
+  .saf .sbar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .09); margin: 3px 0 4px; overflow: hidden; }
+  .saf .sbar > i { display: block; height: 100%; border-radius: 3px; background: var(--green); }
+  .saf .sb { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-variant-numeric: tabular-nums; }
+  .saf .tl { font-size: 11px; color: var(--dim); white-space: nowrap; }
+  .saf b { font-size: 14px; font-weight: 700; color: #fff; }
   .saf.done .tl { color: #5ab4f0; font-weight: 600; }
   .saf.done .sbar > i { background: #5ab4f0; box-shadow: 0 0 6px rgba(90, 180, 240, .5); }
-  .saf .nm { font-size: 11px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .saf .hn { font-size: 10px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 1000px) { .ovpair { grid-template-columns: 1fr; } }
   /* the captures card is the left half of its row; the right half is left empty for another table */
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   .split > .card { margin-bottom: 14px; min-width: 0; }
@@ -469,6 +485,8 @@
           </div>
           <div id="tableWrap"></div>
         </div>
+        <!-- lang-85 (owner 2026-12-13): Incubators and Safari share one row, half the width each (one alone keeps its half), each hidden when nothing runs -->
+        <div class="ovpair">
         <div class="card hidden" id="eggCard">
           <div class="h"><span class="tipTitle" title="Breeding, every account.">Incubators</span></div>
           <div class="eggs" id="eggGrid"></div>
@@ -476,6 +494,7 @@
         <div class="card hidden" id="safariCard">          <!-- lang-85: the Safari: the Pokémon training, every account (hidden when none is) -->
           <div class="h"><span class="tipTitle" title="The Pokémon training in the Safari, every account. The game sends the runs at the login, so there is no need to open the Safari.">Safari</span></div>
           <div class="safgrid" id="safariGrid"></div>
+        </div>
         </div>
         <!-- lang-75: Latest captures, Today's highlights, Session drops: three cards of the same size. Two per row (flex-wrap); when only one of the three is shown, it takes its own row (half width). Session drops is combined (one line per item, per-account split in the tooltip; accounts unticked here still count behind the scenes; pins on the left of each row ride to the top and are kept). -->
         <div class="split3">
@@ -1592,8 +1611,8 @@ function drawEggs() {
       const projTip = [P.lo === null ? '' : t('Quality {lo} \u2013 {hi}', { lo: P.lo.toFixed(3), hi: P.hi.toFixed(3) }), P.iv === null ? '' : t('IV {iv}/192', { iv: P.iv }) + (P.ivChance ? ' (' + t('Adupoke: 10% chance of +1 IV') + ')' : '')].filter(Boolean).join(' \u00b7 ');
       const tip = [(e.shiny ? '\u2726 ' : '') + name, x.pct === null ? '' : Math.floor(pct) + '%', x.left === null ? '' : ready ? t('ready') : t('ready in {t}', { t: dur(x.left) }), projTip].filter(Boolean).join(' \u00b7 ');
       return '<div class="ring' + (ready ? ' ready' : '') + '" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '"><div class="dial"><div class="arc" style="--p:' + pct.toFixed(1) + ';--tip:' + eggTip(pct) + '"></div>' +
-        '<div class="in"><b>' + (x.pct === null ? '?' : Math.floor(pct) + '%') + '</b>' + (time ? '<span>' + esc(time) + '</span>' : '') + '</div></div>' +
-        '<div class="nm">' + (e.shiny ? star + ' ' : '') + esc(name) + '</div>' + eqLine + '</div>';
+        '<div class="in">' + monPic(e.speciesId, e.shiny === true, name) + '</div></div>' +
+        '<div class="nm">' + (e.shiny ? star + ' ' : '') + esc(name) + '</div><div class="pt"><b>' + (x.pct === null ? '?' : Math.floor(pct) + '%') + '</b>' + (time ? '<span>' + esc(time) + '</span>' : '') + '</div>' + eqLine + '</div>';          // (lang-85: the sprite in the ring, the % and the time under the name)
     }).join('');
     return '<div class="eggcol"><div class="top"><span class="dot" style="background:' + COLORS[a.idx % COLORS.length] + '"></span>' + accName(a) +
       '<span class="cnt">' + c.eggs.length + (a.breedSlots ? ' / ' + a.breedSlots : '') + '</span></div><div class="rings">' + rings + '</div></div>';
@@ -1605,15 +1624,21 @@ function drawEggs() {
 //  Owner's style: the % done, the time LEFT (from full to zero), a bar that fills; done: 100%, a full blue bar, "Done · press Pegar".
 //  The card is drawn with the rest but its HTML only changes when a number on it changes (about once a minute).
 // =====================================================================================
+// lang-85: a Pokémon's sprite (the same pixel set as the team and the Leveling tool, by national dex number; the shiny one for a shiny), its first letter if the picture is missing
+function monPic(id, shiny, name) {
+  const n = Number(id), ini = '<b class="ini">' + esc(String(name || '?').replace(/^✦\s*/, '').charAt(0)) + '</b>';
+  if (!(n > 0)) return '<span class="pic nospr">' + ini + '</span>';
+  return '<span class="pic"><img src="' + esc(spriteUrl({ speciesId: n, shiny: !!shiny })) + '" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'nospr\')">' + ini + '</span>';
+}
 function safariTile(r, at) {
   const end = typeof r.endAt === 'number' ? r.endAt : null, start = typeof r.startAt === 'number' ? r.startAt : null;
   const left = end === null ? null : Math.max(0, end - at), done = left !== null && left <= 0;
   const pct = done ? 100 : end !== null && start !== null && end > start ? Math.max(0, Math.min(99, Math.floor((at - start) / (end - start) * 100))) : null;
-  const name = (r.shiny ? '✦ ' : '') + (r.name || '?'), hunt = r.hunt || '';
-  const time = left === null ? '' : done ? t('Done · press Pegar') : dur(left);
-  const tip = [name, hunt, r.hours ? r.hours + 'h' : '', pct === null ? '' : pct + '%', done ? t('Done · press Pegar') : left === null ? '' : t('ends in {t}', { t: dur(left) })].filter(Boolean).join(' · ');
-  return '<div class="saf' + (done ? ' done' : '') + '" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '"><b>' + (pct === null ? '?' : pct + '%') + '</b><span class="tl">' + esc(time) + '</span>' +
-    '<div class="sbar"><i style="width:' + (pct || 0) + '%"></i></div><div class="nm">' + esc(name) + '</div><div class="hn">' + esc(hunt) + '</div></div>';
+  const name = (r.name || '?') + (r.shiny ? ' ✦' : ''), hunt = r.hunt || '';
+  const time = left === null ? '' : done ? t('Done') : dur(left);
+  const tip = [name, hunt, r.hours ? r.hours + 'h' : '', pct === null ? '' : pct + '%', done ? t('Done') : left === null ? '' : t('ends in {t}', { t: dur(left) })].filter(Boolean).join(' · ');
+  return '<div class="saf' + (done ? ' done' : '') + '" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '"><div class="st"><span class="nm">' + esc(name) + '</span>' + monPic(r.speciesId, r.shiny, r.name) + '</div>' +
+    '<div class="sbar"><i style="width:' + (pct || 0) + '%"></i></div><div class="sb"><span class="tl">' + esc(time) + '</span><b>' + (pct === null ? '?' : pct + '%') + '</b></div><div class="hn">' + esc(hunt) + '</div></div>';
 }
 function drawSafari() {
   const card = document.getElementById('safariCard'), grid = document.getElementById('safariGrid'), at = Date.now();

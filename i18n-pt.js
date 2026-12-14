@@ -61,7 +61,7 @@
     "Counts of {name}": "Contagens de {name}",
     "CURRENT": "ATUAL",
     "Defeated": "Derrotados",
-    "Done · press Pegar": "Concluído · aperte Pegar",
+    "Done": "Pronto",
     "Drops": "Drops",
     "Drops of every account’s current hunt added up. Untick to hide a share; pin to send an item to the top.": "Drops da hunt atual de cada conta somados. Desmarque para esconder uma parte; fixe para enviar um item ao topo.",
     "each": "cada",
