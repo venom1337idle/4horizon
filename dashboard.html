@@ -327,7 +327,7 @@
   .saf + .saf::before { content: ''; position: absolute; left: -7px; top: 2px; bottom: 2px; width: 1px; background: linear-gradient(180deg, rgba(227, 192, 107, .38), rgba(227, 192, 107, 0)); }          /* the Summary's faded gold line between the Pok\u00e9mon of an account */
   .saf .st { display: flex; flex-direction: column-reverse; align-items: flex-start; }          /* the sprite on top, the name under it */
   .saf .nm { max-width: 100%; font-size: 10.5px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .saf .pic img { width: 72px; height: 72px; margin: -12px 0 -12px -10px; } .saf .pic .ini { font-size: 15px; }
+  .saf .pic img { width: 72px; height: 72px; margin: -12px 0 -3px -10px; }   /* lang-85 (owner 2026-12-14): -3 px at the bottom, was -12: a sprite that fills its picture (Torterra) covered the name */ .saf .pic .ini { font-size: 15px; }
   .saf .sbar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .09); margin: 3px 0 4px; overflow: hidden; }
   .saf .sbar > i { display: block; height: 100%; border-radius: 3px; background: var(--green); }
   .saf .sb { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-variant-numeric: tabular-nums; }
