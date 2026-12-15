@@ -36,6 +36,10 @@
   body.tighter .strip .v { font-size: 16px; } body.tighter .stat .v { font-size: 15px; } body.tighter .acard .ln.dim { display: none; } body.tighter .acard { padding: 3px 6px; } body.tighter .acard .ln { margin-top: 0; font-size: 11.5px; } body.tighter .acard .ln.balls { font-size: 11px; } body.tighter .acard .top { font-size: 12.5px; } body.tighter .side-head { padding: 5px 16px 3px; } body.tighter #tabs { padding-bottom: 5px; } body.tighter .sec-h { margin-bottom: 4px; padding-bottom: 3px; } body.tighter .sec-h .chip { display: none; }
   /* last resort, a very short window: the four tiles of the session go (the three numbers above and every account stay) */
   body.tightest .sess .grid4 { display: none; } body.tightest .sess .sec-h { margin-bottom: 0; }
+  /* lang-85 (owner 2026-12-14): the shinies of all time stay in a short window, on lines that are there anyway: the right end of the ⏱ line of a card (once its own shiny line is hidden), the Session header (once its four tiles are hidden) */
+  .sx { display: none; } body.tighter .acard .ln.btime .sx, body.tightest .sess .sec-h .sx { display: inline; }
+  .acard .ln.btime .sx { margin-left: auto; flex: none; color: var(--dim); font-weight: 400; } body.tighter .acard .ln.btime { flex-wrap: nowrap; } body.tighter .acard .ln.btime > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sess .sec-h .sx { margin-left: auto; font-family: system-ui, "Segoe UI", sans-serif; letter-spacing: 0; text-transform: none; font-size: 12px; font-weight: 700; color: var(--text); }
   body.tightest .acard { padding: 2px 6px; } body.tightest .acard .ln.btime { font-size: 11px; }          /* lang-70: room for the time left of the auto-catch ball */
   /* lang-70: in the shortest windows the card text is a little smaller and tighter too (fonts of Linux, or a larger Windows font, are taller: the 4 cards still fit) */
   body.tightest .acard .ln { font-size: 10.5px; line-height: 1.25; } body.tightest .acard .ln.balls, body.tightest .acard .ln.btime { font-size: 10.5px; } body.tightest .acard .top { font-size: 12px; line-height: 1.25; }
@@ -949,6 +953,17 @@ function shinyTile() {
   const tip = t('Shinies captured / balls spent at shinies, all time, as the game\u2019s Perfil counts them: {c} / {b}, {r}.', { c: fullNum(c), b: fullNum(b), r: perShiny(c, b) }) + (missing.length ? ' ' + t('Open Perfil on {names} in the game to count their shinies too.', { names: missing.map(a => accName(a)).join(', ') }) : '');
   return '<div class="stat sall" title="' + esc(tip) + '"><div class="v" style="white-space:nowrap"><span class="pink">' + fmt(c) + '</span><span class="gold" style="font-size:11px;font-weight:600">/' + short(b) + '</span></div><div class="l">' + t('Shinies all time') + '</div>' + missDots + '</div>';
 }
+// lang-85: the short forms for a short window (see .sx in the CSS): "✦ 5 / 512" on the ⏱ line of a card, "✦ 13 / 1.9K" in the Session header; the same tooltips as the full ones. Nothing before Perfil was opened.
+function shinyShort(a) {
+  const A = allOf(a); if (!A) return '';
+  return '<span class="sx" title="' + esc(t('All time (the game\u2019s Perfil): {c} shinies captured, {b} balls spent at shinies, {r}.', { c: fullNum(A.caught), b: fullNum(A.balls), r: perShiny(A.caught, A.balls) })) + '">' + star + ' <span class="pink">' + fmt(A.caught) + '</span> / ' + fmt(A.balls) + '</span>';
+}
+function shinyHead() {
+  const known = accounts.filter(allOf); if (!known.length) return '';
+  const c = known.reduce((s, a) => s + allOf(a).caught, 0), b = known.reduce((s, a) => s + allOf(a).balls, 0), missing = accounts.filter(a => !allOf(a));
+  const tip = t('Shinies captured / balls spent at shinies, all time, as the game\u2019s Perfil counts them: {c} / {b}, {r}.', { c: fullNum(c), b: fullNum(b), r: perShiny(c, b) }) + (missing.length ? ' ' + t('Open Perfil on {names} in the game to count their shinies too.', { names: missing.map(a => accName(a)).join(', ') }) : '');
+  return '<span class="sx" title="' + esc(tip) + '">' + star + ' <span class="pink">' + fmt(c) + '</span> <span class="gold">/ ' + short(b) + '</span></span>';
+}
 function sideAll() {
   const live = liveAccounts();
   // the cards of the accounts: the name with its money and diamonds, what it earns, and what it has
@@ -960,14 +975,14 @@ function sideAll() {
       '<span>' + fmt(n0(a.killsH)) + ' k/h</span><span>' + fmt(n0(a.captures)) + ' ' + t('cap') + '</span></div>' +
       '<div class="ln balls" title="' + t('Balls: the kinds that are checked in the settings (the gear)') + '">' + cardBalls(a) + '</div>' +
       '<div class="ln dim">' + shinyCardPart(a) + '<span>' + fmt(potionsOf(a)) + ' ' + t('potions') + '</span></div>' +
-      (() => { const bt = ballTime(a); return '<div class="ln btime ' + bt.cls + '"' + (bt.tip ? ' title="' + bt.tip + '"' : '') + '><span>\u23f1 ' + bt.txt + '</span></div>'; })() +
+      (() => { const bt = ballTime(a); return '<div class="ln btime ' + bt.cls + '"' + (bt.tip ? ' title="' + bt.tip + '"' : '') + '><span>\u23f1 ' + bt.txt + '</span>' + shinyShort(a) + '</div>'; })() +
       // lang-72: the best catch of the account, the same as in its own Summary (the type chosen in the gear); one line, the whole of it in the tooltip
       (() => { const h = bestHtml(a); return '<div class="ln best" title="' + t('Best catch') + ' (' + bestModeName() + '): ' + h.replace(/<[^>]*>/g, '').replace(/"/g, '&quot;') + '"><span class="dim">' + t('Best catch') + '</span><span class="bv">' + h + '</span></div>'; })() + '</div>';
   }).join('');
   return '<div class="strip"><div><div class="v ' + signCls(sum('goldH')) + '">' + sgn(sum('goldH')) + '</div><div class="l">' + t('GOLD / H') + '</div></div>' +
       '<div><div class="v blue">' + fmt(sum('xpH')) + '</div><div class="l">' + t('XP / H') + '</div></div>' +
       '<div><div class="v">' + fmt(sum('killsH')) + '</div><div class="l">' + t('KILLS / H') + '</div></div></div>' +
-    '<div class="sec sess" style="--c:var(--blue)"><div class="sec-h">' + t('Session') + '<span class="chip">' + live.length + ' / ' + accounts.length + ' ' + t('live') + '</span></div>' +
+    '<div class="sec sess" style="--c:var(--blue)"><div class="sec-h">' + t('Session') + '<span class="chip">' + live.length + ' / ' + accounts.length + ' ' + t('live') + '</span>' + shinyHead() + '</div>' +
       '<div class="grid4"><div class="stat"><div class="v">' + fmt(sum('defeated')) + '</div><div class="l">' + t('Defeated') + '</div></div>' +
       '<div class="stat"><div class="v">' + fmt(sum('captures')) + '</div><div class="l">' + t('Captures') + '</div></div>' +
       '<div class="stat"><div class="v pink">' + fmt(sum('shinyCaptured')) + '</div><div class="l">' + t('Shiny capt.') + '</div></div>' +
