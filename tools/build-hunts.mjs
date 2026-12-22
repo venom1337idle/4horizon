@@ -152,10 +152,11 @@ for (const m of G.am) {
 }
 
 
-const wanted = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball'];
+const wanted = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball', 'christmas-ball'];
 const balls = G.I.filter(x => wanted.includes(x.id)).map(x => ({
   id: x.id, name: x.name, captureValue: x.captureValue,
-  price: x.buyPrice || 0, diamonds: x.id === 'luxury-ball', catchRate: x.catchRate || 1
+  price: x.buyPrice || 0, diamonds: x.id === 'luxury-ball', catchRate: x.catchRate || 1,
+  ...(x.id === 'christmas-ball' ? { unsold: true } : {})          // lang-86: the Bola de Natal: no price in $ (event, packs, players' market): $0 of gold
 }));
 
 writeFileSync('hunt-data.js', 'window.HUNT_DATA = ' + JSON.stringify({

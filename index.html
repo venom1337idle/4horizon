@@ -1664,7 +1664,7 @@
     const lvTy = (x, TN) => '<img class="tyi" src="type-icons/' + String(x).toLowerCase() + '.png" alt="' + esc(TN[x] || x) + '" title="' + esc(TN[x] || x) + '">';
     // lang-79: the ball of the Gold mode as the account plays: auto-catch off = no captures ('none'), otherwise its own ball (the Ultra Ball when it is not one of the four);
     // the species auto-catch is limited to (its names, "Turtwig, Gible": empty = every one). A ball picked in the list wins until another account or the box opens again.
-    const LV_BALLS = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball'];
+    const LV_BALLS = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball', 'christmas-ball'];
     // the Golden Amulet of the account (the game says until when): +20% on the coins of a kill, solo (the game's goldenAmulet.soloBonus)
     const lvAmulet = live => (typeof live.goldenAmuletUntil === 'number' && live.goldenAmuletUntil > Date.now() && window.HUNT_DATA ? ((HUNT_DATA.cfg.goldenAmulet || {}).soloBonus || 0.2) : 0);
     const lvBallOf = live => lv.ball || (live.autoCatchOn === false ? 'none' : (LV_BALLS.indexOf(live.autoBall) >= 0 ? live.autoBall : 'ultra-ball'));
@@ -1897,7 +1897,7 @@
       sel.classList.toggle('hidden', !gold);
       { const am = lvAmulet(liveState[lv.n] || {}), el = document.getElementById('lvAmulet'); el.classList.toggle('hidden', !gold || !am); const tx = am ? '\u2726 ' + t('Golden Amulet +{p}% coins', { p: Math.round(am * 100) }) : ''; if (el.textContent !== tx) el.textContent = tx; }
       const live = liveState[lv.n] || {}, cur = lvBallOf(live), only = lvCatchOnly(live);
-      const html = '<option value="none"' + (cur === 'none' ? ' selected' : '') + '>' + esc(t('No captures (auto-catch off)')) + '</option>' + (HUNT_DATA.balls || []).map(b => '<option value="' + esc(b.id) + '"' + (b.id === cur ? ' selected' : '') + '>' + esc(b.name) + (b.diamonds ? ' (' + t('diamonds') + ')' : ' ($' + I18N.int(b.price) + ')') + '</option>').join('');
+      const html = '<option value="none"' + (cur === 'none' ? ' selected' : '') + '>' + esc(t('No captures (auto-catch off)')) + '</option>' + (HUNT_DATA.balls || []).map(b => '<option value="' + esc(b.id) + '"' + (b.id === cur ? ' selected' : '') + '>' + esc(b.name) + (b.diamonds ? ' (' + t('diamonds') + ')' : b.unsold ? ' (' + t('not sold for $') + ')' : ' ($' + I18N.int(b.price) + ')') + '</option>').join('');
       if (sel.dataset.html !== html) { sel.dataset.html = html; sel.innerHTML = html; }
       sel.value = cur;
       sel.title = t('The ball auto-catch throws, one a kill: its price and its catch chance count in the gold') + (lv.ball ? '' : ' ' + t('(as this account has it)')) + (only ? ' \u00b7 ' + t('Auto-catch on this account catches only: {list}', { list: only.map(id => HUNT_DATA.species[id].n).join(', ') }) : '');

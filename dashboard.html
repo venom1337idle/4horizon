@@ -816,7 +816,9 @@ if (sumCfg.locked) selected = sumCfg.tab;                // locked: it starts on
 // A ball the account itself is set to use (auto-catch) is a ball as well. Anything else the accounts have of these kinds (a potion with another name) is added to the list.
 const BALL_OPTIONS = ['ultra-ball', 'great-ball', 'poke-ball', 'luxury-ball', 'idle-ball', 'master-ball'];
 const POTION_OPTIONS = ['small-potion', 'potion', 'gift-potion', 'super-potion', 'great-potion', 'ultra-potion'];
-const ballKinds = () => { const s = new Set(BALL_OPTIONS); accounts.forEach(a => { if (a.autoBall) s.add(String(a.autoBall)); }); return s; };
+// lang-86: the Bola de Natal (Christmas) is a ball too, but only listed while an account has some
+const EVENT_BALLS = ['christmas-ball'];
+const ballKinds = () => { const s = new Set(BALL_OPTIONS.concat(EVENT_BALLS)); accounts.forEach(a => { if (a.autoBall) s.add(String(a.autoBall)); }); return s; };
 const typeSum = (types, off, allow) => Object.keys(types).reduce((s, id) => s + ((off[id] || (allow && !allow.has(id))) ? 0 : n0(types[id])), 0);
 const ballsOf = a => (a.ballTypes && typeof a.ballTypes === 'object') ? typeSum(a.ballTypes, sumCfg.off, ballKinds()) : n0(a.balls);
 const potionsOf = a => (a.potionTypes && typeof a.potionTypes === 'object') ? typeSum(a.potionTypes, sumCfg.off) : n0(a.potions);
@@ -847,7 +849,7 @@ const RARITY = {   // the game's words -> colour
   fraca: '#8d9ab8', weak: '#8d9ab8', comum: '#6ee7a0', common: '#6ee7a0', incomum: '#6fe0d2', uncommon: '#6fe0d2',
   rara: '#c79bff', rare: '#c79bff', '\u00e9pica': '#f2b45c', epica: '#f2b45c', epic: '#f2b45c',
   'lend\u00e1ria': '#e3c06b', lendaria: '#e3c06b', legendary: '#e3c06b', 'm\u00edtica': '#ff8ac0', mitica: '#ff8ac0', mythic: '#ff8ac0',
-  'anci\u00e3': '#ff8a8a', ancia: '#ff8a8a', ancient: '#ff8a8a', divina: '#ffffff', divine: '#ffffff'
+  'anci\u00e3': '#ff8a8a', ancia: '#ff8a8a', ancient: '#ff8a8a', divina: '#ffffff', divine: '#ffffff', 'c\u00f3smica': '#e56bff', cosmica: '#e56bff', cosmic: '#e56bff'
 };
 const rarityParts = r => { const p = String(r || '').split(' \u00d7'); return { word: p[0] || '', mult: p[1] ? '\u00d7' + p[1] : '' }; };
 // The quality is shown as its multiplier and the IV only ("×1.16  121/192"), in the colour of the tier. Set this to true to show the tier word again (Incomum, Rara...).
@@ -882,7 +884,7 @@ function cardBalls(a) {
   const allow = ballKinds(), rank = id => { const i = BALL_OPTIONS.indexOf(id); return i < 0 ? 99 : i; };
   const ids = Object.keys(a.ballTypes).filter(id => allow.has(id) && !sumCfg.off[id] && n0(a.ballTypes[id]) > 0).sort((x, y) => (rank(x) - rank(y)) || x.localeCompare(y));
   if (!ids.length) return '<span class="dim">0 ' + t('balls') + '</span>';
-  return ids.map(id => '<span class="bk" data-kind="' + esc(id) + '" title="' + esc(supplyName(id)) + ': ' + fullNum(n0(a.ballTypes[id])) + '"><b>' + fmt(n0(a.ballTypes[id])) + '</b> ' + esc(supplyName(id).replace(/ Ball$/, '')) + '</span>').join('');
+  return ids.map(id => '<span class="bk" data-kind="' + esc(id) + '" title="' + esc(supplyName(id)) + ': ' + fullNum(n0(a.ballTypes[id])) + '"><b>' + fmt(n0(a.ballTypes[id])) + '</b> ' + esc(supplyName(id).replace(/ Ball$|^Bola de /, '')) + '</span>').join('');
 }
 // how long the auto-catch ball lasts at the CURRENT pace: its stock / (that ball thrown in the last 30 minutes of the hunt / that time).
 // Only the auto-catch ball is counted (the balls thrown at shinies are another kind).
@@ -1580,10 +1582,10 @@ function eggState(e) {
 }
 // lang-76+: the egg's projection, the same one the game shows before the egg is made. Owner's rule: the exact result must NOT be shown before it hatches.
 // The game rolls the bonuses when the egg is made and keeps them in the egg (quality = base + breedBonus + adupokeBonus + qualityPotionBonus), so the base is
-// taken back out and the game's ranges are added to it (its data module: normalDelta 0.05-0.10, doubledDelta 0.10-0.20, adupokeDelta 0.05-0.20, qualityCap 4).
+// taken back out and the game's ranges are added to it (its data module: normalDelta 0.05-0.10, doubledDelta 0.10-0.20, adupokeDelta 0.05-0.20, qualityCap 5: it was 4 before the game update of 2026-12-22).
 // Owner's Trapinch 2026-11-25: 1.668 - 0.054 - 0.166 = base 1.448 -> 1.548-1.748, as in the game. Without breedBonus the base is unknown: no quality is shown.
 // The IV: the sum of the egg's stats (growth.*) without the Adupoke's +1 if it was rolled (ivBoostStat), and the 10% chance is said instead, like the game.
-const EGG_RULES = { cap: 4, normal: [0.05, 0.1], doubled: [0.1, 0.2], adupoke: [0.05, 0.2] };
+const EGG_RULES = { cap: 5, normal: [0.05, 0.1], doubled: [0.1, 0.2], adupoke: [0.05, 0.2] };
 function eggProjection(e) {
   const n = k => (typeof e[k] === 'number' && isFinite(e[k]) ? e[k] : null);
   const stats = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => n('growth.' + k));
@@ -1791,7 +1793,7 @@ document.addEventListener('click', e => {
 // ---------------------------------------------------------------------------------------------------------------
 // the settings of the Summary (the gear): the kinds of balls and potions that are added up, the type of best catch, the price from which a drop is highlighted
 // ---------------------------------------------------------------------------------------------------------------
-const SUPPLY_NAMES = { 'poke-ball': 'Pok\u00e9 Ball' };
+const SUPPLY_NAMES = { 'poke-ball': 'Pok\u00e9 Ball', 'christmas-ball': 'Bola de Natal' };
 const supplyName = id => SUPPLY_NAMES[id] || String(id).split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 function supplyKinds(which) {            // the options of the game plus any other kind the accounts have (so that a kind that is not counted can always be checked again), with the amounts of what the Summary is showing
   const isBall = which === 'ballTypes', allow = isBall ? ballKinds() : null, base = isBall ? BALL_OPTIONS : POTION_OPTIONS;

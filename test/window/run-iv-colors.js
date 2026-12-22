@@ -4,7 +4,7 @@ const { chromium } = require('./pw');
 const { open, feedAll } = require('./scen');
 let pass = 0, fail = 0; const ok = (l, c, x) => { console.log((c ? '  PASS  ' : '  FAIL  ') + l + (c ? '' : '   ' + JSON.stringify(x))); c ? pass++ : fail++; };
 const rgb = h => { const n = parseInt(h.slice(1), 16); return 'rgb(' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(', ') + ')'; };
-const HEX = { Fraca: '#c9ced8', Comum: '#d3d3d3', Incomum: '#88e788', Rara: '#4d8ff5', Epica: '#b45cf0', Lendaria: '#ffa500', Mitica: '#e5484d', Ancia: '#00ffff', Divina: '#ffffc5' };
+const HEX = { Fraca: '#c9ced8', Comum: '#d3d3d3', Incomum: '#88e788', Rara: '#4d8ff5', Epica: '#b45cf0', Lendaria: '#ffa500', Mitica: '#e5484d', Ancia: '#00ffff', Divina: '#ffffc5', Cosmica: '#e56bff' };
 const L = {}; Object.keys(HEX).forEach(k => { L[k] = rgb(HEX[k]); });
 const word = iv => { const f = iv / 192; return f >= 1 ? 'Divina' : f >= .97 ? 'Ancia' : f >= .94 ? 'Mitica' : f >= .875 ? 'Lendaria' : f >= .75 ? 'Epica' : f >= .59 ? 'Rara' : f >= .44 ? 'Incomum' : f >= .25 ? 'Comum' : 'Fraca'; };
 const expect = iv => L[word(iv)];
@@ -19,9 +19,9 @@ const cat = (iv, i) => ({ catchEvent: { name: 'Mon' + iv, iv: iv, max: 192, qual
   const bad = f.filter(([iv, c]) => c !== HEX[word(iv)]);
   ok('the IV, as the game’s badge: Comum from 48, Incomum 85, Rara 114, Épica 144, Lendária 168, Mítica 181, Anciã 187, Divina 192, at every limit', bad.length === 0, bad);
   ok('190 is Anciã (cyan) and 192 Divina (pale yellow), the colour of a quality of 4.0 (the owner’s game)', (await fr.evaluate(() => [window.HG_IV(190), window.HG_IV(192), window.HG_TIER(window.HG_QWORD(4.0))].join())) === '#00ffff,#ffffc5,#ffffc5');
-  ok('the quality’s tier: the game’s limits (0.99 Fraca, 1.0 Comum, 1.1 Incomum, 1.3 Rara, 1.5 Épica, 1.7 Lendária, 2.0 Mítica, 3.0 Anciã, 4.0 Divina)',
-    (await fr.evaluate(() => [0.99, 1, 1.1, 1.29, 1.3, 1.5, 1.7, 2, 2.99, 3, 4].map(window.HG_QWORD).join())) === 'Fraca,Comum,Incomum,Incomum,Rara,Épica,Lendária,Mítica,Mítica,Anciã,Divina');
-  ok('the glow of the game on Mítica, Anciã and Divina, none below', (await fr.evaluate(() => ['Mítica', 'Anciã', 'Divina', 'Lendária', 'rare'].map(w => /text-shadow/.test(window.HG_TIER_CSS(w))).join())) === 'true,true,true,false,false');
+  ok('the quality’s tier: the game’s limits (0.99 Fraca, 1.0 Comum, 1.1 Incomum, 1.3 Rara, 1.5 Épica, 1.7 Lendária, 2.0 Mítica, 3.0 Anciã, 4.0 Divina, 5.0 Cósmica)',
+    (await fr.evaluate(() => [0.99, 1, 1.1, 1.29, 1.3, 1.5, 1.7, 2, 2.99, 3, 4, 4.99, 5, 5.2].map(window.HG_QWORD).join())) === 'Fraca,Comum,Incomum,Incomum,Rara,Épica,Lendária,Mítica,Mítica,Anciã,Divina,Divina,Cósmica,Cósmica');
+  ok('the glow of the game on Mítica, Anciã, Divina and Cósmica, none below', (await fr.evaluate(() => ['Mítica', 'Anciã', 'Divina', 'Cósmica', 'Lendária', 'rare'].map(w => /text-shadow/.test(window.HG_TIER_CSS(w))).join())) === 'true,true,true,true,false,false');
   // ---- the catches (two batches, so that every tier is in the list of the latest captures)
   const readCaps = async () => (await fr.evaluate(() => Array.from(document.querySelectorAll('#view-overview .cap .iv')).map(e => [e.textContent.trim(), getComputedStyle(e).color]))).filter(c => /^\d+\/192$/.test(c[0]));
   const feed = async ivs => { for (let i = 0; i < ivs.length; i++) await p.s(3, cat(ivs[i], i)); await p.waitForTimeout(300); await fr.evaluate(() => renderAll()); await p.waitForTimeout(200); };
@@ -54,13 +54,18 @@ const cat = (iv, i) => ({ catchEvent: { name: 'Mon' + iv, iv: iv, max: 192, qual
   // the eggs: the IV and each quality of the range in its colour, the dash white
   const now = await p.evaluate(() => Date.now());
   const g = v => ({ 'growth.hp': v[0], 'growth.atk': v[1], 'growth.def': v[2], 'growth.spa': v[3], 'growth.spd': v[4], 'growth.spe': v[5] });
-  await p.s(1, { breedSlots: 2, eggs: [Object.assign({ id: '1', speciesName: 'Gible', status: 'incubating', startedAt: now - 3600e3, readyAt: now + 3600e3, quality: 1.68, breedBonus: 0.05 }, g([32, 32, 31, 32, 31, 32])),
-    Object.assign({ id: '2', speciesName: 'Beldum', status: 'incubating', startedAt: now - 3600e3, readyAt: now + 3600e3, quality: 4.02, breedBonus: 0.05 }, g([32, 32, 32, 32, 32, 32]))] });
+  await p.s(1, { breedSlots: 4, eggs: [Object.assign({ id: '1', speciesName: 'Gible', status: 'incubating', startedAt: now - 3600e3, readyAt: now + 3600e3, quality: 1.68, breedBonus: 0.05 }, g([32, 32, 31, 32, 31, 32])),
+    Object.assign({ id: '2', speciesName: 'Beldum', status: 'incubating', startedAt: now - 3600e3, readyAt: now + 3600e3, quality: 4.02, breedBonus: 0.05 }, g([32, 32, 32, 32, 32, 32])),
+    Object.assign({ id: '3', speciesName: 'Ralts', status: 'incubating', startedAt: now - 3600e3, readyAt: now + 3600e3, quality: 4.98, breedBonus: 0.05 }, g([32, 32, 31, 32, 31, 32])),
+    Object.assign({ id: '4', speciesName: 'Bagon', status: 'incubating', startedAt: now - 3600e3, readyAt: now + 3600e3, quality: 5, breedBonus: 0.02 }, g([32, 32, 31, 32, 31, 32]))] });
   await p.waitForTimeout(1400);
   const eg = await fr.evaluate(() => Array.from(document.querySelectorAll('#eggGrid .saf')).map(r => ({ nm: r.querySelector('.nm').textContent, parts: Array.from(r.querySelectorAll('.eq span')).map(e => [e.textContent, getComputedStyle(e).color]) })));
   const gi = eg.find(x => x.nm === 'Gible'), be = eg.find(x => x.nm === 'Beldum');
   ok('an egg ×1.68–1.73 · IV 190: 1.68 Épica, the dash white, 1.73 Lendária, IV 190 Anciã', gi && JSON.stringify(gi.parts) === JSON.stringify([['1.68', L.Epica], ['–', 'rgb(233, 237, 246)'], ['1.73', L.Lendaria], ['IV 190', L.Ancia]]), gi);
-  ok('an egg ×4.00 · IV 192: both Divina', be && be.parts.length === 2 && be.parts.every(x => x[1] === L.Divina), be);
+  ok('an egg 4.02–4.07 · IV 192 (no longer stopped at 4.00): all Divina', be && JSON.stringify(be.parts) === JSON.stringify([['4.02', L.Divina], ['–', 'rgb(233, 237, 246)'], ['4.07', L.Divina], ['IV 192', L.Divina]]), be);
+  const ra = eg.find(x => x.nm === 'Ralts'), ba = eg.find(x => x.nm === 'Bagon');
+  ok('lang-86: an egg that can reach 5.0: 4.98 Divina, 5.00 Cósmica (stopped at the game’s cap of 5)', ra && ra.parts[0][0] === '4.98' && ra.parts[0][1] === L.Divina && ra.parts[2][0] === '5.00' && ra.parts[2][1] === L.Cosmica, ra);
+  ok('...an egg surely at the cap: one 5.00, Cósmica', ba && ba.parts.length === 2 && ba.parts[0][0] === '5.00' && ba.parts[0][1] === L.Cosmica, ba);
   ok('no JavaScript errors', p.errors.length === 0, p.errors);
   await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });

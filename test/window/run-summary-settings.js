@@ -138,6 +138,11 @@ const tiles = fr => fr.evaluate(() => ({ balls: document.querySelectorAll('.duo 
     if (h === 1080) ok('...and four kinds fit on one row of the card at normal size, six wrap to two (heights of the balls lines in px: ' + F.bkLines.join(', ') + ')', F.bkLines[1] <= 16 && F.bkLines[3] <= 16 && F.bkLines[2] > 16, F.bkLines);
     await q.context().close();
   }
+  // ---- lang-86: the Bola de Natal: listed and counted while an account has some (nobody has one above: not in the list)
+  { const s = await setup(b); await s.p.s(2, { ballTypes: { 'ultra-ball': 1000, 'christmas-ball': 200 } }); await s.p.waitForTimeout(300); await open_(s.p, s.fr);
+    const r = (await rows(s.fr)).find(x => x.kind === 'christmas-ball'), c = (await tiles(s.fr)).cards[1].bk;
+    ok('200 Bolas de Natal: a row "Bola de Natal 200" in the gear, and "200 Natal" in the card of the account', r && r.name === 'Bola de Natal' && r.n === '200' && r.on && JSON.stringify(c) === '["1,000 Ultra","200 Natal"]', [r, c]);
+    await s.p.context().close(); }
   // ---- the reader that sends no kinds: the panel says how to get them
   p = await open(b, { w: 1700, h: 1000 }); await feedAll(p); await p.evaluate(() => document.getElementById('btnPanel').click()); await p.waitForTimeout(500); fr = p.dash(); await fr.evaluate(() => { selected = 'sum'; renderAll(); }); await p.waitForTimeout(200);
   await open_(p, fr);

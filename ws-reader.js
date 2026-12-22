@@ -157,7 +157,7 @@ function itemInfoOld(id) {
 
 // quality number -> the game's quality word (shiny is always Mítica)
 const RARITY_STEPS = [['Fraca', 0], ['Comum', 1.0], ['Incomum', 1.1], ['Rara', 1.3], ['\u00c9pica', 1.5],
-  ['Lend\u00e1ria', 1.7], ['M\u00edtica', 2.0], ['Anci\u00e3', 3.0], ['Divina', 4.0]];
+  ['Lend\u00e1ria', 1.7], ['M\u00edtica', 2.0], ['Anci\u00e3', 3.0], ['Divina', 4.0], ['C\u00f3smica', 5.0]];
 function rarityWord(q, shiny) {
   if (shiny) return 'M\u00edtica';
   let word = RARITY_STEPS[0][0];

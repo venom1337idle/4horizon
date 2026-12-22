@@ -514,6 +514,7 @@
     "no kill read yet: the other bonuses are not known": "nenhum abate lido ainda: os outros bônus não são conhecidos",
     "No Pokémon from this account yet. The game sends them when it logs in: log it in (or reload its screen) and they come.": "Ainda nenhum Pokémon desta conta. O jogo manda a lista quando a conta entra: entre nela (ou recarregue a tela dela) e eles aparecem.",
     "Normal": "Normal",
+    "not sold for $": "não vendida por $",
     "now": "agora",
     "Only the hunts that drop an item": "Só as hunts que dropam um item",
     "Other hunts": "Outras hunts",

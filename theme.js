@@ -39,18 +39,19 @@
   // IV scale was wrong at the top). Its stylesheet: .tier-fraca #c9ced8, comum #d3d3d3, incomum #88e788, rara #0f52ba, epica #8a00c4, lendaria orange,
   // mitica #9b111e (glow), ancia #0ff (glow), divina #ffffc5 (glow). Three of them are too dark on the app's navy, so (owner's choice) they are brightened
   // here: rara, epica and mitica. The glows are the game's.
-  var L = { fraca: '#c9ced8', comum: '#d3d3d3', incomum: '#88e788', rara: '#4d8ff5', epica: '#b45cf0', lendaria: '#ffa500', mitica: '#e5484d', ancia: '#00ffff', divina: '#ffffc5' };
-  var GLOW = { mitica: 'rgba(155, 17, 30, .6)', ancia: 'rgba(0, 255, 255, .5)', divina: 'rgba(255, 255, 197, .8)' };
+  var L = { fraca: '#c9ced8', comum: '#d3d3d3', incomum: '#88e788', rara: '#4d8ff5', epica: '#b45cf0', lendaria: '#ffa500', mitica: '#e5484d', ancia: '#00ffff', divina: '#ffffc5', cosmica: '#e56bff' };
+  var GLOW = { mitica: 'rgba(155, 17, 30, .6)', ancia: 'rgba(0, 255, 255, .5)', divina: 'rgba(255, 255, 197, .8)', cosmica: 'rgba(229, 107, 255, .6)' };
   window.HG_LADDER = L;
   var KEY = { fraca: 'fraca', weak: 'fraca', comum: 'comum', common: 'comum', incomum: 'incomum', uncommon: 'incomum', rara: 'rara', rare: 'rara', epica: 'epica', epic: 'epica',
-    lendaria: 'lendaria', legendary: 'lendaria', mitica: 'mitica', mythic: 'mitica', ancia: 'ancia', ancient: 'ancia', divina: 'divina', divine: 'divina' };
+    lendaria: 'lendaria', legendary: 'lendaria', mitica: 'mitica', mythic: 'mitica', ancia: 'ancia', ancient: 'ancia', divina: 'divina', divine: 'divina', cosmica: 'cosmica', cosmic: 'cosmica' };
   var key = function (word) { return KEY[String(word || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()] || null; };
   // a tier word (Fraca ... Divina, Portuguese or English) -> its colour
   window.HG_TIER = function (word) { var k = key(word); return k ? L[k] : null; };
   // ... and its CSS ("color:...;text-shadow:..."), the glow included
   window.HG_TIER_CSS = function (word) { var k = key(word); return k ? 'color:' + L[k] + (GLOW[k] ? ';text-shadow:0 0 6px ' + GLOW[k] : '') : ''; };
-  // the quality's tier: the game's limits (its boot code): Comum 1.0, Incomum 1.1, Rara 1.3, \u00c9pica 1.5, Lend\u00e1ria 1.7, M\u00edtica 2.0, Anci\u00e3 3.0, Divina 4.0
-  var QSTEPS = [['Comum', 1], ['Incomum', 1.1], ['Rara', 1.3], ['\u00c9pica', 1.5], ['Lend\u00e1ria', 1.7], ['M\u00edtica', 2], ['Anci\u00e3', 3], ['Divina', 4]];
+  // the quality's tier: the game's limits (its boot code): Comum 1.0, Incomum 1.1, Rara 1.3, \u00c9pica 1.5, Lend\u00e1ria 1.7, M\u00edtica 2.0, Anci\u00e3 3.0, Divina 4.0,
+  // C\u00f3smica 5.0 (lang-86: the game update of 2026-12-22, only from breeding; .tier-cosmica #e56bff with a glow)
+  var QSTEPS = [['Comum', 1], ['Incomum', 1.1], ['Rara', 1.3], ['\u00c9pica', 1.5], ['Lend\u00e1ria', 1.7], ['M\u00edtica', 2], ['Anci\u00e3', 3], ['Divina', 4], ['C\u00f3smica', 5]];
   window.HG_QWORD = function (q) { var w = 'Fraca'; q = Number(q) || 0; for (var i = 0; i < QSTEPS.length; i++) if (q >= QSTEPS[i][1]) w = QSTEPS[i][0]; return w; };
   // the IV total's tier: the game's IV badge, by the share of 192: 192 Divina, 187+ Anci\u00e3 (97%), 181+ M\u00edtica (94%), 168+ Lend\u00e1ria (87.5%), 144+ \u00c9pica (75%),
   // 114+ Rara (59%), 85+ Incomum (44%), 48+ Comum (25%), below Fraca

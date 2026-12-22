@@ -33,6 +33,7 @@ EXACT = {
   'The ball auto-catch throws, one a kill: its price and its catch chance count in the gold': 'A bola que o auto-catch lança, uma por abate: o preço e a chance de captura dela contam no ouro',
   'Ball': 'Bola',
   'diamonds': 'diamantes',
+  'not sold for $': 'não vendida por $',
   'Solo play: a party is not counted. The Golden Amulet of this account adds +{p}% to the coins.': 'Jogando sozinho: uma party não é contada. O Golden Amulet desta conta soma +{p}% às moedas.',
   'Solo play: a party is not counted, nor a Golden Amulet (this account has none on).': 'Jogando sozinho: uma party não é contada, nem um Golden Amulet (esta conta não tem um ativo).',
   'Golden Amulet +{p}% coins': 'Golden Amulet +{p}% moedas',

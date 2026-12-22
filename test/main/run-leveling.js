@@ -132,6 +132,10 @@ ok('...ranked by gold an hour (XP an hour breaks ties)', g1.rows.every((r, i, a)
 const gL = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', ball: 'luxury-ball' }).rows.find(r => r.id === 'hippopotas'), gP = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', ball: 'poke-ball' }).rows.find(r => r.id === 'hippopotas');
 const eL = (1 - Math.pow(1 - 0.005, Math.ceil(5200 / 500))) / 0.005, eP = (1 - Math.pow(1 - 0.001, Math.ceil(5200 / 50))) / 0.001;
 ok('...another ball: its own chance and value; a Luxury Ball costs diamonds, so $0 of gold; a Poké Ball $50', near(gL.goldKill, 383 + hh.loot + 5200 / eL, 1e-6) && near(gP.goldKill, 383 + hh.loot + 5200 / eP - 50, 1e-6) && gL.capturesH > gh.capturesH, [gL.goldKill, gP.goldKill]);
+// lang-86: the Bola de Natal: x3.5, 350 of value, not sold for $ ($0 of gold)
+{ const D2 = Object.assign({}, D, { balls: D.balls.concat([{ id: 'christmas-ball', name: 'Bola de Natal', captureValue: 350, price: 0, diamonds: false, catchRate: 3.5, unsold: true }]) });
+  const gC = LV.make(D2).rank(SW, { daily: null, bonus: 1, goal: 'gold', ball: 'christmas-ball' }).rows.find(r => r.id === 'hippopotas'), eC = (1 - Math.pow(1 - 0.0035, Math.ceil(5200 / 350))) / 0.0035;
+  ok('...the Bola de Natal: its own chance (0.35%) and value (350), $0 of gold; between an Ultra and a Luxury Ball in captures', near(gC.goldKill, 383 + hh.loot + 5200 / eC, 1e-6) && gC.capturesH > gh.capturesH && gC.capturesH < gL.capturesH, [gC.goldKill, gC.capturesH, gh.capturesH, gL.capturesH]); }
 const g0 = M.rank(SW, { daily: null, bonus: 1, goal: 'gold' }).rows.find(r => r.id === 'staravia'), hs = D.hunts.find(h => h.id === 'staravia');
 ok('...a Kanto hunt has no coins (Nv. 1: loot only), and without a ball said it is the Ultra Ball', M.rank({ speciesId: 94, level: 40, quality: 1 }, { daily: null, bonus: 1, goal: 'gold', item: 'mushroom' }).rows[0].goldKill < D.hunts.find(h => h.id === 'bug-1').loot + 1 && D.hunts.find(h => h.id === 'bug-1').coins === 0 && g0 && hs.coins > 0, g0);
 // ---- the captures as the account plays (lang-79): auto-catch off, or limited to some species

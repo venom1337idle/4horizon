@@ -176,6 +176,11 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   const gw = await p.evaluate(() => { const M = LEVELING.make(HUNT_DATA), r = M.rank({ speciesId: 260, level: 677, quality: 3.28, growth: { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 } }, { daily: ['GROUND', 'FLYING'], bonus: 1.5, dex: { 449: 0.04 }, goal: 'gold', ball: 'great-ball', maxUnlock: 650 }); return r.other.map(h => h.name); });
   const oR = v.rows.slice(v.rows.findIndex(r => r.sec && r.cells[0] === 'Other hunts') + 1).map(r => r.cells[1]);
   ok('...in leveling.js\u2019 gold order', oR.length === gw.length && oR.every((c, i) => c.indexOf(gw[i]) === 0), [oR, gw]);
+  // lang-86: the Bola de Natal: an account that throws it gets it in the picker, not an Ultra Ball
+  await p.evaluate(() => HUNT_DATA.balls.push({ id: 'christmas-ball', name: 'Bola de Natal', captureValue: 350, price: 0, diamonds: false, catchRate: 3.5, unsold: true }));
+  await p.s(2, { autoBall: 'christmas-ball' }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); gv = await gl();
+  ok('auto-catch on the Bola de Natal: the picker is on it, "not sold for $"', gv.ball === 'christmas-ball' && gv.balls.indexOf('Bola de Natal (not sold for $)') >= 0, gv);
+  await p.evaluate(() => { HUNT_DATA.balls.pop(); }); await p.s(2, { autoBall: 'great-ball' }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]');
   await setIn(p, '#lvBall', 'luxury-ball', 'change'); gv = await gl(); v = await look(p);
   ok('...another ball picked: kept while the box is open on this account (the choice of Gold is kept for good)', gv.ball === 'luxury-ball' && await p.evaluate(() => localStorage.getItem('hg.lvGoal')) === '"gold"', gv);
   await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); gv = await gl();
