@@ -51,7 +51,8 @@ function guardInPage(cfg) {
   const PAY = /^(doar|donate|donar)\s*(r\$|us\$|\$|\u20ac)/;                               // "Doar R$ 33,25 com Pix": the button that makes the donation (real money, anywhere)
   const TAB = /^(diamantes|diamonds)$/;                                                    // the tab "Diamantes" of the shop: the page of the donation
   // lang-70, the Battle Pass window: "Comprar passe" and "🎁 Dar o Passe para um amigo" (they are paid with real money). The leading picture or symbol of a label is not counted.
-  const PASS_BUY = /^(comprar|recomprar|rebuy|buy|purchase|adquirir|obter|get)\s+(o\s+|the\s+|el\s+)?(passe|pass|pase)\b/;          // lang-74+: "Recomprar passe" after the pass is finished
+  // lang-74+: "Recomprar passe" after the pass is finished; lang-86: the game now calls it "Comprar novo passe"
+  const PASS_BUY = /^(comprar|recomprar|rebuy|buy|purchase|adquirir|obter|get)\s+((o|um|the|a|el|un|novo|outro|new|another|nuevo|otro)\s+){0,2}(passe|pass|pase)\b/;
   const PASS_GIFT = /^(dar|presentear|enviar|gift|give|send|regalar)\b.{0,20}\b(passe|pass|pase)\b.{0,25}\b(amigo|amiga|amigos|friend|friends)\b/;
   const lead = t => t.replace(/^[^a-z0-9]+/, '');
   const CLICKABLE = 'button,[role="button"],[role="tab"],a,[onclick],input[type="button"],input[type="submit"]';
@@ -115,7 +116,7 @@ function guardInPage(cfg) {
   // what this button is: 'donate' (+ Doar of the box), 'tab' (the tab Diamantes), 'pay' (Doar R$ ... com Pix), 'passbuy' / 'passgift' (the Battle Pass), or nothing
   function kindOf(c) {
     const t = textOf(c);
-    if (!t || t.length > 64) return null;                    // (lang-72: 64, was 48: room for a second line under the label)
+    if (!t || t.length > 96) return null;                    // (room for a second line under the label; lang-86: 96, was 64: "Comprar novo passe" with its second line is 66)
     // lang-72: a label in two lines (a second line under it, a badge before it, a count after it): each line is looked at on its own too,
     // and the pieces are joined with a space ("Comprar passe" + "Combo por R$ 109,90" is not "comprar passecombo por...")
     const L = linesOf(c), any = rx => L.some(l => rx.test(l));

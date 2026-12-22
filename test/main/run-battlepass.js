@@ -66,6 +66,11 @@ const look = p => p.evaluate(() => { const st = id => { const b = document.getEl
   ok('"Recomprar passe" (after the pass is finished, two lines): hidden, stopped, and the ONE note is where it was', L.buy.hidden && L.buy.kind === 'passbuy' && L.gift.hidden && L.notes === 1 && L.next === 'buy' && (await press(p, 'buy')) === 0, L);
   await p.evaluate(h => window.__redraw(h), PASS({ title: 'Battle Pass', buy: 'Rebuy pass', combo: 'Back to level 1 and unlocks the rewards again', gift: 'Gift the Pass to a friend' })); await p.waitForTimeout(450); L = await look(p);
   ok('...the same in English ("Rebuy pass")', L.buy.hidden && L.buy.kind === 'passbuy' && L.notes === 1 && (await press(p, 'buy')) === 0, L);
+  // the owner reported 2026-12-21: the same button is now called "Comprar novo passe" (a word more, and longer with its second line)
+  await p.evaluate(h => window.__redraw(h), PASS({ buy: 'Comprar novo passe', combo: 'Volta ao nível 1 e libera as recompensas de novo' })); await p.waitForTimeout(450); L = await look(p);
+  ok('"Comprar novo passe" (lang-86, two lines): hidden, stopped, the ONE note is where it was, and "Resgatar tudo" still works', L.buy.hidden && L.buy.kind === 'passbuy' && L.gift.hidden && L.notes === 1 && L.next === 'buy' && (await press(p, 'buy')) === 0 && !L.claim.mark && (await press(p, 'claim')) > 0, L);
+  await p.evaluate(h => window.__redraw(h), PASS({ title: 'Battle Pass', buy: 'Buy new pass', combo: 'Back to level 1 and unlocks the rewards again', gift: 'Gift the Pass to a friend' })); await p.waitForTimeout(450); L = await look(p);
+  ok('...the same in English ("Buy new pass")', L.buy.hidden && L.buy.kind === 'passbuy' && L.notes === 1 && (await press(p, 'buy')) === 0, L);
   await p.evaluate(() => { document.getElementById('root').innerHTML = ''; }); await p.waitForTimeout(450); L = await look(p);
   ok('the window is closed: no note is left anywhere', L.allNotes === 0, L);
   await p.evaluate(h => window.__redraw(h), PASS({ title: 'Battle Pass', buy: 'Buy pass', gift: 'Gift the Pass to a friend' })); await p.waitForTimeout(450); L = await look(p);
