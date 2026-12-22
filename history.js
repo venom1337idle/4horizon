@@ -7,6 +7,7 @@
 //   - a gap of more than 10 minutes between two messages (app closed, PC asleep, panel logged out) is skipped
 //   - the first time an account is seen, its current session is not counted (we do not know when it started)
 // In a party, the game's kill counter is shared by all members, so this account's kills are that counter / party size.
+// (lang-86) The shinies met are shared too: see alreadyMet (shinyDup).
 
 const fs = require('fs');
 const path = require('path');
@@ -90,9 +91,27 @@ function increase(cur, base, size, wallMs, fromZero) {
   return inc;
 }
 
+// lang-86: the game's shinyKills is shared by the party too, so two accounts of the app in one party report the same shiny. Each account keeps its own count
+// (it did meet it), and the ones a party mate already reported are also saved as shinyDup: the total of all accounts is shinyKills - shinyDup.
+// The same party = the same members on the same hunt; a report is matched with a mate's one of the last GAP_MS (the longest gap that is still counted).
+const partyShinies = {};                          // party + hunt -> the shinies reported lately: [{ t, by: [character names] }]
+function alreadyMet(name, members, huntId, n, now) {
+  if (!Array.isArray(members) || members.length < 2 || !members.includes(name)) return 0;
+  for (const k in partyShinies) { partyShinies[k] = partyShinies[k].filter(x => now - x.t <= GAP_MS); if (!partyShinies[k].length) delete partyShinies[k]; }
+  const key = JSON.stringify([members.slice().sort(), huntId || '']);
+  const list = partyShinies[key] || (partyShinies[key] = []);
+  let dup = 0;
+  for (let i = 0; i < n; i++) {
+    const met = list.find(x => !x.by.includes(name));
+    if (met) { met.by.push(name); dup++; } else list.push({ t: now, by: [name] });
+  }
+  return dup;
+}
+
 function run(account, d) {
-  const s = slots[account] || (slots[account] = { name: null, size: 1, catchSeq: 0 });
+  const s = slots[account] || (slots[account] = { name: null, size: 1, catchSeq: 0, party: [] });
   if (d.name) s.name = d.name;
+  if (Array.isArray(d.partyNames)) s.party = d.partyNames;
   if (d.partySize !== undefined) s.size = Math.max(1, d.partySize);
   if (!s.name) return;                                              // history is kept per character name
   const now = Date.now();
@@ -119,6 +138,7 @@ function run(account, d) {
     if (prev.startedAt === cur.startedAt) inc = increase(cur, prev, size, now - prev.t, false);
     else if (cur.ms <= GAP_MS) inc = increase(cur, ZERO, size, 0, true);   // a hunt that began while we were watching starts from zero
   }
+  if (inc && inc.shinyKills > 0) { const dup = alreadyMet(s.name, s.party, d.huntId, inc.shinyKills, now); if (dup) inc.shinyDup = dup; }
   if (inc) add(s.name, now, inc);
 
   db.last[s.name] = Object.assign({ t: now }, cur);

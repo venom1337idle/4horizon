@@ -1172,7 +1172,8 @@ function drawLiveNote() {                                // (lang-72: also when 
 // lang-71: the Today row of the Overview: today's totals of every account (the daily history of the main process, sent by the window every 30 s: "today-totals").
 // Six boxes in the columns of the live cards: net gold, XP, kills, captures (each with its average per hour today), shinies captured / encountered, time hunted.
 // The pointer on a box shows each account's share. The shinies encountered are the game's own counter (shinyKills), saved since lang-71: before that a day shows "—".
-let todayTotals = null;                                       // { day: 'YYYY-MM-DD', rows: { characterName: { kills, xp, captures, shiny, shinyKills, loot, capture, supplies, ms } } }
+// lang-86: accounts in one party report the same shinies: the ones already reported by a mate (shinyDup, history.js) are left out of the total.
+let todayTotals = null;                                       // { day: 'YYYY-MM-DD', rows: { characterName: { kills, xp, captures, shiny, shinyKills, shinyDup, loot, capture, supplies, ms } } }
 function drawTodayRow() {
   const el = document.getElementById('todayRow'); if (!el) return;
   if (!todayTotals || typeof todayTotals.day !== 'string') { el.classList.add('hidden'); return; }
@@ -1196,8 +1197,8 @@ function drawTodayRow() {
     box(fmt(total('xp')), 'blue', 'XP', ph('xp', fmt), shares('xp', fmt)) +
     box((v => (v < 1e6 ? fullNum(v) : fmt(v)))(Math.round(total('kills'))), '', t('Kills'), ph('kills', v => fmt(Math.round(v))), shares('kills', v => fmt(Math.round(v)))) +
     box(fmt(total('captures')), '', t('Captures'), ph('captures', v => (v < 100 ? I18N.num(v, 1) : fmt(Math.round(v)))), shares('captures', fmt)) +
-    box('<span class="pink">' + fmt(total('shiny')) + '</span> <span class="sep">/</span> <span class="gold">' + (enc ? fmt(total('shinyKills')) : '\u2014') + '</span>', '', t('Shiny captured / encountered'), '&nbsp;',
-      names.map(n => n + ': ' + fmt(n0(rows[n].shiny)) + ' / ' + (typeof rows[n].shinyKills === 'number' ? fmt(rows[n].shinyKills) : '\u2014')).join('\n') + (enc ? '' : '\n' + t('The shinies encountered are counted from version 1.0.9 on.'))) +
+    box('<span class="pink">' + fmt(total('shiny')) + '</span> <span class="sep">/</span> <span class="gold">' + (enc ? fmt(Math.max(0, total('shinyKills') - total('shinyDup'))) : '\u2014') + '</span>', '', t('Shiny captured / encountered'), '&nbsp;',
+      names.map(n => n + ': ' + fmt(n0(rows[n].shiny)) + ' / ' + (typeof rows[n].shinyKills === 'number' ? fmt(rows[n].shinyKills) : '\u2014')).join('\n') + (enc ? '' : '\n' + t('The shinies encountered are counted from version 1.0.9 on.')) + (total('shinyDup') > 0 ? '\n' + t('Party members meet the same shinies: the total counts them once.') : '')) +
     box(hm(names.reduce((s, n) => s + n0(rows[n].ms), 0)), '', t('Hunted'), hunted === 1 ? t('1 account') : t('{n} accounts', { n: hunted }), names.map(n => n + ': ' + hm(n0(rows[n].ms))).join('\n')) +
     '</div>';
   el.classList.remove('hidden');

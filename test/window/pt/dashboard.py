@@ -35,6 +35,7 @@ EXACT = {
   'Net gold': 'Ouro líquido',
   'Shiny captured / encountered': 'Shiny capturados / encontrados',
   'The shinies encountered are counted from version 1.0.9 on.': 'Os shinies encontrados são contados a partir da versão 1.0.9.',
+  'Party members meet the same shinies: the total counts them once.': 'Quem está no mesmo grupo encontra os mesmos shinies: o total conta cada um uma vez só.',
   # lang-71: the shinies of all time (the game's Perfil)
   '1 shiny per {n} balls': '1 shiny a cada {n} bolas',
   'no shiny captured yet': 'nenhum shiny capturado ainda',

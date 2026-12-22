@@ -89,7 +89,25 @@ ok('...5 → 5 → 9: 6 in all', HI._db().days[day].trainerH.shinyKills === 6, H
 HI.handle(1, Object.assign(sess(10000, 1), { startedAt: 78 }));
 HI.handle(1, Object.assign(sess(70000, 2), { startedAt: 78 }));
 ok('a new hunt starts from 0: its 1 at the start counts, then +1 = 8', HI._db().days[day].trainerH.shinyKills === 8, HI._db().days[day].trainerH);
+// ---- 4. lang-86: accounts in one party share the game's counter: each keeps its own count, the total (shinyKills - shinyDup) has each shiny once
+const today = () => HI._db().days[day], tot = names => names.reduce((s, n) => s + ((today()[n] || {}).shinyKills || 0) - ((today()[n] || {}).shinyDup || 0), 0);
+const party = (n, names) => HI.handle(n, { partySize: Math.max(1, names.length), partyNames: names });
+const met = (n, name, size, hunt, ms, sk) => HI.handle(n, Object.assign(sess(ms, sk), { name: name, startedAt: 500 + n, partySize: size, huntId: hunt }));
+party(1, ['trainerA', 'trainerB']); party(2, ['trainerB', 'trainerA']);          // (each game can list the members in its own order)
+met(1, 'trainerA', 2, 'steel-1', 1000, 0); met(2, 'trainerB', 2, 'steel-1', 1000, 0);
+met(1, 'trainerA', 2, 'steel-1', 2000, 1); met(2, 'trainerB', 2, 'steel-1', 2000, 1);
+ok('two accounts in one party meet one shiny: 1 each, 1 in the total', today().trainerA.shinyKills === 1 && today().trainerB.shinyKills === 1 && tot(['trainerA', 'trainerB']) === 1, [today().trainerA, today().trainerB]);
+met(2, 'trainerB', 2, 'steel-1', 3000, 3); met(1, 'trainerA', 2, 'steel-1', 3000, 2); met(1, 'trainerA', 2, 'steel-1', 4000, 3);
+ok('...two more, told in another order and in other steps (+2 / +1 +1): 3 each, 3 in the total', today().trainerA.shinyKills === 3 && today().trainerB.shinyKills === 3 && tot(['trainerA', 'trainerB']) === 3, [today().trainerA, today().trainerB]);
+party(3, ['trainerC', 'friend']); met(3, 'trainerC', 2, 'steel-1', 1000, 0); met(3, 'trainerC', 2, 'steel-1', 2000, 4);
+ok('a party with a friend who is not in the app: all 4 count, and nothing is mixed with the other party on the same hunt', tot(['trainerC']) === 4 && tot(['trainerA', 'trainerB', 'trainerC']) === 7, today().trainerC);
+met(1, 'trainerA', 2, 'steel-1', 5000, 4); met(2, 'trainerB', 2, 'rock-1', 5000, 4);
+ok('the same party on two different hunts: different shinies, both count', tot(['trainerA', 'trainerB']) === 5, [today().trainerA, today().trainerB]);
+party(1, []); party(2, []); met(1, 'trainerA', 1, 'steel-1', 6000, 5); met(2, 'trainerB', 1, 'steel-1', 6000, 5);
+ok('no party any more (party-leave), on the same hunt: both count', tot(['trainerA', 'trainerB']) === 7, [today().trainerA, today().trainerB]);
+const T4 = ['trainerD', 'trainerE', 'trainerF', 'trainerG']; T4.forEach((n, i) => { party(i + 1, T4); met(i + 1, n, 4, 'ice-1', 1000, 0); }); T4.forEach((n, i) => met(i + 1, n, 4, 'ice-1', 2000, 2));
+ok('all four accounts in one party meet 2 shinies: 2 each, 2 in the total', T4.every(n => today()[n].shinyKills === 2) && tot(T4) === 2, T4.map(n => today()[n]));
 console.log = real;
-const rep = require('./diag-core').analyse({ main: { meta: {}, shinyAll: { accounts: [{ n: 1, known: true, ageSec: 120, sinceBalls: 4, sinceCaught: 1 }, { n: 2, known: false }], chars: 1 } }, ui: {} }).report;
+const rep =require('./diag-core').analyse({ main: { meta: {}, shinyAll: { accounts: [{ n: 1, known: true, ageSec: 120, sinceBalls: 4, sinceCaught: 1 }, { n: 2, known: false }], chars: 1 } }, ui: {} }).report;
 ok('the Diagnostics report has a SHINIES OF ALL TIME section: per account, from Perfil how long ago and what was counted since, or that Perfil was not opened yet', /SHINIES OF ALL TIME/.test(rep) && /from Perfil 2 min ago, counted since: 4 balls at shinies, 1 shinies captured/.test(rep) && /Perfil not opened yet on this account/.test(rep), rep.slice(rep.indexOf('SHINIES OF ALL TIME'), rep.indexOf('SHINIES OF ALL TIME') + 400));
 out('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

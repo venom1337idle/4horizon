@@ -133,6 +133,7 @@
     "Order of the list": "Ordem da lista",
     "Overview": "Visão geral",
     "Overview settings": "Configurações da Visão geral",
+    "Party members meet the same shinies: the total counts them once.": "Quem está no mesmo grupo encontra os mesmos shinies: o total conta cada um uma vez só.",
     "Party of {n}": "Grupo de {n}",
     "party of {n}": "grupo de {n}",
     "Pedras Shiny picked up today": "Pedras Shiny pegas hoje",
