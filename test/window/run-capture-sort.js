@@ -46,17 +46,24 @@ const sortTo = async (p, v) => { await p.dash().selectOption('#capSort', v); awa
   ok('...a saved value that makes no sense gives "latest"', await p.dash().evaluate(() => document.getElementById('capSort').value === 'new'));
   ok('no JavaScript errors', p.errors.length === 0, p.errors);
   await p.context().close();
-  // more than the 80 rows shown: the best are taken from ALL captures, not from the 80 newest
+  // more than the 200 rows shown: the best are taken from ALL captures, not from the 200 newest
   p = await open(b);
   await p.evaluate(() => { if (!ui.simple) document.getElementById('btnSimple').click(); }); await p.waitForTimeout(300);
   await cap(p, 1, 'Best', 190, 2.0);
-  for (let i = 0; i < 90; i++) await cap(p, 1 + (i % 4), 'M' + i, 50 + (i % 40), 1.0);
+  for (let i = 0; i < 210; i++) await cap(p, 1 + (i % 4), 'M' + i, 50 + (i % 40), 1.0);
   await p.waitForTimeout(1300);
-  ok('latest: 80 rows, the oldest (Best) not among them', await p.dash().evaluate(() => document.querySelectorAll('#capList .cap').length) === 80 && (await names(p)).indexOf('Best') < 0);
+  ok('latest: 200 rows, the oldest (Best) not among them', await p.dash().evaluate(() => document.querySelectorAll('#capList .cap').length) === 200&& (await names(p)).indexOf('Best') < 0);
   await sortTo(p, 'iv');
-  ok('highest IV: the best of ALL captures comes first, even when it is older than the 80 newest (Best, 190)', (await names(p))[0] === 'Best' && (await names(p)).length === 80, (await names(p)).slice(0, 3));
+  ok('highest IV: the best of ALL captures comes first, even when it is older than the 200 newest (Best, 190)', (await names(p))[0] === 'Best' && (await names(p)).length === 200, (await names(p)).slice(0, 3));
   await p.dash().evaluate(() => { document.getElementById('capList').scrollTop = 400; }); await sortTo(p, 'ivq');
   ok('changing the order goes back to the top of the list', await p.dash().evaluate(() => document.getElementById('capList').scrollTop === 0));
+  // the 2,000 newest are kept: Best is still there as number 2,000, and gone with one more
+  const kept = await p.dash().evaluate(() => {
+    const add = () => logCapture(0, { name: 'N', iv: 10, max: 192, quality: 1, rarity: 'Comum \u00d71' }), has = () => captureLog.some(x => x.name === 'Best');
+    while (captureLog.length < 2000) add();
+    const at = [captureLog.length, has()]; add(); return at.concat([captureLog.length, has()]);
+  });
+  ok('2,000 captures are kept; with one more the oldest (Best) drops out', kept.join() === '2000,true,2000,false', kept);
   ok('no JavaScript errors (many captures)', p.errors.length === 0, p.errors);
   await p.context().close();
   // Portuguese

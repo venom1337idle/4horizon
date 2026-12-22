@@ -1259,10 +1259,11 @@ function drawTable() {
 }
 
 // every capture is kept in a log while this page is open (live.js only keeps the current hunt's)
+const CAP_KEEP = 2000, CAP_ROWS = 200;   // captures kept (all accounts together; filters and orders look at all of them) and rows shown: the rows are what costs time to draw
 let capSeq = 0;
 function logCapture(accIdx, ev) {
   captureLog.unshift({ id: ++capSeq, acc: accIdx, name: ev.name, iv: ev.iv, max: ev.max || 192, quality: ev.quality, rarity: ev.rarity, shiny: !!ev.shiny, ts: Date.now() });
-  if (captureLog.length > 300) captureLog.pop();
+  if (captureLog.length > CAP_KEEP) captureLog.pop();
 }
 window.addEventListener('message', e => {
   const m = e.data;
@@ -1496,7 +1497,7 @@ function drawCaptures() {
   const ivOf = x => (typeof x.iv === 'number' && isFinite(x.iv) ? x.iv : 0);
   const score = { iv: ivOf, q: qOf, ivq: x => ivOf(x) * qOf(x) }[capFilter.sort];
   if (score) list.sort((a, b) => (score(b) - score(a)) || (b.id - a.id));
-  list.splice(80);
+  list.splice(CAP_ROWS);
   const el = document.getElementById('capList');
   const sig = JSON.stringify(capFilter);
   if (!list.length) {
