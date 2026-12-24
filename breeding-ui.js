@@ -61,7 +61,8 @@
       '<span class="brd">' + t('Food from') + '</span><div>' + btn(p.all, 'set:all:1', t('All accounts')) + ' ' + btn(!p.all, 'set:all:0', mine ? t('Only {name}', { name: mine }) : t('One account')) + '</div>' +
       '<span class="brd">' + t('Limit by') + '</span><div>' + btn(!p.limit, 'set:limit:0', t('Food only'), t('Only your Pok\u00e9mon limit the plan: what is missing of the rest is shown to buy')) + ' ' + btn(p.limit, 'set:limit:1', t('Food + mochila'), t('The plan never uses more Adupokes or stones than the accounts have')) + '</div>' +
       '<span class="brd">' + t('Locked') + '</span><div>' + btn(!p.locked, 'set:locked:0', t('Don\u2019t use')) + ' ' + btn(p.locked, 'set:locked:1', t('Use'), t('Locked Pok\u00e9mon count as food too: the plan says which one to unlock')) + '</div>' +
-      '<span class="brd">' + t('Level 100+') + '</span><div>' + btn(!p.trained, 'set:trained:0', t('Don\u2019t use')) + ' ' + btn(p.trained, 'set:trained:1', t('Use'), t('Pok\u00e9mon of level 100 and up count as food too')) + '</div></div></div>';
+      '<span class="brd">' + t('Level 100+') + '</span><div>' + btn(!p.trained, 'set:trained:0', t('Don\u2019t use')) + ' ' + btn(p.trained, 'set:trained:1', t('Use'), t('Pok\u00e9mon of level 100 and up count as food too')) + '</div>' +
+      '<div class="brmin"><span class="brd">' + t('Minimum food quality') + '</span> <input type="number" data-bri="min" min="0" max="5" step="0.05" value="' + (p.min ? q2(p.min) : '') + '"' + (p.min ? ' style="' + qCss(p.min / 1000) + '"' : '') + ' placeholder="\u2014" title="' + t('Food below this quality is ignored. Empty: every food counts.') + '" aria-label="' + t('Minimum food quality') + '">' + (p.min && v.low !== undefined ? '<span class="brd">' + t('{n} below {q} left out', { n: n0(v.low), q: qT(p.min) }) + '</span>' : '') + '</div></div></div>';
   }
   const nm = n => qT(n.q) + (n.twin ? ' ' + ivT(n.iv) : '');          // (two of the same quality in one step: the IV tells them apart)
   const need = n => ({ 'to-breeding-box': () => t('Move {q} to the breeding box', { q: nm(n) }), unlock: () => t('Unlock {q}', { q: nm(n) }), 'not-active': () => t('{q} is the active one: change it', { q: nm(n) }), 'leave-team': () => t('Take {q} out of the team', { q: nm(n) }),
@@ -70,6 +71,7 @@
     s.needs.forEach(n => { n.twin = s.a.q === s.b.q; });
     const box = s.needs.filter(n => n.what === 'to-breeding-box'), traded = s.needs.filter(n => n.what === 'trade').map(n => n.id);
     const L = s.needs.filter(n => n.what !== 'to-breeding-box').map(need); if (box.length === 2 && !traded.length) L.push(t('Move both to the breeding box')); else box.filter(n => traded.indexOf(n.id) < 0).forEach(n => L.push(need(n)));
+    if (s.lack) L.push(t('Missing in {name}: {list}', { name: who(s.lack.account), list: s.lack.items.map(x => n0(x.n) + ' ' + (x.id === 'adupoke' ? 'Adupoke' : esc(stone(x.id)))).join(', ') }));
     return L.length ? '<span class="brw">' + L.join(' \u00b7 ') + '</span>' : '<span class="brk">\u2713 ' + t('both in the breeding box') + '</span>';
   }
   const WHY = { reached: () => t('The goal is reached. Choose a higher one to go on.'), 'no-food': () => t('No food for this main line. Catch more of this species, or change the switches above.'), 'no-stones': () => t('Not enough stones for one breeding. Choose \u201cFood only\u201d to plan anyway.'),
@@ -171,6 +173,7 @@
     const key = typing ? f.dataset.bri : null, at = typing && key === 'find' ? f.selectionStart : null, sc = Array.from(view.querySelectorAll('.brl')).map(x => x.scrollTop);
     view.innerHTML = h; view.querySelectorAll('.brl').forEach((x, i) => { x.scrollTop = sc[i] || 0; });
     if (key) { const n = view.querySelector('[data-bri="' + key + '"]'); if (n) { n.focus(); if (at !== null) n.setSelectionRange(at, at); } }
+    const m = view.querySelector('.brmo'); if (m && m.firstElementChild && m.querySelector('table').offsetWidth > m.clientWidth - 23) m.classList.add('tight');          // (large numbers of four accounts, or a wide font: smaller, the item's name is what gets cut)
     const g = view.querySelector('.brg'); if (g && typeof fitEggLines === 'function') fitEggLines(g);
   }
   async function refresh(again) {
@@ -204,10 +207,12 @@
     if (k === 'set') { const j = x.indexOf(':'), f = x.slice(0, j), val = x.slice(j + 1), o = {}; o[f] = f === 'tq' ? Number(val) : val === '1'; return change(o); }
   }
   view.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-br]'); if (b) act(b.dataset.br); });
-  view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.brj')) act(e.target.dataset.br); if (e.key === 'Enter' && e.target.dataset && /^t/.test(e.target.dataset.bri || '')) e.target.blur(); });
+  view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.brj')) act(e.target.dataset.br); if (e.key === 'Enter' && e.target.dataset && /^(tq|min)$/.test(e.target.dataset.bri || '')) e.target.blur(); });
   view.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bri === 'find') { ui.find = e.target.value; draw(true); } });
   view.addEventListener('change', e => { const i = e.target.dataset && e.target.dataset.brig; if (!i) return; e.target.blur(); change({ ignore: { id: i, on: e.target.checked } }); });
-  view.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.bri, n = parseFloat(String(e.target.value).replace(',', '.')); if (k !== 'tq' || !isFinite(n)) return;
+  view.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.bri, n = parseFloat(String(e.target.value).replace(',', '.')); 
+    if (k === 'min') { if (e.target.validity.badInput) return; const min = isFinite(n) && n > 0 ? Math.floor(Math.min(5, n) * 100 + 1e-6) * 10 : 0; e.target.value = min ? q2(min) : ''; return change({ min: min }); }          // (emptied: every food counts again)
+    if (k !== 'tq' || !isFinite(n)) return;
     const tq = Math.floor(Math.max(1, Math.min(5, n)) * 100 + 1e-6) * 10; e.target.value = q2(tq); change({ tq: tq }); });
   document.addEventListener('visibilitychange', () => { if (ui.open && !document.hidden) refresh(); });
 

@@ -31,7 +31,7 @@ const file = () => fileName || (fileName = (() => { try { return require('./data
 function cleanProject(p) {
   if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !isInt(p.sid) || p.main == null) return null;
   return { id: p.id.slice(0, 20), sid: p.sid, main: String(p.main).slice(0, 40), tq: isInt(p.tq) && p.tq >= 1000 && p.tq <= 5000 ? cut(p.tq) : 4000,
-    avoid: p.avoid !== false, all: p.all !== false, off: (Array.isArray(p.off) ? p.off : []).map(x => String(x).slice(0, 40)).slice(-MAX_OFF), limit: p.limit === true, locked: p.locked === true, trained: p.trained === true, shiny: p.shiny === true };          // (shiny: the main line's, kept for when it is in an egg or its account is not logged in)
+    avoid: p.avoid !== false, all: p.all !== false, off: (Array.isArray(p.off) ? p.off : []).map(x => String(x).slice(0, 40)).slice(-MAX_OFF), min: isInt(p.min) && p.min > 0 && p.min <= 5000 ? cut(p.min) : 0, limit: p.limit === true, locked: p.locked === true, trained: p.trained === true, shiny: p.shiny === true };          // (shiny: the main line's, kept for when it is in an egg or its account is not logged in)
 }
 function load() {
   if (store) return store;
@@ -73,13 +73,13 @@ function boxOf(p) {
   if (!key) return { box, error: Object.keys(box.readyAt).some(n => box.readyAt[n]) ? 'main-gone' : 'no-login' };
   Object.keys(box.eggs).forEach(n => box.eggs[n].forEach(e => { if (potionEgg(e.id)) e.qualityPotion = true; }));
   const off = {}, ign = new Set(p.off); if (ign.size) box.pokemon.forEach(m => { if (ign.has(String(m.id))) off[B.keyOf(m)] = true; });
-  const b = B.build(box, typesOf(p.sid), G, { off, main: key, target: p.tq, sameAccount: !p.all, noLimit: !p.limit, locked: p.locked, trained: p.trained, built, eggs: true });
+  const b = B.build(box, typesOf(p.sid), G, { off, main: key, target: p.tq, sameAccount: !p.all, noLimit: !p.limit, locked: p.locked, trained: p.trained, min: p.min, built, eggs: true });
   return { box, b, inEgg, error: b.error };
 }
 const step10 = n => (n > 0 ? Math.round(Math.log(n) * 10) : 0);          // (about 10% steps: a plan is not worked out again for every capture)
 function signature(p, x) {
   const b = x.b, L = b.pos.lines, raw = L.filter(l => !l.built).length, st = b.pos.stock || {};
-  return JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, bare(b.pos.main.id), b.pos.main.q, b.pos.main.iv, L.filter(l => l.built).map(l => (isEgg(l.id) ? l.id : bare(l.id))).sort(), step10(raw), b.slots, b.incubators,
+  return JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, p.min, bare(b.pos.main.id), b.pos.main.q, b.pos.main.iv, L.filter(l => l.built).map(l => (isEgg(l.id) ? l.id : bare(l.id))).sort(), step10(raw), b.slots, b.incubators,
     p.limit ? [step10(st.ad), step10(st.units)] : 0]);
 }
 
@@ -88,7 +88,7 @@ const lightOn = () => { try { return require('./light').isOn(); } catch (e) { re
 let job = null;                      // { pid, sig, share, plan, goals, done, error, cancel }
 const isEgg = id => /:egg:/.test(id), bare = id => String(id).slice(String(id).indexOf(':') + 1);          // (bare: without the account, which changes in a trade)
 let shown = null;                    // the steps on the screen { pid, goal, steps }: a new plan keeps the ones that are still as good
-const goalOf = p => JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained]);
+const goalOf = p => JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, p.min]);
 let tables = [];                     // the goals tables worked out: [{ key, goals }]. The chosen goal is not part of the key: choosing another one changes no chance
 const tableKey = (p, x) => p.id + signature(Object.assign({}, p, { tq: 0, avoid: true }), x);
 function start(p, x, sig, fresh) {
@@ -201,11 +201,12 @@ function view(pid, opt) {
   const side = l => { const m = b.meta[l.id] || {}; return { q: l.q, iv: l.iv, account: l.account, locked: !!m.locked, main: l === b.pos.main, shiny: !!m.shiny }; };
   out.waiting = live.length - ready.length || (J.why === 'wait-egg' ? 1 : 0);
   const drink = potions(show, b, x.box, p.all); out.mochila = mochila(p, x);
+  const lack = B.short(show.map(s => ({ option: s.option, at: s.to || E.dominant(by[s.a], by[s.b]).account })), typesOf(p.sid), b.shiny, G, x.box.stock);
   out.steps = J.steps ? show.map((s, i) => {
     const A = by[s.a], C = by[s.b], d = E.describe(A, C, s.option), D = d.dominant === A.id ? A : C, P = D === A ? C : A, qp = drink[i].some(y => y.id === 'quality');
     const needs = B.needs(s, b, x.box).filter(n => n.what !== 'other-account' && (n.what !== 'level-lost' || n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: by[n.id].q, iv: by[n.id].iv, level: n.level }));
     [D, P].forEach(l => { if (s.to !== null && l.account !== s.to) needs.push({ what: 'trade', id: l.id, q: l.q, iv: l.iv, to: s.to }); });
-    return { a: side(D), b: side(P), o: s.option, lo: d.lo, hi: Math.min(E.RULES.cap, d.hi + (qp ? B.POTION.add : 0)), avg: Math.min(E.RULES.cap, Math.round(d.avg + (qp ? B.POTION.add * B.POTION.chance : 0))), iv: d.iv, ivMaybe: d.ivMaybe, potions: drink[i], needs, to: s.to, kind: D === b.pos.main ? 'main' : !D.built && !P.built ? 'new' : 'raise' };
+    return { a: side(D), b: side(P), o: s.option, lo: d.lo, hi: Math.min(E.RULES.cap, d.hi + (qp ? B.POTION.add : 0)), avg: Math.min(E.RULES.cap, Math.round(d.avg + (qp ? B.POTION.add * B.POTION.chance : 0))), iv: d.iv, ivMaybe: d.ivMaybe, potions: drink[i], needs, lack: lack[i], to: s.to, kind: D === b.pos.main ? 'main' : !D.built && !P.built ? 'new' : 'raise' };
   }) : null;
   // the numbers
   // days: the incubators work side by side, but the main line's own breedings come one after another
@@ -222,7 +223,8 @@ function view(pid, opt) {
   const row = (l, use) => { const m = b.meta[l.id] || {}; return { id: m.egg ? null : String(m.id), box: !!m.box && !m.egg, q: l.q, iv: l.iv, account: l.account, use, step: stepOf[l.id] || 0, locked: !!m.locked, shiny: !!m.shiny, range: m.egg ? [m.lo, m.hi] : null }; };
   const sorted = b.pos.lines.slice().sort((a, c) => c.q - a.q || c.iv - a.iv), raw = sorted.filter(l => !l.built);
   const mons = {}; x.box.pokemon.forEach(m => { mons[B.keyOf(m)] = m; });
-  const no = b.excluded.filter(e => !['account', 'shiny', 'unknown'].includes(e.why) && mons[e.id]).map(e => { const m = mons[e.id]; return { id: String(m.id), box: !!m.box, q: T(m.quality), iv: m.iv, account: m.account, use: e.why, step: 0, locked: !!m.locked, shiny: !!m.shiny }; }).sort((a, c) => c.q - a.q);
+  out.low = b.excluded.filter(e => e.why === 'min').length;          // (below the lowest quality the player wants: only their number is shown)
+  const no = b.excluded.filter(e => !['account', 'shiny', 'unknown', 'min'].includes(e.why) && mons[e.id]).map(e => { const m = mons[e.id]; return { id: String(m.id), box: !!m.box, q: T(m.quality), iv: m.iv, account: m.account, use: e.why, step: 0, locked: !!m.locked, shiny: !!m.shiny }; }).sort((a, c) => c.q - a.q);
   const all = !!(opt && opt.all);
   const ignored = no.filter(m => m.use === 'off'), other = no.filter(m => m.use !== 'off'), inStep = sorted.filter(l => !l.built && stepOf[l.id]);          // an ignored one stays at its place in the list, to be taken back
   const foods = (all ? sorted : sorted.filter(l => l.built).slice(0, 12).concat(inStep)).map(l => row(l, isEgg(l.id) ? 'egg' : 'food')).concat(all ? ignored : ignored.slice(0, 20)).sort((x, y) => y.q - x.q || y.iv - x.iv);
@@ -249,7 +251,7 @@ function add(a) {
 function set(a) {
   const S = load(), i = S.projects.findIndex(p => a && p.id === a.id); if (i < 0) return null;
   const c = a.change && typeof a.change === 'object' ? a.change : {}, next = Object.assign({}, S.projects[i]);
-  ['tq', 'avoid', 'all', 'limit', 'locked', 'trained'].forEach(k => { if (c[k] !== undefined) next[k] = c[k]; });
+  ['tq', 'avoid', 'all', 'limit', 'locked', 'trained', 'min'].forEach(k => { if (c[k] !== undefined) next[k] = c[k]; });
   if (c.ignore && typeof c.ignore === 'object' && c.ignore.id != null) { const x = String(c.ignore.id); next.off = next.off.filter(y => y !== x); if (c.ignore.on) next.off.push(x); }
   if (c.main !== undefined) { const at = roster.whereIs(String(c.main)); if (!at) return null; next.main = String(c.main); next.sid = at.speciesId; }
   const p = cleanProject(next); if (!p) return null; if (c.tq !== undefined && p.tq !== cut(c.tq)) p.tq = S.projects[i].tq;

@@ -38,6 +38,7 @@ function eggMon(e, account, G) {
 }
 
 // opt: { main (key "account:id"), target (3.9 or thousandths), accounts ([1, 3]; none = all), built { key: true / false }, off { key: true }, trained (true: trained ones may be food), locked (true: locked ones may be food: they are unlocked first),
+//        min (thousandths: a food of a lower quality is left out, 0 or none = all),
 //        eggs (true: the eggs of the species count, with their average),
 //        sameAccount (true: only the main line's account), noLimit (true: do not limit by what is on hand), budget (breedings at most; none = as many as there is food) }
 function build(box, types, G, opt) {
@@ -62,7 +63,7 @@ function build(box, types, G, opt) {
   all.forEach(m => {
     if (m === main) return;
     const why = !known(m) ? 'unknown' : isDitto(m) ? 'ditto' : !inAccounts(m) ? 'account' : !!m.shiny !== !!main.shiny ? 'shiny' : active(m) ? 'active' : m.locked && !opt.locked ? 'locked' : m.gym ? 'gym' :
-      m.slot !== null && m.slot !== undefined ? 'team' : opt.off && opt.off[keyOf(m)] ? 'off' : (m.level || 1) >= TRAINED && !opt.trained ? 'trained' : !beats(main, m) ? 'iv' : null;
+      m.slot !== null && m.slot !== undefined ? 'team' : opt.off && opt.off[keyOf(m)] ? 'off' : opt.min && T(m.quality) < opt.min ? 'min' : (m.level || 1) >= TRAINED && !opt.trained ? 'trained' : !beats(main, m) ? 'iv' : null;
     if (why) { excluded.push({ id: keyOf(m), why }); return; }
     lines.push(line(m)); meta[keyOf(m)] = m;
   });
@@ -83,6 +84,16 @@ function build(box, types, G, opt) {
   return { error: null, pos: { main: line(main), lines, gap: Math.round((G.maxQualityDiff || 0.2) * 1000), target: tq === null ? null : Math.min(tq, Math.round((G.qualityCap || 5) * 1000)), budget: opt.budget || Math.max(300, lines.length), stock },
     slots: slotsKnown ? slots : 1, incubators: total || 1, excluded, notes, meta, have, accounts: used, shiny: !!main.shiny };
 }
+// what the account of each step has too little of for it (owner, 2026-12-24): [{ account, items: [{ id, n }] }] or null. steps: [{ option, at }]. Two steps on one account share its mochila.
+function short(steps, types, shiny, G, stock) {
+  const left = {};
+  return steps.map(s => {
+    if (!stock || !stock[s.at]) return null;          // (its mochila was not read yet: nothing can be said)
+    const h = left[s.at] = left[s.at] || Object.assign({}, stock[s.at]), c = cost(s.option, types, shiny, G), use = Object.assign({}, c.stones), items = [];
+    if (c.adupokes) use[G.adupokeItemId || 'adupoke'] = c.adupokes;
+    Object.keys(use).forEach(id => { const n = use[id] - (h[id] || 0); if (n > 0) items.push({ id, n }); h[id] = Math.max(0, -n); });
+    return items.length ? { account: s.at, items } : null; });
+}
 // before a step can be done in the game: which parent is not in the breeding box, is locked, active, in the team, or on another account
 function needs(step, b, box) {
   const out = [], A = b.meta[step.a], B = b.meta[step.b];
@@ -93,4 +104,4 @@ function needs(step, b, box) {
   if (A && B && A.account !== B.account) out.push({ id: keyOf(B), what: 'other-account', from: B.account, to: A.account });
   return out;
 }
-module.exports = { build, needs, eggMon, cost, costOf, setOf, keyOf, cut: T, POTION, WILD_TOP, TRAINED };
+module.exports = { build, needs, short, eggMon, cost, costOf, setOf, keyOf, cut: T, POTION, WILD_TOP, TRAINED };

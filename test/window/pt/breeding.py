@@ -24,7 +24,9 @@ EXACT = {
   'Locked': 'Bloqueados', 'locked': 'bloqueado', 'Don’t use': 'Não usar', 'Use': 'Usar', 'Level 100+': 'Nível 100+',
   'Locked Pokémon count as food too: the plan says which one to unlock': 'Os Pokémon bloqueados também contam como comida: o plano diz qual desbloquear',
   'Pokémon of level 100 and up count as food too': 'Os Pokémon de nível 100 ou mais também contam como comida',
+  'Minimum food quality': 'Qualidade mínima da comida', 'Food below this quality is ignored. Empty: every food counts.': 'A comida abaixo desta qualidade é ignorada. Vazio: toda comida conta.', '{n} below {q} left out': '{n} abaixo de {q} de fora',
   # breed now
+  'Missing in {name}: {list}': 'Falta em {name}: {list}',
   'Breed now': 'Cruzar agora', '1 incubator free': '1 incubadora livre', '{n} incubators free': '{n} incubadoras livres', 'Work the plan out again': 'Calcular o plano de novo',
   'Working the plan out…': 'Calculando o plano…', 'Working it out…': 'Calculando…', 'The plan could not be worked out.': 'Não foi possível calcular o plano.',
   'Doubled': 'Custo dobrado', '{lo} to {hi}': '{lo} a {hi}', 'avg {q}': 'média {q}',
