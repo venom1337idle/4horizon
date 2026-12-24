@@ -1,0 +1,84 @@
+// run-breeding-engine.js: breeding-engine.js, the Breeding planner's calculations. First v3's own tests (4horizon_breeding_engine_spec_v3.md, section 14) at v3's roll step of 0.01:
+// the same chances to the last digit; then what the owner agreed to change: rolls of 0.001, the limit by Adupokes and stones, no wasted +1 IV, the rules read from the game's data.
+let pass = 0, fail = 0; const ok = (l, c, x) => { console.log((c ? '  PASS  ' : '  FAIL  ') + l + (c ? '' : '   ' + String(JSON.stringify(x)).slice(0, 600))); c ? pass++ : fail++; };
+const E = require('./breeding-engine');
+const L = (q, iv, built = true) => ({ id: q + '/' + iv, q, iv, built }), near = (a, b, t) => Math.abs(a - b) <= t;
+const pos = (main, lines, target, x) => Object.assign({ main, lines, gap: 200, target, budget: 300 }, x);
+const boxOf = (n, seed) => { const r = E.makeRng(seed), out = []; for (let i = 0; i < n; i++) { const q = r() < .07 ? 1590 : 1700 + Math.floor(r() * 101), iv = Math.max(61, Math.min(158, Math.round(102 + 34 * (r() + r() + r() + r() - 2)))); out.push({ id: 'r' + i, q, iv, built: false }); } return out; };
+const foods = [[3430, 116], [2770, 111], [2350, 98], [2170, 70], [2080, 86], [2070, 95], [2050, 79]].map(a => L(...a));
+const byId = (p, id) => (id === p.main.id ? p.main : p.lines.find(x => x.id === id));
+// is a list of moves allowed by the game, with each Pokémon used once and what is on hand?
+const legal = (p, batch) => { const seen = new Set(); let ad = 0, un = 0; for (const m of batch) { for (const id of [m.a, m.b]) { if (seen.has(id)) return false; seen.add(id); } const a = byId(p, m.a), b = byId(p, m.b); if (!a || !b || Math.abs(a.q - b.q) > p.gap) return false;
+  if ((a === p.main || b === p.main) && E.dominant(a, b) !== p.main) return false; ad += E.RULES.options[m.option].ad; un += E.RULES.options[m.option].units; } const s = p.stock || {}; return ad <= (s.ad === undefined ? 1e9 : s.ad) && un <= (s.units === undefined ? 1e9 : s.units); };
+
+// ---------- v3's own tests, at its step of 0.01 ----------
+E.setRules(null, { cap: 4000, step: 10 });
+ok('v3: average of Doubled + Adupoke 0.275, chance of +0.16 or more 99.4%, of +0.22 or more 84.1%', near(E.AVG.DA, 275, .01) && near(E.chance('DA', 160, 999), .9943, .001) && near(E.chance('DA', 220, 999), .8409, .001));
+ok('v3: the higher IV is the dominant parent; on a tie, the higher quality', E.dominant(L(2080, 113), L(2170, 106)).q === 2080 && E.dominant(L(3130, 189), L(3760, 189)).q === 3760);
+ok('v3: the cheapest bonus that is sure to land in the window; none when nothing is sure', E.cheapest(2370, 2460, 2860, ['N', 'D', 'DA']) === 'D' && E.cheapest(2660, 2900, 3300, ['N', 'D', 'DA']) === null);
+const cases = [
+  ['Magnemite', pos(L(2780, 184), [L(2350, 151), L(2390, 107)], 2930), .7955, '2350/151+2390/107', .7876],
+  ['Eevee', pos(L(3170, 165), [L(2940, 121), L(2720, 145), L(2560, 117), L(1960, 108)], 3320), 1, '2560/117+2720/145', 1],
+  ['Ralts', pos(L(3380, 176), [L(2240, 168), L(2200, 155), L(2480, 137), L(2070, 160), L(2260, 141)], 3390), 0, null, 0],
+  ['Magikarp', pos(L(3760, 181), [L(3390, 176), L(3270, 131), L(2860, 129), L(2590, 115), L(2650, 110)], 4000), .7365, null, .725],
+  ['Aron', pos(L(3490, 181), [L(3420, 141), L(3370, 144), L(3470, 153)], 4000), .7009, '3490/181+3370/144', .675],
+  ['Torchic', pos(L(2460, 170), [L(2720, 163), L(2880, 152), L(2980, 142), L(2620, 138)], 3400), .4729, '2460/170+2620/138', .435]
+];
+const solve = i => cases.map(c => { const x = E.solveExact(c[1], 3e6), s = E.simulate(c[1], [], 4000, 3); return { n: c[0], p: x.p, sim: s.p, first: x.move && x.move.a + '+' + x.move.b, want: c[i], move: c[3] }; });
+let r = solve(2);
+ok('v3: the exact chances of its six boxes, and the first moves it gives', r.every(x => near(x.p, x.want, .001) && (!x.move || x.first === x.move)), r);
+ok('v3: the playing policy comes within 3 points of the exact answer', r.every(x => near(x.sim, x.p, .03)), r);
+
+// ---------- rolls of 0.001 (the default) ----------
+E.setRules(null, { step: 1 });
+ok('fine rolls, the child cut to 2 decimals like the game: Doubled + Adupoke gives 0.15 to 0.40, average 0.27 (0.275 before the cut); the chances add up to 1', E.PMF.DA[0].r === 150 && E.PMF.DA[1].r === 160 && E.PMF.DA[E.PMF.DA.length - 1].r === 400 && near(E.AVG.DA, 270.5, .1) && ['N', 'D', 'NA', 'DA'].every(o => near(E.PMF[o].reduce((s, x) => s + x.p, 0), 1, 1e-9)));
+ok('...every child of a simulation has 2 decimals too', (x => x.q10 % 10 === 0 && x.q50 % 10 === 0 && x.q90 % 10 === 0)(E.simulate(pos(L(3840, 192), foods, 5000), [], 300, 3)));
+r = solve(4);
+ok('...the six boxes: Magnemite is exactly the chance of rolling 0.23 or more; the others within 1.5 points of the checked values (Aron: 70% before the game cut the child to 2 decimals, two rolls in a row lose 0.01); the policy within 3', near(r[0].p, E.chance('DA', 230, 999), 1e-6) && r.every(x => near(x.p, x.want, .015) && near(x.sim, x.p, .03)), r);
+
+// ---------- big boxes ----------
+E.setRules(null, { cap: 5000 });
+const big = pos(L(3840, 192), foods.concat(boxOf(372, 9)), 4000, { gap: 195 });
+let t0 = Date.now(), shares = []; const p1 = E.plan(big, { slots: 4, onProgress: s => shares.push(s) }), ms = Date.now() - t0;
+ok('379 Pokémon, 4 incubators: v3\u2019s two sure first moves are in the plan, 4 allowed pairs, over 98% for 4.00', p1.outlook.p > .98 && p1.batch.length === 4 && legal(big, p1.batch) && ['2350/98+2170/70', '2070/95+2050/79'].every(k => p1.batch.some(m => m.a + '+' + m.b === k)), p1);
+ok('...the progress only goes up, to 1', shares.length > 10 && shares.every((s, i) => !i || s >= shares[i - 1] - 1e-9) && shares[shares.length - 1] === 1, shares.slice(-5));
+ok('...in seconds (v3 took about 31 s for this)', ms < 25000, ms);
+ok('...the same box gives the same plan', JSON.stringify(E.plan(big, { slots: 1, runs: 300, finalRuns: 600 }).batch) === JSON.stringify(E.plan(big, { slots: 1, runs: 300, finalRuns: 600 }).batch));
+const huge = pos(L(3840, 192), foods.concat(boxOf(2500, 4)), 4000), h = E.plan(huge, { slots: 2, runs: 200, finalRuns: 400 });
+ok('2,507 Pokémon as food: still an allowed plan', h.batch.length >= 1 && h.batch.length <= 2 && legal(huge, h.batch) && h.outlook.p > .95, h);
+
+// ---------- what is on hand ----------
+const st = (ad, units, x) => Object.assign({}, big, { stock: { ad, units } }, x), q = { slots: 3, runs: 200, finalRuns: 500 };
+let s0 = E.plan(st(0, 500), q), s1 = E.plan(st(10, 120), q), s2 = E.plan(st(1000, 1000), q);
+ok('no Adupokes: no step uses one', s0.batch.length > 0 && s0.batch.every(m => !/A/.test(m.option)) && s0.outlook.ad === 0, s0);
+ok('few Adupokes: never more than there are, and the plan says from which quality the foods should use them', legal(st(10, 120), s1.batch) && s1.outlook.ad <= 10 && s1.adFrom > 0, s1);
+ok('...which reaches the target far more often than spending them on the first pairs', s1.outlook.p > E.simulate(st(10, 120), [], 500, 3).p + .2, s1.outlook);
+ok('plenty of both: the same chance as with no limit', near(s2.outlook.p, p1.outlook.p, .02) && s2.adFrom === 0, s2.outlook);
+ok('few stones: a run stops when they are gone, and says so', (x => x.units <= 6 && x.p < .05 && x.outOfStones > .9)(E.simulate(st(100, 6), [], 500, 3)));
+ok('no stones: no plan, with the reason', (x => x.batch.length === 0 && x.why === 'no-stones')(E.plan(st(100, 0), q)));
+const one = E.plan(st(100, 1), { slots: 3, runs: 100, finalRuns: 200 });
+ok('stones for one Normal breeding only: one step, not doubled', one.batch.length === 1 && !/D/.test(one.batch[0].option), one.batch);
+const aron = cases[4][1]; E.setRules(null, { cap: 4000 });
+const a0 = E.solveExact(Object.assign({}, aron, { stock: { ad: 0, units: 99 } }), 3e6), a9 = E.solveExact(Object.assign({}, aron, { stock: { ad: 99, units: 99 } }), 3e6), aN = E.solveExact(aron, 3e6);
+ok('small boxes too: no Adupokes lowers the exact chance, plenty of them is the same as no limit', a0.p < aN.p - .1 && a9.p === aN.p && (!a0.move || !/A/.test(a0.move.option)), [a0, a9, aN]);
+const b = E.bands(cases[0][1], { a: '2350/151', b: '2390/107', option: 'DA' });
+ok('"if it lands between X and Y, do Z": the bands cover every result once, without holes', b.length >= 2 && b[0].lo === 2500 && b[b.length - 1].hi === 2750 && b.every((x, i) => !i || x.lo === b[i - 1].hi + 1) && near(b.reduce((s, x) => s + x.chance, 0), 1, 1e-6), b);
+
+// ---------- random boxes: every suggestion is allowed ----------
+E.setRules(null, { cap: 5000 }); let bad = null;
+for (let k = 0; k < 25 && !bad; k++) { const g = E.makeRng(100 + k), ls = []; for (let i = 0; i < 12; i++) ls.push({ id: 'p' + i, q: 1600 + Math.floor(g() * 1200), iv: 60 + Math.floor(g() * 110), built: g() < .5 });
+  const p = pos(L(2500, 175), ls, 3000, { gap: 195, stock: k % 3 ? undefined : { ad: k % 5, units: 3 + k } }), o = E.plan(p, { slots: 3, probe: 40, runs: 60, finalRuns: 150, avoidLeftovers: k % 2 === 0 }); if (!legal(p, o.batch)) bad = [k, o.batch]; }
+ok('25 random boxes, some with few Adupokes and stones: only allowed pairs, each Pokémon once, nothing that is not on hand', !bad, bad);
+
+// ---------- goals ----------
+const g = E.goals(big, { runs: 300 });
+ok('goals: the chance goes down as the target goes up; the recommended one is the highest with 80% or more', g.table.length >= 5 && g.table.every((x, i) => !i || x.p <= g.table[i - 1].p + .06) && g.recommended === Math.max(...g.table.filter(x => x.p >= .8).map(x => x.target)) && g.recommended >= 4000, [g.recommended, g.table.map(x => [x.target, x.p])]);
+{ const few = t => pos(L(2570, 161), [[2410, 154], [2340, 141], [2330, 132], [2380, 120]].map(([q, iv]) => Object.assign(L(q, iv), { built: false })), t), G = E.goals(few(3000), {}), H = E.goals(few(3200), {}), one = E.goals(few(3000), { only: 3000 }).table[0], ex = E.solveExact(few(3000), 300000).p;
+  ok('a small box of caught ones (a shiny project): the chance is the best play\u2019s (it said 67% instead of 87%), and the same whatever goal is chosen', near(G.table.find(x => x.target === 3000).p, ex, .03) && ex > .8 && JSON.stringify(G) === JSON.stringify(H) && one.p === G.table.find(x => x.target === 3000).p, [ex, one.p, G, H]); }
+
+// ---------- the rules come from the game's data ----------
+E.setRules({ qualityCap: 6, maxQualityDiff: .25, incubateMs: 4 * 3600e3, normalDelta: { min: .06, max: .1 }, doubledDelta: { min: .1, max: .2 }, adupokeDelta: { min: .05, max: .3 } });
+ok('a game update that changes the cap, the gap or a bonus is followed (hunt-data.js cfg.breeding)', E.RULES.cap === 6000 && E.RULES.maxGap === 250 && E.RULES.eggHours === 4 && E.MIN.N === 60 && E.MAX.DA === 500);
+let threw = false; try { E.setRules({ normalDelta: { min: 1, max: 0 }, doubledDelta: {}, adupokeDelta: {} }); } catch (e) { threw = true; }
+ok('...settings it does not understand are refused, never guessed', threw);
+console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

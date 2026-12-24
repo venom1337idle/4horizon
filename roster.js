@@ -9,7 +9,11 @@
 //     "talents" (points per type: the game sends it when the user opens the talent tree); "prey" (the Prey slots: species, bonus kind, stars, end, auto-renew).
 //   - lang-85, the catch buffs (Gold mode's captures): "character" / "ready" catchBoostUntil (the catch boost item), craftCatchUntil (the profession's craft),
 //     fixedBonuses.catchMastery (the guild's Catch Mastery skill level: +0.5% a level) and fixedBonuses.toyCatch (the toys' share per type).
-// Nothing is sent anywhere: the window asks for one account's list when the tool is open ('roster:get'). Nothing is asked of the game.
+//   - lang-86, the Breeding planner: "breedingBox" and "locked" of each Pokémon; "pokemon-removed" (the two parents of an egg, a sale, a release); "breeding" (the
+//     incubators and their eggs), "breed-started" (the egg), "breed-hatched" (the child), "breed-slot-bought"; the page's own "breed-start" (the two parents and the
+//     options the player chose: read from the frame the page sends, 4horizon sends nothing); from the inventory: the Adupokes, the stones and the breeding potions.
+//     An egg's own quality, IVs and bonuses are NEVER kept here (owner's rule: hidden until it hatches).
+// Nothing is sent anywhere: the window asks for one account's list when the tool is open ('roster:get', 'roster:species'). Nothing is asked of the game.
 
 'use strict';
 let electron = null;
@@ -21,7 +25,9 @@ const SHOWN = 300;                   // the Pokémon outside the team that the w
 const accounts = {};
 const FIGHT_KEPT = 12;               // lang-81: the measured fights kept per account (one per hunt and Pokémon), the newest first
 const ENGAGE_MAX_MS = 15000, SAMPLES = 400;
+const BREEDS_KEPT = 60;              // lang-86: the latest breedings of an account (its parents, options, egg and child), for the Breeding planner
 const state = a => accounts[a] || (accounts[a] = { mons: {}, activeId: null, readyAt: 0, kill: null, killAt: 0, killShape: null, kills: 0, dexShape: null, dex: {}, bestiary: {}, gym: {}, session: null, party: 1,
+  breeds: [], eggs: [], breedSlots: null, stock: null, removed: 0, qualityDecimals: 0,          // (lang-86: breeding)
   slots: {}, fights: [], lastOwnKill: 0, lastOwnHit: null, hitShape: null });
 
 // every record that looks like a Pokémon (an id, a speciesId and a teamSlot field) anywhere inside a message
@@ -57,7 +63,109 @@ function take(m, p) {
   if (p.nickname !== undefined) m.nickname = p.nickname ? String(p.nickname).slice(0, 40) : null;
   if (p.teamSlot !== undefined) m.slot = p.teamSlot === null ? null : num(p.teamSlot);
   if (p.tms !== undefined) m.tms = tmsOf(p.tms) || [];
+  if (p.breedingBox !== undefined) m.box = !!p.breedingBox;          // lang-86: in the breeding box (only those can breed)
+  if (p.baseSpeciesId !== undefined) m.base = num(p.baseSpeciesId) === undefined ? null : p.baseSpeciesId;          // (a transformed Ditto: it cannot breed)
+  if (p.gymId !== undefined) m.gym = !!p.gymId;                      // (left at a gym)
+  if (p.locked !== undefined) m.locked = !!p.locked;                 // the game's own lock (a locked Pokémon cannot breed)
   return m;
+}
+
+// ---------- lang-86: breeding (read only) ----------
+// how many decimals the game gives a quality (for the report: the number of decimals only)
+function decimalsOf(v) { if (typeof v !== 'number' || !isFinite(v)) return 0; const t = String(v), i = t.indexOf('.'); return i < 0 ? 0 : Math.min(12, t.length - i - 1); }
+const ivOf = m => (m && m.growth ? ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].reduce((a, k) => a + (m.growth[k] || 0), 0) : undefined);
+// an egg as the planner may see it: never its quality, IVs or bonuses (the result stays hidden until it hatches)
+function eggOf(e) {
+  if (!e || typeof e !== 'object' || e.id == null) return null;
+  return { id: String(e.id).slice(0, 40), speciesId: num(e.speciesId), shiny: !!e.shiny, doubled: !!e.doubled, adupoke: !!e.usedAdupoke, readyAt: num(e.readyAt), startedAt: num(e.startedAt),
+    status: typeof e.status === 'string' ? e.status.slice(0, 20) : null, from: eggFrom(e) };
+}
+// what the egg starts from, for the game's own projection: the quality without every bonus that was rolled, and the IV without the +1s. The rolls themselves are not kept.
+function eggFrom(e) {
+  if (num(e.quality) === undefined || num(e.breedBonus) === undefined || !e.growth || typeof e.growth !== 'object') return null;
+  const g = growthOf(e.growth), iv = Object.keys(g).reduce((a, k) => a + g[k], 0) - (e.ivBoostStat ? 1 : 0) - (e.strengthStat ? 1 : 0);
+  return { start: Math.round((e.quality - e.breedBonus - (num(e.adupokeBonus) || 0) - (num(e.qualityPotionBonus) || 0)) * 1000), ivs: iv };
+}
+const snapOf = m => (m ? { id: m.id, speciesId: m.speciesId, quality: m.quality, growth: m.growth ? Object.assign({}, m.growth) : undefined, iv: ivOf(m), shiny: !!m.shiny, level: m.level } : null);
+const trimBreeds = st => { if (st.breeds.length > BREEDS_KEPT) st.breeds.splice(0, st.breeds.length - BREEDS_KEPT); };
+// the page's own "breed-start" frame (the two parents and the options the player chose): a snapshot of both parents is kept before the game removes them
+function breedStart(account, msg, now) {
+  if (!msg || typeof msg !== 'object') return;
+  const st = state(account), t = now === undefined ? Date.now() : now;
+  const a = msg.parentA != null ? String(msg.parentA) : null, b = msg.parentB != null ? String(msg.parentB) : null;
+  if (!a || !b) return;
+  const pa = snapOf(st.mons[a]) || { id: a.slice(0, 40) }, pb = snapOf(st.mons[b]) || { id: b.slice(0, 40) };
+  st.breeds.push({ at: t, speciesId: pa.speciesId !== undefined ? pa.speciesId : pb.speciesId, parents: [pa, pb], doubled: !!msg.doubled, adupoke: !!msg.useAdupoke,
+    genetics: num(msg.genetics) || 0, strength: !!msg.strength, qualityPotion: !!msg.quality, eggId: null, readyAt: null, childId: null, hatchedAt: null });
+  trimBreeds(st);
+}
+// what the account has for breeding: the Adupokes, every evolution stone (Shiny Stone too) and the breeding potions. Only the "items" list counts, as in the game's own
+// counters (supplies.js explains why not "boundItems").
+const BREED_ITEM = /^(adupoke|shiny-stone|(fire|water|leaf|thunder|venom|feather|cocoon|heart|fairy|rock|earth|punch|enigma|ice|darkness|crystal|metal)-stone|sci-(genetics|genetics-additive|strength|quality))$/;
+function stockOf(items) {
+  if (!items || typeof items !== 'object') return undefined;
+  const o = {}; Object.keys(items).forEach(id => { const n = Number(items[id]); if (BREED_ITEM.test(id) && isFinite(n) && n > 0) o[id] = Math.floor(n); }); return o;
+}
+// true: the message was one of breeding's own
+function breedMessage(st, type, msg, t) {
+  if (type === 'pokemon-removed') { (Array.isArray(msg.pokemonIds) ? msg.pokemonIds : []).slice(0, 5000).forEach(id => { if (st.mons[String(id)]) { delete st.mons[String(id)]; st.removed++; } }); return true; }
+  if (type === 'breeding') { if (num(msg.slots) !== undefined) st.breedSlots = msg.slots; st.eggs = (Array.isArray(msg.eggs) ? msg.eggs : []).slice(0, 12).map(eggOf).filter(Boolean); return true; }
+  if (type === 'breed-slot-bought') { if (num(msg.slots) !== undefined) st.breedSlots = msg.slots; return true; }
+  if (type === 'breed-started') {
+    const e = eggOf(msg.egg); if (!e) return true;
+    if (!st.eggs.some(x => x.id === e.id)) st.eggs.push(e);
+    const b = st.breeds.slice().reverse().find(x => x.parents && !x.eggId && t - x.at < 60000);          // the page's breed-start of a moment ago
+    if (b) { b.eggId = e.id; b.readyAt = e.readyAt; if (!b.speciesId) b.speciesId = e.speciesId; b.parents.forEach(p => { delete st.mons[p.id]; }); }          // (both parents are consumed: gone even if no pokemon-removed came)
+    return true;
+  }
+  if (type === 'breed-hatched') {
+    const p = msg.pokemon, eggId = msg.eggId != null ? String(msg.eggId).slice(0, 40) : null;
+    const child = p && p.id != null && num(p.speciesId) !== undefined ? String(p.id) : null;
+    if (child) { st.mons[child] = take(st.mons[child] || { id: child }, p); st.qualityDecimals = Math.max(st.qualityDecimals, decimalsOf(p.quality)); }
+    st.eggs = st.eggs.filter(x => x.id !== eggId);
+    const b = eggId ? st.breeds.find(x => x.eggId === eggId) : null;
+    if (b) { b.childId = child; b.hatchedAt = t; }
+    else { st.breeds.push({ at: t, parents: null, doubled: null, adupoke: null, eggId: eggId, readyAt: null, childId: child, hatchedAt: t, speciesId: p ? num(p.speciesId) : undefined }); trimBreeds(st); }          // (an egg made before 4horizon started)
+    return true;
+  }
+  return false;
+}
+// for the planner: every Pokémon of one species on every account (with the account), the account's active one, its latest breedings, the eggs in its incubators (never an
+// egg's result), how many incubators it has and its breeding items. A child that hatched has the id of its breeding, so the planner can follow its main line.
+function species(sid) {
+  sid = Number(sid);
+  const out = { pokemon: [], active: {}, breeds: {}, eggs: {}, incubators: {}, stock: {}, readyAt: {} };
+  if (!Number.isInteger(sid) || sid <= 0) return out;
+  Object.keys(accounts).forEach(n => {
+    const st = accounts[n];
+    Object.keys(st.mons).forEach(k => { const m = st.mons[k]; if (m.speciesId === sid) out.pokemon.push(Object.assign({ account: Number(n), iv: ivOf(m) }, m, { growth: m.growth ? Object.assign({}, m.growth) : undefined })); });
+    out.active[n] = st.activeId; out.readyAt[n] = st.readyAt;
+    out.breeds[n] = st.breeds.filter(b => b.speciesId === sid || (b.parents && b.parents.some(p => p && p.speciesId === sid))).map(b => JSON.parse(JSON.stringify(b)));
+    out.eggs[n] = st.eggs.filter(e => e.speciesId === sid).map(e => Object.assign({}, e));
+    out.incubators[n] = { slots: st.breedSlots, used: st.eggs.length };          // (used: the eggs of every species)
+    out.stock[n] = st.stock ? Object.assign({}, st.stock) : null;                // (null: no inventory seen yet)
+  });
+  return out;
+}
+// every species the accounts have: how many, how many in the breeding box, the best quality, the shinies (the New project list)
+function speciesList() {
+  const r = {};
+  Object.keys(accounts).forEach(n => { const st = accounts[n];
+    Object.keys(st.mons).forEach(k => { const m = st.mons[k]; if (m.speciesId === undefined) return; const e = r[m.speciesId] || (r[m.speciesId] = { n: 0, box: 0, best: 0, shiny: 0 });
+      e.n++; if (m.box) e.box++; if (m.shiny) e.shiny++; if ((m.quality || 0) > e.best) e.best = m.quality; });
+  });
+  return r;
+}
+// for breeding-planner.js: where a Pokémon is now, every breeding seen (with its child, once hatched), and a call when an egg is made or hatches
+function whereIs(id) { for (const n of Object.keys(accounts)) { const m = accounts[n].mons[String(id)]; if (m) return Object.assign({ account: Number(n), iv: ivOf(m) }, m); } return null; }
+function breeds() { const out = []; Object.keys(accounts).forEach(n => accounts[n].breeds.forEach(b => { const c = b.childId ? accounts[n].mons[b.childId] : null; out.push({ account: Number(n), b, child: c ? Object.assign({ iv: ivOf(c) }, c) : null }); })); return out; }
+let breedCall = null;
+// for the Diagnostics report: counts and yes / no only, never an amount of an item
+function breedInfo(st, list) {
+  const S = st.stock;
+  return { box: list.filter(m => m.box).length, boxKnown: list.some(m => m.box !== undefined), locked: list.filter(m => m.locked).length, qualityDecimals: st.qualityDecimals, removed: st.removed,
+    slots: st.breedSlots, eggs: st.eggs.length, started: st.breeds.filter(b => b.parents).length, withEgg: st.breeds.filter(b => b.parents && b.eggId).length, hatched: st.breeds.filter(b => b.childId).length,
+    stock: S ? { adupoke: !!S.adupoke, shiny: !!S['shiny-stone'], stones: Object.keys(S).filter(k => /-stone$/.test(k) && k !== 'shiny-stone').length, potions: Object.keys(S).filter(k => /^sci-/.test(k)).length } : null };
 }
 
 // lang-81: the speed boosts on at a moment ('item', 'event', 'craft')
@@ -102,6 +210,7 @@ function saveTalents(id, T) {
 function charSeen(st, c) {
   if (!c || c.id === undefined || c.id === null) return;
   const id = String(c.id).slice(0, 40); if (id === st.charId) return;
+  if (st.charId !== undefined) { st.breeds = []; st.eggs = []; st.breedSlots = null; st.stock = null; }          // (lang-86: another trainer on this panel: the breeding of the one before is not theirs)
   st.charId = id;
   if (st.talents && !st.talents.saved && st.talents.forChar === undefined) { st.talents.forChar = id; saveTalents(id, st.talents); return; }          // (read before the character was known)
   const s = savedTalents()[id];
@@ -112,6 +221,7 @@ const speedNames = (st, t) => Object.keys(st.speedUntil || {}).filter(k => st.sp
 function handle(account, type, msg, now) {
   if (!msg || typeof msg !== 'object') return;
   const st = state(account), t = now === undefined ? Date.now() : now;
+  if (breedMessage(st, type, msg, t)) { if (breedCall && (type === 'breed-started' || type === 'breed-hatched')) { try { breedCall(); } catch (e) { console.log('[breeding] ' + e.message); } } return; }          // lang-86: the Breeding planner
   // lang-79: the session of the hunt (its coins and kills: the Diagnostics check of the coins a kill) and the size of the party (the session's kills are the party's)
   if (type === 'hunt-session') {
     const s = msg.session || {}, prev = st.session;
@@ -138,6 +248,7 @@ function handle(account, type, msg, now) {
     return;
   }
   if (type === 'character' || type === 'ready') { charSeen(st, msg.character); const b = berryOf(msg.character); if (b !== undefined) st.berry = b; catchOf(st, msg.character); }          // (lang-83: the character's id (its saved talents) and the attack berry; lang-85: the catch buffs)
+  if (type === 'inventory' || type === 'ready') { const s = stockOf(type === 'ready' ? msg.inventory : msg.items); if (s) st.stock = s; }          // lang-86: the Adupokes, stones and breeding potions
   if (type === 'inventory') { st.preyCards = cardsIn(msg.items) + cardsIn(msg.boundItems); return; }
   if (type === 'ready' && (msg.inventory || msg.boundItems)) st.preyCards = cardsIn(msg.inventory) + cardsIn(msg.boundItems);
   if (type === 'party' || type === 'party-leave') { const p = type === 'party' ? msg.party : null, mem = p && Array.isArray(p.members) ? p.members.filter(m => m && m.withParty !== false) : []; st.party = Math.max(1, mem.length); return; }
@@ -153,7 +264,7 @@ function handle(account, type, msg, now) {
     const c = msg.character; if (c && c.activePokemonId != null) st.activeId = String(c.activePokemonId);
     const inTeam = p => p && (p.teamSlot !== null && p.teamSlot !== undefined || (st.activeId && String(p.id) === st.activeId));
     const keep = all.length > MAX_POKEMON ? all.filter(inTeam).concat(all.filter(p => !inTeam(p)).slice(0, MAX_POKEMON)) : all;          // (over the cap: the team and the active one first)
-    for (const p of keep) if (p && p.id != null && num(p.speciesId) !== undefined) st.mons[String(p.id)] = take({ id: String(p.id) }, p);
+    for (const p of keep) if (p && p.id != null && num(p.speciesId) !== undefined) { st.mons[String(p.id)] = take({ id: String(p.id) }, p); if (st.qualityDecimals < 3) st.qualityDecimals = Math.max(st.qualityDecimals, decimalsOf(p.quality)); }
     // the Pokédex of the account (a map of species): how many, and the KINDS of the fields of one entry, for the report (its stars give +2% XP a star on that species)
     if (msg.dex && typeof msg.dex === 'object') {
       const ks = Object.keys(msg.dex); st.dexShape = { entries: ks.length, entry: ks.length ? shapeOf(msg.dex[ks[0]], 0) : null };
@@ -315,7 +426,7 @@ function info() {
         // lang-82: each move's average damage, crit share and type multiplier, and each wild species' HP (median), for the check of the damage model
         damage: Object.keys(f.moves).slice(0, 10).map(k => { const x = f.moves[k]; return k + ' ' + Math.round(x.dmg / Math.max(1, x.n)) + ' (' + x.n + ' hits, crit ' + Math.round(x.crit / Math.max(1, x.n) * 100) + '%, ×' + (Math.round(x.eff / Math.max(1, x.n) * 100) / 100) + ')'; }),
         hp: Object.keys(f.species).slice(0, 6).map(k => k + ': ' + (f.species[k].hp.length ? Math.round(med(f.species[k].hp)) + ' HP (' + f.species[k].hp.length + ')' : '?')) })),
-      hitShape: st.hitShape, check: checkOf(st), buffs: buffsOf(st) };
+      hitShape: st.hitShape, check: checkOf(st), buffs: buffsOf(st), breeding: breedInfo(st, list) };          // (lang-86: breeding)
   });
 }
 
@@ -344,7 +455,9 @@ function init() {
   let S = null; try { S = require('./settings'); } catch (e) { S = null; }
   const ours = e => !!(S && S.fromOurWindow && S.fromOurWindow(e));          // only the app's own window, never a game panel
   electron.ipcMain.handle('roster:get', (e, n, q) => { n = Number(n); return (ours(e) && Number.isInteger(n) && n >= 1 && n <= 4) ? get(n, q && typeof q === 'object' ? q : null) : null; });
+  electron.ipcMain.handle('roster:species', (e, sid) => (ours(e) ? species(sid) : null));          // lang-86: the Breeding planner
+  electron.ipcMain.handle('roster:speciesList', e => (ours(e) ? speciesList() : null));
   electron.ipcMain.handle('roster:predict', (e, n, p) => { if (ours(e)) predict(Number(n), p); return null; });          // lang-82: the Leveling tool's numbers, for Diagnostics
 }
 
-module.exports = { init, handle, kill, wantKill, get, info, fight, predict, findPokemon, coinsCheck, buffsOf, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); }, _talentFile: talentFile, _forgetSaved: () => { savedT = null; } };
+module.exports = { init, handle, kill, wantKill, get, info, breedStart, species, speciesList, whereIs, breeds, onBreed: f => { breedCall = f; }, fight, predict, findPokemon, coinsCheck, buffsOf, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); }, _talentFile: talentFile, _forgetSaved: () => { savedT = null; } };

@@ -86,8 +86,8 @@ const use = s => { V._set(s); V._reset(); };
   // ---- lang-85 (a user's report 2026-12-13): signing a panel out of the game
   // the part that runs in the game page: it erases what the game's own sign-out erases (and the whole sessionStorage), nothing else
   const mkStore = o => ({ d: Object.assign({}, o), getItem(k) { return k in this.d ? this.d[k] : null; }, removeItem(k) { delete this.d[k]; }, clear() { this.d = {}; }, get length() { return Object.keys(this.d).length; } });
-  global.localStorage = mkStore({ 'idle:last-account': 'popo', 'idle:session': '1', 'idle:tokens': '{}', 'idle:locale': 'pt-BR', 'idle:attribution': 'x' });
-  global.sessionStorage = mkStore({ 'idle:account': 'popo', 'idle:ref': 'y' });
+  global.localStorage = mkStore({ 'idle:last-account': 'account-b', 'idle:session': '1', 'idle:tokens': '{}', 'idle:locale': 'pt-BR', 'idle:attribution': 'x' });
+  global.sessionStorage = mkStore({ 'idle:account': 'account-b', 'idle:ref': 'y' });
   const erased = A.signOutInPage();
   ok('in the game page: the game’s login keys and the sessionStorage are erased; the game’s other settings (its language) stay', erased === 5 && JSON.stringify(Object.keys(localStorage.d).sort()) === '["idle:attribution","idle:locale"]' && sessionStorage.length === 0, [erased, localStorage.d, sessionStorage.d]);
   delete global.localStorage; delete global.sessionStorage;
@@ -106,9 +106,9 @@ const use = s => { V._set(s); V._reset(); };
   ok('...the window’s door button: that panel', so.ok === true && P4.reloads === 2);
   // Save: a panel whose e-mail was added, changed or removed is signed out; the same e-mail (other case, spaces) or only a new name / password: not
   use(Object.assign({}, oldFns, asyncFns('object')));
-  fs.writeFileSync(file, JSON.stringify({ version: 1, autoLogin: false, rows: { 1: { name: 'a', user: 'Pipi@x.com', pass: 'a1:QTpw' }, 2: { name: 'b', user: 'popo@x.com', pass: 'a1:QTpw' }, 3: { name: 'c', user: 'pipi@x.com', pass: 'a1:QTpw' } } }));
+  fs.writeFileSync(file, JSON.stringify({ version: 1, autoLogin: false, rows: { 1: { name: 'a', user: 'First@example.com', pass: 'a1:QTpw' }, 2: { name: 'b', user: 'second@example.com', pass: 'a1:QTpw' }, 3: { name: 'c', user: 'first@example.com', pass: 'a1:QTpw' } } }));
   const PP = {}; [1, 2, 3, 4].forEach(n => { PP[n] = mkPanel(); A.registerGuest(n, PP[n].wc); });
-  r = await H['accounts:save'](WIN, { autoLogin: false, rows: [{ n: 1, name: 'renamed', user: ' pipi@X.com ', password: 'newpw' }, { n: 2, name: 'b', user: 'pipi@x.com' }, { n: 3, clearAll: true, name: '', user: '' }, { n: 4, name: 'd', user: 'pupu@x.com', password: 'p4' }] });
+  r = await H['accounts:save'](WIN, { autoLogin: false, rows: [{ n: 1, name: 'renamed', user: ' first@Example.com ', password: 'newpw' }, { n: 2, name: 'b', user: 'first@example.com' }, { n: 3, clearAll: true, name: '', user: '' }, { n: 4, name: 'd', user: 'fourth@example.com', password: 'p4' }] });
   ok('Save: panels 2 (e-mail changed), 3 (removed) and 4 (added) are signed out; panel 1 (the same e-mail, a new name and password) is not', r.ok && JSON.stringify(r.signedOut) === '[{"n":2,"login":true},{"n":3,"login":false},{"n":4,"login":true}]' && PP[1].reloads === 0 && PP[2].reloads === 1 && PP[3].reloads === 1 && PP[4].reloads === 1, [r, [1, 2, 3, 4].map(n => PP[n].reloads)]);
   // the owner's test (2026-12-14): after the sign-out the panel's last game message was ~20 s old, so the login said "already signed in" and pressed nothing
   const D = require('./diag'), keepAge = D.lastFrameAge, keepOpen = D.socketOpen;

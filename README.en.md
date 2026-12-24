@@ -15,6 +15,7 @@ GitHub: https://github.com/venom1337idle/4horizon
 - **Summary** of each account, or of all of them: gold, XP and kills per hour, the team, the session, supplies, drops, the best catch, and a comparison with your best hunts.
 - **Overview**: a table of all accounts, the incubators (eggs as countdown rings), the latest captures (with filters and sorting), and **Today**: shinies, great catches, valuable drops, hatched eggs, evolutions and new hunts from 00:00 to 23:59.
 - **Leveling** (the button beside Analyzer): the best hunts for a Pokémon, by XP or by gold an hour, in a box over the game screens. It uses the Pokémon that is hunting (or any other of the account), the daily type (with arrows to see another day), the XP bonus read from the game (VIP, boosts, Bestiário, Prey), the account's auto-catch and Golden Amulet, and has an item filter. It is an estimate from a model of the game's combat, for solo play.
+- **Breeding** (beta): choose the main line and the quality you want, and it says which two Pokémon to breed now (those of every account count as food), the chance of the goal, how many breedings and days, and what it costs. These are estimates. It never breeds anything: you do, in the game.
 - **History** of your daily totals.
 - **Windows notifications**: a shiny, a great catch, a valuable drop, supplies running low, an account that stops hunting, a new hunt, a battle pass mission, a daily mission goal, an egg ready to hatch. With quiet hours, and a **silent mode** button.
 - **Buttons for each panel**: Centro, Market, Mochila, Hunts, *Back to last hunt*, zoom.
@@ -70,7 +71,7 @@ To update: quit the app from the tray, replace the files of the folder with the 
 
 ## Your data, and what the app reads
 
-**What it reads from the game.** The app reads the messages the game page receives from the game's server (the same data the game shows you), through Chromium's own developer tools (the "debugger"). This reading never sends anything to the game and never changes its messages.
+**What it reads from the game.** The app reads the messages the game page receives from the game's server (the same data the game shows you), through Chromium's own developer tools (the "debugger"). Of the messages the page itself sends, it reads only one: the one that makes a breeding egg (the two parents and the options you chose). This reading never sends anything to the game and never changes its messages.
 From those messages it keeps **only what it shows you**: rates, counts, the team, captures, drops. Nothing is sent anywhere.
 
 **What it does in the game.** Only what you ask for, by pressing the game's own buttons in the page, as you would: the panel buttons (Centro, Market, Mochila, Hunts, *Back to last hunt*), the Analyzer button, *Log in all* (it fills the game's login form), and popup tidy (it closes the announcement and the Hunt Analyzer and collapses the chat after a login; to switch it off, set `"enabled": false` in `tidy-settings.json` in the user-data folder).

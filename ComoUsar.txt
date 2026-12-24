@@ -27,6 +27,9 @@ O QUE ELE FAZ
   dia (com setas para ver outro dia), o bônus de XP lido do jogo (VIP, boosts, Bestiário, Prey), o auto-catch
   e o Golden Amulet da conta, e tem um filtro por item. É uma estimativa feita com um modelo do combate do
   jogo, jogando sozinho.
+- Breeding (beta): escolha a linha principal e a meta de qualidade, e ele diz quais dois Pokémon cruzar
+  agora, a chance da meta, quantos breeds, quantos dias e quanto custa. São estimativas. Quem cruza é
+  você, no jogo.
 - Histórico dos seus totais por dia.
 - Notificações do Windows: um shiny, uma ótima captura, um drop valioso, suprimentos acabando, uma conta que
   parou de caçar, uma nova hunt, uma missão do passe, um objetivo de missão diária, um ovo pronto para chocar.
@@ -94,7 +97,8 @@ OS SEUS DADOS, E O QUE O APP LÊ
 
 O que ele lê do jogo.
   O app lê as mensagens que a página do jogo recebe do servidor do jogo (os mesmos dados que o jogo mostra para
-  você), pelas próprias ferramentas de desenvolvedor do Chromium (o "debugger"). Essa leitura nunca envia nada
+  você), pelas próprias ferramentas de desenvolvedor do Chromium (o "debugger"). Das mensagens que a própria
+página envia, ele lê só uma: a que cria um ovo no breeding. Essa leitura nunca envia nada
   ao jogo e nunca altera as mensagens dele. Dessas mensagens ele guarda só o que mostra para você: taxas,
   contagens, a equipe, capturas, drops. Nada é enviado para lugar nenhum.
 

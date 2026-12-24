@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('bridge', {
   analyzerToggle: () => ipcRenderer.invoke('analyzer:toggle'),
   analyzerReset: () => ipcRenderer.invoke('analyzer:reset'),          // lang-83: Zerar on every account (Per account, in the Overview)
   rosterGet: (n, q) => ipcRenderer.invoke('roster:get', n, q),          // lang-79: the Leveling tool: one account's Pokémon, its active one, its latest kill's XP
+  rosterSpecies: sid => ipcRenderer.invoke('roster:species', sid),          // lang-86: the Breeding planner: every Pokémon of a species (all accounts), breedings, eggs (never an egg's result), breeding items
+  rosterSpeciesList: () => ipcRenderer.invoke('roster:speciesList'),          // lang-86: the species the accounts have
+  breedingAsk: (what, arg) => ipcRenderer.invoke('breeding:ask', what, arg),          // lang-86: the Breeding screen (breeding-planner.js): its projects, the plan, the history
   rosterPredict: (n, p) => ipcRenderer.invoke('roster:predict', n, p),          // lang-82: the Leveling tool's numbers for the hunt and Pokémon of an account (the Diagnostics check)
   navGo: (what, n) => ipcRenderer.invoke('nav:go', what, n),
   navHunt: (n, hunt) => ipcRenderer.invoke('nav:hunt', n, hunt),

@@ -296,6 +296,7 @@ function attachReader(wc, account, send) {
       const eggs = (Array.isArray(msg.eggs) ? msg.eggs : []).slice(0, 12).map(e => {
         const f = (e && typeof e === 'object' && !Array.isArray(e)) ? flat(e, '', {}, 0) : { value: String(e).slice(0, 60) };
         if (typeof f.speciesId === 'number') f.speciesName = nameOf(f.speciesId);
+        try { if (f.id != null && require('./breeding-planner').potionEgg(f.id)) f.qualityPotion = true; } catch (e) {}          // lang-86: made with a Poção da Qualidade: the top of its range is 0.10 higher
         return f;
       });
       return { breedSlots: Number(msg.slots) || 0, eggs: eggs };
@@ -390,7 +391,8 @@ function attachReader(wc, account, send) {
 
   const SAFARI_ONLY = new Set(['safari', 'safari-result']);          // lang-85: read by safari.js alone (the Safari card and its notification)
   const safariNames = { species: nameOf, hunt: id => (gameData.hunts[id] && gameData.hunts[id].name) || huntNames[id] || id, send: send };
-  const WANTED = new Set(['character', 'inventory', 'hunt-session', 'pokemon-update', 'catch-result', 'party', 'party-leave', 'breeding', 'ready', 'pending', 'dex-stats', 'battle-pass', 'profile-stats', 'talents', 'prey']);          // (lang-83: talents and prey: the Leveling tool's damage; the game sends them when the user opens Talentos / Prey)
+  const WANTED = new Set(['character', 'inventory', 'hunt-session', 'pokemon-update', 'catch-result', 'party', 'party-leave', 'breeding', 'ready', 'pending', 'dex-stats', 'battle-pass', 'profile-stats', 'talents', 'prey',
+    'pokemon-removed', 'breed-started', 'breed-hatched', 'breed-slot-bought']);          // (lang-86: the Breeding planner: roster.js drops the parents of an egg, keeps the egg and the child) (lang-83: talents and prey: the Leveling tool's damage; the game sends them when the user opens Talentos / Prey)
   // lang-71: the shinies of the account since it was created (shinyall.js): the game's answer when YOU open Perfil, plus what the reader counted since. Nothing is asked of the game.
   let charName = null, shownAll = '';
   const sendAll = () => { try { if (!charName) return; const v = shinyall.view(account, charName); const key = v ? [v.caught, v.balls, v.at].join('|') : ''; if (v && key !== shownAll) { shownAll = key; send(account, { shinyAll: v }); } } catch (e) { diag.error('shinyall', e); } };
@@ -400,6 +402,12 @@ function attachReader(wc, account, send) {
       try { schema.record(account, method === 'Network.webSocketFrameSent' ? 'sent' : 'received', params.response && params.response.payloadData); } catch (e) { diag.error('schema', e); }
     }
     if (method === 'Network.webSocketCreated' || method === 'Network.webSocketClosed') { try { diag.socket(account, params && params.requestId, params && params.url, method === 'Network.webSocketCreated' ? 'created' : 'closed'); } catch (e) {} return; }
+    // lang-86, the Breeding planner: the frame the PAGE sends when the player makes an egg (its two parents and options) is read; never changed, nothing is sent by us
+    if (method === 'Network.webSocketFrameSent') {
+      const st = params.response && params.response.payloadData;
+      if (typeof st === 'string' && st.length < 2000 && /"type":"breed-start"/.test(st)) { try { roster.breedStart(account, JSON.parse(st)); } catch (e) { diag.error('roster', e); } }
+      return;
+    }
     if (method !== 'Network.webSocketFrameReceived') return;
     const text = params.response && params.response.payloadData;
     if (typeof text !== 'string') return;

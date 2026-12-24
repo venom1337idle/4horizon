@@ -5,10 +5,10 @@ let pass = 0, fail = 0; const ok = (l, c, x) => { console.log((c ? '  PASS  ' : 
 const H = 3600000;
 // today's history as history.js keeps it: per character, gold = loot + captures sold - supplies
 const ROWS = {
-  venom: { kills: 8000, xp: 250e6, captures: 60, shiny: 0, shinyKills: 50, loot: 5.5e6, capture: 0.5e6, supplies: 0.6e6, ms: 3 * H },
-  venom2: { kills: 7000, xp: 200e6, captures: 50, shiny: 0, shinyKills: 40, loot: 4.5e6, capture: 0.3e6, supplies: 0.7e6, ms: 3 * H },
-  venom3: { kills: 7613, xp: 150e6, captures: 50, shiny: 0, shinyKills: 30, loot: 2.5e6, capture: 0.2e6, supplies: 0.5e6, ms: 3 * H },
-  venom4: { kills: 5000, xp: 79e6, captures: 36, shiny: 0, shinyKills: 18, loot: 1.5e6, capture: 0.1e6, supplies: 0.3e6, ms: 2 * H + 37 * 60000 }
+  trainer: { kills: 8000, xp: 250e6, captures: 60, shiny: 0, shinyKills: 50, loot: 5.5e6, capture: 0.5e6, supplies: 0.6e6, ms: 3 * H },
+  trainer2: { kills: 7000, xp: 200e6, captures: 50, shiny: 0, shinyKills: 40, loot: 4.5e6, capture: 0.3e6, supplies: 0.7e6, ms: 3 * H },
+  trainer3: { kills: 7613, xp: 150e6, captures: 50, shiny: 0, shinyKills: 30, loot: 2.5e6, capture: 0.2e6, supplies: 0.5e6, ms: 3 * H },
+  trainer4: { kills: 5000, xp: 79e6, captures: 36, shiny: 0, shinyKills: 18, loot: 1.5e6, capture: 0.1e6, supplies: 0.3e6, ms: 2 * H + 37 * 60000 }
 };
 const STUB = rows => `window.__hist = { calls: 0 }; const __d = new Date(), __p = n => (n < 10 ? '0' : '') + n, __today = __d.getFullYear() + '-' + __p(__d.getMonth() + 1) + '-' + __p(__d.getDate());
   __bridgeObject.getHistory = async () => { window.__hist.calls++; return { days: { [__today]: ${JSON.stringify(rows)} }, today: __today, now: Date.now() }; };`;
@@ -31,15 +31,15 @@ const row = fr => fr.evaluate(() => { const el = document.getElementById('todayR
   ok('Kills 27,613 and Captures 196, each with its average per hour', B('Kills').v === '27,613' && /\/h$/.test(B('Kills').s) && B('Captures').v === '196' && /\/h$/.test(B('Captures').s), [B('Kills'), B('Captures')]);
   ok('Shiny captured / encountered: "0 / 138" (the game\u2019s shinies met: 50 + 40 + 30 + 18)', B('Shiny captured / encountered').v === '0 / 138', B('Shiny captured / encountered'));
   ok('Hunted: 3 h + 3 h + 3 h + 2 h 37 min = "11h 37m", "4 accounts"', B('Hunted').v === '11h 37m' && B('Hunted').s === '4 accounts', B('Hunted'));
-  ok('the pointer on a box shows each account\u2019s share, the biggest first ("venom: +5.4M ...")', /^venom: \+5\.4M\nvenom2: \+4\.1M\nvenom3: \+2\.2M\nvenom4: \+1\.3M$/.test(B('Net gold').tip || '') && /venom4: 2h 37m/.test(B('Hunted').tip || ''), [B('Net gold').tip, B('Hunted').tip]);
+  ok('the pointer on a box shows each account\u2019s share, the biggest first ("trainer: +5.4M ...")', /^trainer: \+5\.4M\ntrainer2: \+4\.1M\ntrainer3: \+2\.2M\ntrainer4: \+1\.3M$/.test(B('Net gold').tip || '') && /trainer4: 2h 37m/.test(B('Hunted').tip || ''), [B('Net gold').tip, B('Hunted').tip]);
   const kpi = await fr.evaluate(() => Array.from(document.querySelectorAll('#kpis .kpi .l')).map(e => e.textContent.trim()));
   ok('the live cards below are unchanged', JSON.stringify(kpi) === JSON.stringify(['Net gold/h', 'Total XP/h', 'Kills/h', 'Captures (session)', 'Shiny captured', 'Active accounts']), kpi);
   // lang-86: two accounts in one party met the same shiny (shinyDup, history.js)
   ok('no party: the tooltip of the shinies says nothing about one', !/Party members/.test(B('Shiny captured / encountered').tip), B('Shiny captured / encountered').tip);
-  await fr.evaluate(() => { const d = new Date(), p = n => (n < 10 ? '0' : '') + n; window.postMessage({ type: 'today-totals', day: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), rows: { venom: { shiny: 0, shinyKills: 1, ms: 60000 }, venom2: { shiny: 0, shinyKills: 1, shinyDup: 1, ms: 60000 } } }, '*'); }); await p.waitForTimeout(200); R = await row(fr);
-  ok('two accounts in one party, one shiny: "0 / 1", each account keeps its own 0 / 1 in the tooltip, which says why', R.boxes[4].v === '0 / 1' && R.boxes[4].tip === 'venom: 0 / 1\nvenom2: 0 / 1\nParty members meet the same shinies: the total counts them once.', R.boxes[4]);
+  await fr.evaluate(() => { const d = new Date(), p = n => (n < 10 ? '0' : '') + n; window.postMessage({ type: 'today-totals', day: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), rows: { trainer: { shiny: 0, shinyKills: 1, ms: 60000 }, trainer2: { shiny: 0, shinyKills: 1, shinyDup: 1, ms: 60000 } } }, '*'); }); await p.waitForTimeout(200); R = await row(fr);
+  ok('two accounts in one party, one shiny: "0 / 1", each account keeps its own 0 / 1 in the tooltip, which says why', R.boxes[4].v === '0 / 1' && R.boxes[4].tip === 'trainer: 0 / 1\ntrainer2: 0 / 1\nParty members meet the same shinies: the total counts them once.', R.boxes[4]);
   // a day of before 1.0.9: no shinies met in the history
-  await fr.evaluate(() => { const d = new Date(), p = n => (n < 10 ? '0' : '') + n; window.postMessage({ type: 'today-totals', day: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), rows: { venom: { kills: 10, xp: 5, captures: 1, shiny: 1, loot: 100, capture: 0, supplies: 0, ms: 60000 } } }, '*'); }); await p.waitForTimeout(200); R = await row(fr);
+  await fr.evaluate(() => { const d = new Date(), p = n => (n < 10 ? '0' : '') + n; window.postMessage({ type: 'today-totals', day: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), rows: { trainer: { kills: 10, xp: 5, captures: 1, shiny: 1, loot: 100, capture: 0, supplies: 0, ms: 60000 } } }, '*'); }); await p.waitForTimeout(200); R = await row(fr);
   ok('a day without the shinies met (saved before 1.0.9): "1 / —", and the tooltip says from when they are counted', R.boxes[4].v === '1 / \u2014' && /counted from version 1\.0\.9 on/.test(R.boxes[4].tip), R.boxes[4]);
   ok('...one account: "1 account", and too little time for an average per hour (nothing under the numbers)', R.boxes[5].s === '1 account' && R.boxes[0].s === '', [R.boxes[5], R.boxes[0]]);
   await fr.evaluate(() => { const d = new Date(), p = n => (n < 10 ? '0' : '') + n; window.postMessage({ type: 'today-totals', day: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), rows: {} }, '*'); }); await p.waitForTimeout(200); R = await row(fr);

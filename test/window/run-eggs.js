@@ -43,12 +43,16 @@ const look = p => p.dash().evaluate(() => {
     egg(23, 'Larvitar', 0.3, Object.assign({ quality: 1.5 }, st(20, 20, 20, 20, 20, 20))),          // no breeding bonus sent: the base is unknown
     egg(24, 'Gengar', 0.3, Object.assign({ quality: 2.882, breedBonus: 0, adupokeBonus: 0, qualityPotionBonus: 0.1, doubled: false, usedAdupoke: false, ivBoostStat: null, strengthStat: 'spe' }, st(29, 29, 29, 29, 29, 28)))] });          // the owner's Gengar shape: base 2.782; the Força's +1 IV and the potion's +0.10 both hit
   await p.waitForTimeout(1400);
+  await p.s(2, { eggs: [egg(7, 'Rhyhorn', 0.6), egg(25, 'Potioned', 0.3, Object.assign({ quality: 3.02, breedBonus: 0.15, adupokeBonus: 0.1, qualityPotionBonus: 0, qualityPotion: true, doubled: true, usedAdupoke: true, ivBoostStat: null }, st(20, 20, 20, 20, 20, 20)))] });          // the owner's example: 2.92-3.17, made with a Poção da Qualidade
+  await p.waitForTimeout(1400);
   const eq = await p.dash().evaluate(() => Array.from(document.querySelectorAll('#eggGrid .saf')).map(r => ({ nm: r.querySelector('.nm').textContent.trim(), eq: r.querySelector('.eq').textContent, tip: r.title })));
+  await p.s(2, { eggs: [egg(7, 'Rhyhorn', 0.6)] }); await p.waitForTimeout(1200);          // (account 2's own egg back, for the checks below)
   const tr = eq.find(x => x.nm === 'Trapinch'), ar = eq.find(x => x.nm === 'Aron'), lv = eq.find(x => x.nm === 'Larvitar');
   ok('the owner’s Trapinch: "1.54–1.74 · IV 181" under the bar, the game’s own projection (base 1.448 = 1.668 − 0.054 − 0.166, cut to 1.44 since the game update of 2026-12-24, + 0.05–0.10 + Adupoke 0.05–0.20)', tr && tr.eq === '1.54–1.74 · IV 181', tr);          // lang-85: no × any more (owner 2026-12-13)
   ok('...its tooltip: "Quality 1.54 – 1.74 · IV 181/192 (Adupoke: 10% chance of +1 IV)", and the exact 1.668 is nowhere', tr && /Quality 1\.54 – 1\.74 · IV 181\/192 \(Adupoke: 10% chance of \+1 IV\)/.test(tr.tip) && !/1\.668|1\.67\b/.test(tr.tip + tr.eq), tr && tr.tip);
   ok('doubled cost + Adupoke: "×1.28–1.53"; the +1 IV that was already rolled is not given away (IV 60, not 61)', ar && ar.eq === '1.28–1.53 · IV 60' && !/\b61\b/.test(ar.tip), ar);
   ok('an egg without the breeding bonus (its base is unknown): the IV only, no quality', lv && lv.eq === 'IV 120' && !/Quality/.test(lv.tip), lv);
+  { const q = eq.find(x => x.nm === 'Potioned'); ok('made with a Poção da Qualidade: the top is 0.10 higher (2.92–3.17 becomes 2.92–3.27), whether it hit or not', q && q.eq === '2.92–3.27 · IV 120', q); }
   const gg = eq.find(x => x.nm === 'Gengar');
   ok('a Poção da Força that hit (strengthStat) is not given away either (IV 172, not 173), and a Poção da Qualidade that hit is taken out of the base (2.832…, not 2.932…)', gg && gg.eq === '2.83–2.88 · IV 172' && !/\b173\b/.test(gg.tip), gg);
   // lang-85: the quality and IV line never cut. GitHub's Linux machine has no Segoe UI (a wider font): there the line gets smaller to fit (down to 10 px).
@@ -67,7 +71,7 @@ const look = p => p.dash().evaluate(() => {
   await p.waitForTimeout(1300);
   F = await fit();
   ok('...and back to the normal font: back to its size as before', F.rows.every(r => !r.cut) && (!F.seg || F.rows.every(r => r.px === 11.5)), F);
-  ok('...an egg without those numbers (an older shape): an empty last line', !eq.some(x => ['Trapinch', 'Aron', 'Larvitar', 'Gengar'].indexOf(x.nm) < 0 && x.eq), eq);
+  ok('...an egg without those numbers (an older shape): an empty last line', !eq.some(x => ['Trapinch', 'Aron', 'Larvitar', 'Gengar', 'Potioned'].indexOf(x.nm) < 0 && x.eq), eq);
   // the Incubators and the Safari: one row, the same height
   await p.s(1, { safariSlots: 1, safari: [{ slot: 0, speciesId: 388, name: 'Turtwig', hunt: 'Rochas', hours: 6, startAt: now - H, endAt: now + 5 * H }] }); await p.waitForTimeout(1400);
   const hh = await p.dash().evaluate(() => ['eggCard', 'safariCard'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));

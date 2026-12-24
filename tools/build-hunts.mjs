@@ -152,6 +152,11 @@ for (const m of G.am) {
 }
 
 
+// the Breeding planner: the game's breeding settings (gold, stones, the bonus ranges, Adupoke, Shiny Stones, the 0.20 gap, the quality cap) and the stone of each type
+if (!cfg.breeding || !cfg.evolution || !cfg.evolution.typeStones) throw new Error('game-data.mjs: could not find the breeding settings (breeding, evolution.typeStones) (see tools/README.md)');
+const stoneNames = {}; for (const id of new Set(Object.values(cfg.evolution.typeStones))) stoneNames[id] = (G.I.find(x => x.id === id) || {}).name || id;
+const breeding = Object.assign({}, cfg.breeding, { typeStones: cfg.evolution.typeStones, stoneNames, ditto: (cfg.ditto || {}).speciesId });
+
 const wanted = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball', 'christmas-ball'];
 const balls = G.I.filter(x => wanted.includes(x.id)).map(x => ({
   id: x.id, name: x.name, captureValue: x.captureValue,
@@ -164,7 +169,7 @@ writeFileSync('hunt-data.js', 'window.HUNT_DATA = ' + JSON.stringify({
   species: species, moves: moves, tms: tms, dropItems: dropItems, maps: maps,
   cfg: { wild: cfg.wild, combat: cfg.combat, moves: cfg.moves, capture: { baseCatchChance: (cfg.capture || {}).baseCatchChance },
     tm: cfg.tm, killXpCurve: cfg.killXpCurve, killXpTable: killXpTable(), vipXpBonus: cfg.vipXpBonus, dexMastery: cfg.dexMastery, goldenAmulet: cfg.goldenAmulet, dailyTypes: Object.assign({}, cfg.dailyTypes, g.dailySchedule), entryPenalty: cfg.entryPenalty,
-    typeChart: tc.chart,
+    typeChart: tc.chart, breeding: breeding,
     field: { tickMs: cfg.tickMs, corpseMs: cfg.corpseMs, population: cfg.population, movement: cfg.movement },          // lang-82: the field simulation
     speedBoost: { item: (cfg.boost || {}).speedBonus, event: (cfg.boost || {}).eventSpeedBonus, craft: ((cfg.professions || {}).buffs || {}).speed } }          // lang-81: the speed boosts (walking only), for the Leveling tool
 }) + ';');

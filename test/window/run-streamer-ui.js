@@ -7,7 +7,7 @@ const STUB = (on, atStart) => `window.__st = { on: ${on}, atStart: ${atStart}, c
   __bridgeObject.streamerGet = async () => ({ on: window.__st.on, atStart: window.__st.atStart, needsRestart: window.__st.on !== window.__st.atStart });
   __bridgeObject.streamerSet = async v => { window.__st.calls.push(v); window.__st.on = v === true; return { on: window.__st.on, saved: true, atStart: window.__st.atStart, needsRestart: window.__st.on !== window.__st.atStart }; };
   __bridgeObject.economySet = async v => { window.__st.eco.push(v); return { on: v }; };
-  __bridgeObject.accountsGet = async () => ({ encryption: true, autoLogin: true, rows: [1, 2, 3, 4].map(n => ({ n, name: 'venom' + n, user: 'venom' + n + '@mail.com', hasPassword: true })) });`;
+  __bridgeObject.accountsGet = async () => ({ encryption: true, autoLogin: true, rows: [1, 2, 3, 4].map(n => ({ n, name: 'trainer' + n, user: 'trainer' + n + '@example.com', hasPassword: true })) });`;
 const toasts = p => p.evaluate(() => Array.from(document.querySelectorAll('.toast, #toast, .toasts > *')).map(x => x.textContent.trim()).join(' | '));
 (async () => {
   const b = await chromium.launch();
@@ -30,9 +30,9 @@ const toasts = p => p.evaluate(() => Array.from(document.querySelectorAll('.toas
   // the Accounts window
   await p.click('#btnSettings'); await p.waitForTimeout(150); await p.click('#btnAccounts'); await p.waitForTimeout(250);
   const acc = await p.evaluate(() => Array.from(document.querySelectorAll('#arows .f-user')).map(i => ({ v: i.value, sec: getComputedStyle(i).webkitTextSecurity })));
-  ok('in the Accounts window the e-mails are dots on screen (still there to be saved: "venom1@mail.com" ...)', acc.length === 4 && acc.every(a => a.sec === 'disc') && acc[0].v === 'venom1@mail.com', acc);
-  await p.fill('#arows .arow:first-child .f-user', 'new@mail.com');
-  ok('...a new one can be typed (as dots too)', (await p.evaluate(() => document.querySelector('#arows .f-user').value)) === 'new@mail.com');
+  ok('in the Accounts window the e-mails are dots on screen (still there to be saved: "trainer1@example.com" ...)', acc.length === 4 && acc.every(a => a.sec === 'disc') && acc[0].v === 'trainer1@example.com', acc);
+  await p.fill('#arows .arow:first-child .f-user', 'new@example.com');
+  ok('...a new one can be typed (as dots too)', (await p.evaluate(() => document.querySelector('#arows .f-user').value)) === 'new@example.com');
   await p.click('#aCancel'); await p.waitForTimeout(150);
   ok('no JavaScript errors', p.errors.length === 0, p.errors); await p.context().close();
 

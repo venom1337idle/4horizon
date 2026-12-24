@@ -26,8 +26,12 @@ jobs:
         run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "${GITHUB_REF_NAME#v}" --notes "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build the installer and put it in a draft release
-        run: npx electron-builder --win --publish always
+      - name: Build the installer
+        run: npx electron-builder --win --publish never
+      # only the installer (owner 2026-12-15): electron-builder's own upload also adds latest.yml and .blockmap, which 4horizon does not use
+      - name: Put the installer in the draft release
+        shell: bash
+        run: gh release upload "$GITHUB_REF_NAME" dist/4horizon-Setup-*.exe --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   linux:
@@ -43,7 +47,9 @@ jobs:
         run: npm install
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - name: Build the AppImage and put it in the same draft release
-        run: npx electron-builder --linux --publish always
+      - name: Build the AppImage
+        run: npx electron-builder --linux --publish never
+      - name: Put the AppImage in the same draft release
+        run: gh release upload "$GITHUB_REF_NAME" dist/4horizon-*.AppImage --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

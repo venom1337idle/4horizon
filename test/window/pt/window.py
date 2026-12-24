@@ -90,7 +90,7 @@ EXACT = {
   'Clean screen': 'Tela limpa',
   # lang-70: Light mode
   'Light mode': 'Modo leve',
-  'For slower PCs. The game screens stop their decorative animations (the game\'s own \"reduce motion\": shine, glows, pulsing buttons), the Summary is redrawn every 5 seconds instead of every second, and 4horizon\'s own animations stop. The hunts, the numbers and the captures do not change. No restart needed.': 'Para PCs mais lentos. As telas do jogo param as animações decorativas (o \"reduzir movimento\" do próprio jogo: brilhos, reflexos, botões pulsando), o Resumo é redesenhado a cada 5 segundos em vez de a cada segundo, e as animações do próprio 4horizon param. As hunts, os números e as capturas não mudam. Não precisa reiniciar.',
+  'For slower PCs. The game screens stop their decorative animations (the game\'s own \"reduce motion\": shine, glows, pulsing buttons), the Summary is redrawn every 5 seconds instead of every second, and 4horizon\'s own animations stop. A Breeding plan uses about half the processor core and takes about twice as long. The hunts, the numbers and the captures do not change. No restart needed.': 'Para PCs mais lentos. As telas do jogo param as animações decorativas (o \"reduzir movimento\" do próprio jogo: brilhos, reflexos, botões pulsando), o Resumo é redesenhado a cada 5 segundos em vez de a cada segundo, e as animações do próprio 4horizon param. O plano do Breeding usa cerca de meio núcleo do processador e demora cerca do dobro. As hunts, os números e as capturas não mudam. Não precisa reiniciar.',
 
   'Light mode is on': 'Modo leve ligado',
   'Light mode is off': 'Modo leve desligado',

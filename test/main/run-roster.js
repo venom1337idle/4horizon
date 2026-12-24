@@ -201,4 +201,55 @@ ok('...the tool’s numbers for another Pokémon than the one hunting are not sh
   const ck = R.info().find(x => x.n === 3).check;
   ok('the check: the session’s captures (12 in 30 min = 24 /h) and the tool’s captures an hour with its ball', ck.session.captures === 12 && ck.session.capturesH === 24 && ck.predict.capturesH === 23.6 && ck.predict.ball === 'great-ball', [ck.session, ck.predict]);
 }
+// lang-86, the Breeding planner: the breeding box, the lock, the parents leaving, the egg (its result never kept), the child, the breeding items of the mochila
+{
+  const box = (id, q, ivs, extra) => mon(id, 328, 1, null, Object.assign({ quality: q, breedingBox: true, locked: false, growth: { hp: ivs[0], atk: ivs[1], def: ivs[2], spa: ivs[3], spd: ivs[4], spe: ivs[5] } }, extra || {}));
+  const start = () => { delete R._state[4]; R.handle(4, 'ready', { type: 'ready', character: { id: 'c4', activePokemonId: 'm' }, inventory: { adupoke: 14, 'earth-stone': 230, 'shiny-stone': 3, 'sci-strength': 2, 'ultra-ball': 900, 'earth-ball': 7 }, boundItems: { adupoke: 5 },
+    pokemon: [mon('m', 328, 50, 1, { quality: 1.724, breedingBox: false, locked: false }), box('p1', 1.724, [31, 30, 30, 30, 30, 30]), box('p2', 1.703, [15, 14, 14, 14, 14, 14]), box('lk', 1.9, [1, 1, 1, 1, 1, 1], { locked: true }), mon('o', 1, 1, null, { breedingBox: true })] }); };
+  start();
+  let sp = R.species(328); const find = id => sp.pokemon.find(m => m.id === id), mine = () => { sp = R.species(328); sp.pokemon = sp.pokemon.filter(m => m.account === 4); return sp; }; mine();
+  ok('species(): every Pokémon of a species with its account, IV total, breeding box and lock; the active one', sp.pokemon.length === 4 && find('p1').iv === 181 && find('p1').box === true && find('m').box === false && find('lk').locked === true && find('p1').locked === false && sp.active[4] === 'm', sp.pokemon);
+  ok('...the quality with every decimal the game sends (1.724)', find('p1').quality === 1.724 && R.info().find(x => x.n === 4).breeding.qualityDecimals === 3);
+  ok('...the mochila: Adupokes, stones and breeding potions (the "items" list only, like the game\u2019s counters; no balls, no earth-ball)', JSON.stringify(sp.stock[4]) === '{"adupoke":14,"earth-stone":230,"shiny-stone":3,"sci-strength":2}', sp.stock[4]);
+  const sl = R.speciesList();
+  ok('speciesList(): per species how many, how many in the box, the best quality', sl[328].n >= 4 && sl[328].box === 3 && sl[328].best === 1.9, sl[328]);
+  R.handle(4, 'breeding', { type: 'breeding', slots: 4, eggs: [] });
+  R.breedStart(4, { type: 'breed-start', parentA: 'p1', parentB: 'p2', doubled: true, useAdupoke: true, genetics: 1, strength: true }, 1000);
+  R.handle(4, 'pokemon-removed', { pokemonIds: ['p1', 'p2'] }, 1100);
+  const EGG = { id: 'e51', speciesId: 328, shiny: false, doubled: true, usedAdupoke: true, quality: 2.031, breedBonus: 0.142, adupokeBonus: 0.165, ivBoostStat: 'spe', growth: { hp: 31 }, readyAt: 22600000, startedAt: 1000, status: 'INCUBATING' };
+  R.handle(4, 'breed-started', { egg: EGG }, 1200); mine();
+  const br = sp.breeds[4][0];
+  ok('making an egg: both parents leave; the breeding keeps them as they were, the options, the potions and the egg', !find('p1') && !find('p2') && sp.pokemon.length === 2 && br.parents[0].quality === 1.724 && br.parents[0].iv === 181 && br.parents[1].iv === 85 && br.doubled && br.adupoke && br.genetics === 1 && br.strength === true && br.qualityPotion === false && br.eggId === 'e51' && br.readyAt === 22600000, br);
+  ok('...the egg: its species, options and time; the incubators: 4, one used', sp.eggs[4].length === 1 && sp.eggs[4][0].adupoke && sp.eggs[4][0].readyAt === 22600000 && sp.incubators[4].slots === 4 && sp.incubators[4].used === 1, [sp.eggs[4], sp.incubators[4]]);
+  R.handle(4, 'breeding', { slots: 4, eggs: [Object.assign({}, EGG, { status: 'READY' })] }); mine();
+  const hidden = o => !/2\.031|0\.142|0\.165|breedBonus|adupokeBonus|ivBoost/.test(JSON.stringify(o));
+  ok('...and NEVER its result, not in the planner\u2019s data, the state or the report (hidden until it hatches)', sp.eggs[4][0].status === 'READY' && hidden(sp) && hidden(R._state[4]) && hidden(R.info()), sp.eggs[4]);
+  R.handle(4, 'breed-hatched', { eggId: 'e51', pokemon: box('kid', 2.031, [31, 30, 30, 30, 30, 31]) }, 30000); mine();
+  ok('the egg hatches: the child joins in the breeding box with its real quality and IVs; the breeding knows its child', find('kid').quality === 2.031 && find('kid').box && find('kid').iv === 182 && sp.eggs[4].length === 0 && sp.breeds[4][0].childId === 'kid' && sp.breeds[4][0].hatchedAt === 30000, sp.breeds[4]);
+  R.handle(4, 'breed-hatched', { eggId: 'old', pokemon: box('kid2', 1.8, [9, 9, 9, 9, 9, 9]) }, 40000); mine();
+  ok('...an egg made before 4horizon started: the hatch is kept, without its parents', sp.breeds[4].some(b => b.eggId === 'old' && b.parents === null && b.childId === 'kid2'), sp.breeds[4]);
+  R.handle(4, 'inventory', { items: { adupoke: 12 }, boundItems: {} }); R.handle(4, 'breed-slot-bought', { slots: 5 });
+  ok('...a new inventory replaces the amounts; a bought slot counts', JSON.stringify(R.species(328).stock[4]) === '{"adupoke":12}' && R.species(328).incubators[4].slots === 5);
+  const bi = R.info().find(x => x.n === 4).breeding;
+  ok('Diagnostics: counts and yes / no only, no amounts', bi.box === 4 && bi.boxKnown && bi.locked === 1 && bi.removed === 2 && bi.slots === 5 && bi.eggs === 0 && bi.started === 1 && bi.withEgg === 1 && bi.hatched === 2 && bi.stock.adupoke === true && bi.stock.stones === 0 && !/12/.test(JSON.stringify(bi)), bi);
+  // no pokemon-removed: the parents are gone anyway
+  start(); R.breedStart(4, { parentA: 'p1', parentB: 'p2' }, 1000); R.handle(4, 'breed-started', { egg: EGG }, 1200);
+  ok('the egg alone takes both parents out (even if the game sent no pokemon-removed)', !R._state[4].mons.p1 && !R._state[4].mons.p2 && R._state[4].removed === 0);
+  // another trainer signs in on the panel
+  R.handle(4, 'character', { character: { id: 'c4' } });
+  const kept = R._state[4].breeds.length === 1;
+  R.handle(4, 'character', { character: { id: 'c5' } });
+  ok('the same trainer keeps its breedings; another one on this panel starts with none (no eggs, no items)', kept && R._state[4].breeds.length === 0 && R._state[4].eggs.length === 0 && R._state[4].stock === null, R._state[4].breeds);
+  // the window only; and through the reader
+  const H = electron._handlers;
+  ok('only the app\u2019s own window is answered, never a game panel', H['roster:species']({ sender: electron._WINDOW }, 328).pokemon.length > 0 && H['roster:species']({ sender: { id: 'panel' } }, 328) === null && H['roster:speciesList']({ sender: { id: 'panel' } }) === null);
+  feed({ type: 'ready', character: { activePokemonId: 'z' }, pokemon: [mon('z', 260, 600, 1), mon('y', 260, 1, null, { breedingBox: true }), mon('w', 260, 1, null, { breedingBox: true })] });
+  handler({}, 'Network.webSocketFrameSent', { response: { payloadData: JSON.stringify({ type: 'chat-send', body: 'look: "type":"breed-start"' }) } });
+  handler({}, 'Network.webSocketFrameSent', { response: { payloadData: JSON.stringify({ type: 'breed-start', parentA: 'w', parentB: 'y', doubled: false, useAdupoke: true }) } });
+  feed({ type: 'pokemon-removed', pokemonIds: ['w', 'y'] }); feed({ type: 'breed-started', egg: Object.assign({}, EGG, { id: 'e9', speciesId: 260 }) });
+  const b1 = R.species(260);
+  ok('the reader: the page\u2019s own breed-start is read (a chat line that quotes it is not); the parents leave; the egg is linked', b1.breeds[1].length === 1 && b1.breeds[1][0].adupoke === true && b1.breeds[1][0].parents[1].id === 'y' && b1.breeds[1][0].eggId === 'e9' && !b1.pokemon.some(m => m.account === 1 && m.id !== 'z'), b1.breeds[1]);
+  feed({ type: 'breed-hatched', eggId: 'e9', pokemon: mon('n', 260, 1, null, { breedingBox: true, quality: 1.7 }) });
+  ok('...and the hatch reaches the roster through the reader', R.species(260).pokemon.some(m => m.account === 1 && m.id === 'n' && m.quality === 1.7));
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

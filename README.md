@@ -15,6 +15,7 @@ GitHub: https://github.com/venom1337idle/4horizon
 - **Resumo** de cada conta, ou de todas: gold, XP e abates por hora, a equipe, a sessão, os suprimentos, os drops, a melhor captura e uma comparação com as suas melhores hunts.
 - **Visão geral**: uma tabela de todas as contas, as incubadoras (ovos em anéis de contagem regressiva), as últimas capturas (com filtros e ordem) e **Hoje**: shinies, ótimas capturas, drops valiosos, ovos chocados, evoluções e novas hunts das 00:00 às 23:59.
 - **Upar** (o botão ao lado do Analyzer): as melhores hunts para um Pokémon, por XP ou por ouro por hora, num quadro sobre as telas do jogo. Ele usa o Pokémon que está caçando (ou qualquer outro da conta), o tipo do dia (com setas para ver outro dia), o bônus de XP lido do jogo (VIP, boosts, Bestiário, Prey), o auto-catch e o Golden Amulet da conta, e tem um filtro por item. É uma estimativa feita com um modelo do combate do jogo, jogando sozinho.
+- **Breeding** (beta): escolha a linha principal e a meta de qualidade, e ele diz quais dois Pokémon cruzar agora (contando os de todas as contas como comida), a chance da meta, quantos breeds, quantos dias e quanto custa. São estimativas. Nada é cruzado por ele: quem cruza é você, no jogo.
 - **Histórico** dos seus totais por dia.
 - **Notificações do Windows**: um shiny, uma ótima captura, um drop valioso, suprimentos acabando, uma conta que parou de caçar, uma nova hunt, uma missão do passe, um objetivo de missão diária, um ovo pronto para chocar. Com horário de silêncio e um botão de **modo silencioso**.
 - **Botões em cada painel**: Centro, Market, Mochila, Hunts, *Voltar para a última hunt*, zoom.
@@ -70,7 +71,7 @@ Para atualizar: feche o app pela bandeja, troque os arquivos da pasta pelos novo
 
 ## Os seus dados, e o que o app lê
 
-**O que ele lê do jogo.** O app lê as mensagens que a página do jogo recebe do servidor do jogo (os mesmos dados que o jogo mostra para você), pelas próprias ferramentas de desenvolvedor do Chromium (o "debugger"). Essa leitura nunca envia nada ao jogo e nunca altera as mensagens dele.
+**O que ele lê do jogo.** O app lê as mensagens que a página do jogo recebe do servidor do jogo (os mesmos dados que o jogo mostra para você), pelas próprias ferramentas de desenvolvedor do Chromium (o "debugger"). Das mensagens que a própria página envia, ele lê só uma: a que cria um ovo no breeding (os dois pais e as opções que você escolheu). Essa leitura nunca envia nada ao jogo e nunca altera as mensagens dele.
 Dessas mensagens ele guarda **só o que mostra para você**: taxas, contagens, a equipe, capturas, drops. Nada é enviado para lugar nenhum.
 
 **O que ele faz no jogo.** Só o que você pede, apertando os próprios botões do jogo na página, como você faria: os botões dos painéis (Centro, Market, Mochila, Hunts, *Voltar para a última hunt*), o botão do Analyzer, *Entrar em todas* (ele preenche o formulário de login do jogo) e a limpeza de popups (ela fecha o anúncio e o Hunt Analyzer e recolhe o chat depois de um login; para desligar, coloque `"enabled": false` no `tidy-settings.json` da pasta de dados do usuário).

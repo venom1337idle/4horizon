@@ -73,7 +73,7 @@ const BRIDGE = `
   ok('History: it is a section of Settings now (with its card inside), and Settings has no "Open history" button', await p.evaluate(() => !!document.querySelector('#settingsModal #historyHost .card') && !document.getElementById('btnHistory')));
   await p.click('#setClose');
   const tabs = await p.frameLocator('#dash').locator('#topTabs .vt').allInnerTexts();
-  ok('the dashboard has only the Overview tab: no Where to hunt tab and no History tab or view', tabs.length === 1 && tabs[0] === 'Overview' && !tabs.some(x => /history|hunt/i.test(x)) && (await p.frameLocator('#dash').locator('#view-history').count()) === 0, tabs);
+  ok('the dashboard has only the Overview and Breeding (lang-86) tabs: no Where to hunt tab and no History tab or view', tabs.join('|') === 'Overview|Breeding' && !tabs.some(x => /history|hunt/i.test(x)) && (await p.frameLocator('#dash').locator('#view-history').count()) === 0, tabs);
 
   // ---- pills: show / hide a screen
   await p.click('.pill[data-panel="2"]');

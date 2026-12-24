@@ -430,6 +430,15 @@ ok('"Hide character names" does not leave a name in the combat lines either', !/
   ok('...no check yet, the switch off: said so', /best-hunt alert: switch OFF · no check yet since the app started \(the first is at the next even hour or day change\)/.test(none), none.split('\n').find(l => /best-hunt/.test(l)));
   ok('...an older window (no alert data): no such line', !/best-hunt alert/.test(run(d => { d.main.roster = []; }).report));
 }
+// ---------------------------------------------------------------- lang-86: the breeding line in the LEVELING TOOL section
+{
+  const row = b => run(d => { d.main.roster = [{ n: 2, pokemon: 5, team: 1, breeding: b }]; }).report.split('\n').find(l => /^      breeding:/.test(l)) || '';
+  const full = row({ box: 379, boxKnown: true, locked: 2, qualityDecimals: 3, removed: 2, slots: 4, eggs: 1, started: 1, withEgg: 1, hatched: 0, stock: { adupoke: true, shiny: false, stones: 12, potions: 1 } });
+  ok('breeding: the box, the lock, the decimals, the incubators, the breedings seen, and what the mochila has (yes / no, kinds, no amounts)', full === '      breeding: 379 in the breeding box, 2 locked \u00b7 quality with 3 decimals \u00b7 incubators 4, eggs 1 \u00b7 since the start: removed 2, breedings started 1, egg made 1, hatched 0 \u00b7 mochila: Adupoke yes, Shiny Stone none, evolution stones 12 kinds, breeding potions 1 kinds', full);
+  const none = row({ box: 0, boxKnown: false, locked: 0, qualityDecimals: 0, removed: 0, slots: null, eggs: 0, started: 0, withEgg: 0, hatched: 0, stock: null });
+  ok('...nothing known yet: said so, no "undefined"', /breeding box NOT known/.test(none) && /incubators not known/.test(none) && /mochila: not received$/.test(none) && !/undefined|NaN|null/.test(none), none);
+  ok('...an older reader (no breeding data): no such line', !/^      breeding:/m.test(run(d => { d.main.roster = [{ n: 2, pokemon: 1, team: 1 }]; }).report));
+}
 // ---------------------------------------------------------------- lang-83: the damage buffs as read (talents, Prey, attack berry) in the LEVELING TOOL section
 {
   const BU = { talents: { ageSec: 120, types: 18, sent: 18, keyKind: 'TYPE', points: ['GROUND 150', 'ROCK 75'] }, prey: { messages: 13, cards: 5, ageSec: 2760, maxSlots: 3, slots: [{ speciesId: 387, bonus: 'damage', stars: 5, leftSec: 11100, autoRenew: true }, { speciesId: 453, bonus: 'exp', stars: 3, leftSec: -300, autoRenew: false }, { speciesId: null, bonus: null, stars: 0, leftSec: null, autoRenew: false }] },

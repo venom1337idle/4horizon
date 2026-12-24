@@ -132,7 +132,7 @@ function openLoginInPage(dry) {
 
 // lang-85 (a user's report, 2026-12-13): the GAME keeps the account a panel is signed in to inside that panel (its own code: "idle:account" in sessionStorage,
 // "idle:last-account" / "idle:session" / "idle:tokens" in localStorage, a session cookie), and signs straight back in at every reload, with no login form. So a
-// saved login that was changed or removed was never used: the panel stayed on its old account (Popo open in panels 2 and 3 at once), and only quitting 4horizon
+// saved login that was changed or removed was never used: the panel stayed on its old account (the same account open in panels 2 and 3 at once), and only quitting 4horizon
 // (which drops the sessionStorage and the session cookies) helped. This erases what the game's own "sign out" erases, in this panel only. Nothing is sent to the game.
 function signOutInPage() {
   let n = 0;

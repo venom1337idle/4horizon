@@ -32,7 +32,7 @@ Only the latest version is looked after.
 - The Diagnostics report holds names of message types and fields, counts and true/false settings: never values from the game, passwords or e-mails. Character names are hidden by default; any file of the app folder that is not the app's own is only counted, not named.
 
 **Reading the game**
-- The game's messages are read through Chromium's debugger protocol (`ws-reader.js`): read only. The reading sends nothing to the game and changes nothing.
+- The game's messages are read through Chromium's debugger protocol (`ws-reader.js`): read only. Of the messages the page itself sends, only one is read: the one that makes an egg (its two parents and options). The reading sends nothing to the game and changes nothing.
 - Besides the game, the app contacts only PokéAPI (the names of the Pokémon, once), PokéAPI's sprites on GitHub, and GitHub's list of 4horizon's releases (`updates.js`: shortly after the start and every 6 hours, to know whether a new version is out; the Update button only opens this repository's release page, nothing is downloaded or installed by the app). No analytics, no telemetry.
 
 ## Known limits

@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const electron = require('electron');
 const { app, ipcMain } = electron;
 
-const BUILD = 'lang-85';          // changes with each update of the app: the Diagnostics window shows it, so what is RUNNING can be told from what is on the disk
+const BUILD = 'lang-86';          // changes with each update of the app: the Diagnostics window shows it, so what is RUNNING can be told from what is on the disk
 const T0 = Date.now();
 const APP_DIR = __dirname;
 const MAX_ERRORS = 40, MAX_LOGS = 150, MAX_TYPES = 80, MAX_FIELDS = 120;
@@ -258,7 +258,7 @@ async function probe(n, wc, opts) {
 // Closing the window only hides the app in the tray, so an update copied over the old files does nothing until the app is quit from the tray and started
 // again. These are the files whose version matters. Their fingerprints are taken when the app starts, and compared later.
 const WATCHED = ['main.js', 'preload.js', 'ws-reader.js', 'accounts.js', 'diag.js', 'diag-core.js', 'team.js', 'tidy.js', 'notify.js', 'history.js', 'schema.js', 'live.js',
-                 'index.html', 'dashboard.html', 'history-ui.js', 'analyzer.js', 'external.js', 'donate-guard.js', 'gamenav.js', 'supplies.js', 'theme.js', 'theme.css', 'hunt-data.js', 'combat.js', 'i18n.js', 'i18n-pt.js', 'settings.js', 'economy.js', 'missions.js', 'lockdown.js', 'datadir.js', 'vault.js', 'updates.js', 'selftest.js', 'backup.js', 'gpu.js', 'perf.js', 'light.js', 'shinyall.js', 'streamer.js', 'clean.js', 'safari.js'];
+                 'index.html', 'dashboard.html', 'history-ui.js', 'analyzer.js', 'external.js', 'donate-guard.js', 'gamenav.js', 'supplies.js', 'theme.js', 'theme.css', 'hunt-data.js', 'combat.js', 'i18n.js', 'i18n-pt.js', 'settings.js', 'economy.js', 'missions.js', 'lockdown.js', 'datadir.js', 'vault.js', 'updates.js', 'selftest.js', 'backup.js', 'gpu.js', 'perf.js', 'light.js', 'shinyall.js', 'streamer.js', 'clean.js', 'safari.js', 'roster.js', 'breeding-planner.js', 'breeding-ui.js', 'breeding-engine.js', 'breeding-box.js', 'breeding-worker.js'];
 const fingerprint = name => { try { const full = path.join(APP_DIR, name); if (!fs.existsSync(full)) return null; return crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex').slice(0, 16); } catch (e) { return null; } };
 let startPrints = null;
 function takePrints() { startPrints = {}; WATCHED.forEach(n => { startPrints[n] = fingerprint(n); }); }
@@ -306,6 +306,12 @@ const FEATURES = [
   ['shinyballs.js', 'balls at shinies module', ''],
   ['ws-reader.js', 'reader sends the kinds of balls and potions', "require('./supplies')"],
   ['supplies.js', 'kinds of balls and potions module', ''],
+  ['breeding-planner.js', 'Breeding planner: projects, history and plan (lang-86)', ''],
+  ['breeding-ui.js', 'Breeding screen (lang-86)', ''],
+  ['breeding-engine.js', 'Breeding engine (lang-86)', ''],
+  ['breeding-box.js', 'Breeding: every Pokémon of the accounts as food (lang-86)', ''],
+  ['breeding-worker.js', 'Breeding: the plan on its own thread (lang-86)', ''],
+  ['preload.js', 'Breeding screen bridge (lang-86)', 'breedingAsk'],
   ['preload.js', 'language bridge', 'langSet'],
   ['preload.js', 'notification settings bridge', 'notifySet'],
   ['preload.js', 'start with the PC bridge', 'startupSet'],
@@ -539,6 +545,7 @@ function init() {
   try { require('./settings').init(); } catch (e) { error('settings', e); }          // the language, and the answers to the window about it
   try { require('./streamer').init(); } catch (e) { error('streamer', e); }          // lang-71: Settings › Streamer mode (streamer:get / streamer:set), e-mails hidden in the game panels
   try { require('./clean').init(); } catch (e) { error('clean', e); }          // lang-73: the clean mini screens (clean:set)
+  try { require('./breeding-planner').init(); } catch (e) { error('breeding', e); }          // lang-86: the Breeding screen
   try { require('./roster').init(); } catch (e) { error('roster', e); }          // lang-79: the Leveling tool asks for an account's Pokémon (roster:get)
   try { require('./light').init(); } catch (e) { error('light', e); }                  // lang-70: Settings › Light mode (light:get / light:set), reduced motion in the game panels
   try { require('./gpu').init(); } catch (e) { error('gpu', e); }                    // 1.0.7: Settings › Disable GPU acceleration (gpu:get / gpu:set), and the graphics cards for the report
