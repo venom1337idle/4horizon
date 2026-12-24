@@ -36,14 +36,16 @@ expect('a new hunt forgets the old bests: best IV is now 80, shiny 0, seen 1', n
 feed(catchMsg(120, 1.0, true)); feed(catchMsg(60, 1.0, false));
 const m = last();
 expect('...and builds up again: best 120, one shiny, 3 seen', m.bestIV.iv === 120 && m.shinyCaptured === 1 && m.catchesSeen === 3, m);
+{ const q = [[1.999, '1.99'], [3.783, '3.78'], [1.15, '1.15'], [2.3, '2.30'], [4.35, '4.35']].map(([v, w]) => { feed(catchMsg(10, v, false)); return [last().lastCaught.rarity, w]; });
+  expect('a quality has 2 decimals, cut and never rounded, like the game: 1.999 is Lend\u00e1ria \u00d71.99', q.every(([r, w]) => r.split('\u00d7')[1] === w) && q[0][0] === 'Lend\u00e1ria \u00d71.99', q); }
 feed({ type: 'catch-result', success: false });
-expect('a failed catch changes nothing', last().catchesSeen === 3);
+expect('a failed catch changes nothing', last().catchesSeen === 8);
 
 // lang-83: an EMPTY session message (the game sends one now and then, then the same session again) keeps the bests; another hunt with the same start time does not
 const R = require(file);
 feed({ type: 'hunt-session', session: null }); feed(session(2, 5));
 feed(catchMsg(61, 1.0, false));
-expect('an empty session, then the same one again: the bests are kept (120, one shiny, 4 seen)', last().bestIV.iv === 120 && last().shinyCaptured === 1 && last().catchesSeen === 4, last());
+expect('an empty session, then the same one again: the bests are kept (120, one shiny, 9 seen)', last().bestIV.iv === 120 && last().shinyCaptured === 1 && last().catchesSeen === 9, last());
 expect('...counted for the report: 1 new session, 1 empty message ignored', R.catchInfo()[4].newSession === 1 && R.catchInfo()[4].emptyIgnored === 1, R.catchInfo()[4]);
 // a restart of 4horizon while the game's session goes on: the bests come back (saved in best-catch.json), and the dashboard is told at once
 R._catchFlush(); R._catchForget();
@@ -52,7 +54,7 @@ attachReader({ debugger: { attach() {}, sendCommand: async () => {}, on(e, f) { 
 const feed2 = o => h2({}, 'Network.webSocketFrameReceived', { response: { payloadData: JSON.stringify(o) } });
 feed2(session(2, 9));
 const back = sent2.filter(d => d.bestIV !== undefined).pop() || {};
-expect('after a restart, the same session: the best catch, shinies and count come back with the session message', back.bestIV && back.bestIV.iv === 120 && back.shinyCaptured === 1 && back.catchesSeen === 4 && back.recentCatches.length === 4, back);
+expect('after a restart, the same session: the best catch, shinies and count come back with the session message', back.bestIV && back.bestIV.iv === 120 && back.shinyCaptured === 1 && back.catchesSeen === 9 && back.recentCatches.length === 9, back);
 expect('...counted as restored', R.catchInfo()[4].restored === 1, R.catchInfo()[4]);
 R._catchFlush(); R._catchForget();
 const sent3 = []; let h3;

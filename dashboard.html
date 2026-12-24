@@ -1594,7 +1594,7 @@ function eggProjection(e) {
   const q = n('quality'), bb = n('breedBonus');
   let lo = null, hi = null;
   if (q !== null && bb !== null) {
-    const base = q - bb - (n('adupokeBonus') || 0) - (n('qualityPotionBonus') || 0);
+    const base = HG_QCUT(q - bb - (n('adupokeBonus') || 0) - (n('qualityPotionBonus') || 0));          // (cut to 2 decimals: what the game uses since 2026-12-24)
     const g = e.doubled === true ? EGG_RULES.doubled : EGG_RULES.normal, ad = e.usedAdupoke === true ? EGG_RULES.adupoke : [0, 0];
     lo = Math.min(EGG_RULES.cap, base + g[0] + ad[0]); hi = Math.min(EGG_RULES.cap, base + g[1] + ad[1]);
   }
@@ -1614,11 +1614,11 @@ function drawEggs() {
       const e = x.e, name = (typeof e.speciesName === 'string' && e.speciesName) || (typeof e.species === 'string' && e.species) || t('Egg {n}', { n: i + 1 });
       const pct = x.pct === null ? 0 : x.pct, ready = x.left !== null ? x.left <= 0 : pct >= 100;
       const time = x.left === null ? '' : ready ? t('ready') : dur(x.left);
-      const P = eggProjection(e), q2 = v => v.toFixed(2);
+      const P = eggProjection(e), q2 = v => HG_QCUT(v).toFixed(2);
       const qs = v => '<span style="' + qCss(v) + '">' + q2(v) + '</span>';          // lang-85: each quality in the colour of its tier, the dash white (owner 2026-12-13)
       const qTxt = P.lo === null ? '' : (Math.abs(P.hi - P.lo) < 0.005 ? qs(P.lo) : qs(P.lo) + '<span class="dash">\u2013</span>' + qs(P.hi));
       const eq = qTxt + (qTxt && P.iv !== null ? ' \u00b7 ' : '') + (P.iv !== null ? '<span class="ivv" style="' + ivCss(P.iv) + '">IV ' + P.iv + '</span>' : '');
-      const projTip = [P.lo === null ? '' : t('Quality {lo} \u2013 {hi}', { lo: P.lo.toFixed(3), hi: P.hi.toFixed(3) }), P.iv === null ? '' : t('IV {iv}/192', { iv: P.iv }) + (P.ivChance ? ' (' + t('Adupoke: 10% chance of +1 IV') + ')' : '')].filter(Boolean).join(' \u00b7 ');
+      const projTip = [P.lo === null ? '' : t('Quality {lo} \u2013 {hi}', { lo: q2(P.lo), hi: q2(P.hi) }), P.iv === null ? '' : t('IV {iv}/192', { iv: P.iv }) + (P.ivChance ? ' (' + t('Adupoke: 10% chance of +1 IV') + ')' : '')].filter(Boolean).join(' \u00b7 ');
       const tip = [(e.shiny ? '\u2726 ' : '') + name, x.pct === null ? '' : Math.floor(pct) + '%', x.left === null ? '' : ready ? t('ready') : t('ready in {t}', { t: dur(x.left) }), projTip].filter(Boolean).join(' \u00b7 ');
       return '<div class="saf eggt' + (ready ? ' done' : '') + '" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '"><div class="st"><span class="nm">' + esc(name) + (e.shiny ? ' ' + star : '') + '</span>' + monPic(e.speciesId, e.shiny === true, name) + '</div>' +
         '<div class="sbar"><i style="width:' + (ready ? 100 : Math.floor(pct)) + '%"></i></div><div class="sb"><span class="tl">' + esc(time) + '</span><b>' + (x.pct === null ? '?' : Math.floor(pct) + '%') + '</b></div><div class="hn eq">' + eq + '</div></div>';

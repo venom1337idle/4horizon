@@ -372,7 +372,7 @@ function attachReader(wc, account, send) {
       const quality = Number(p.quality) || 1;
       recent.unshift({
         name: nameOf(p.speciesId), iv: iv, max: 192, quality: quality,
-        rarity: rarityWord(quality, p.shiny) + ' \u00d7' + quality.toFixed(2),
+        rarity: rarityWord(quality, p.shiny) + ' \u00d7' + (Math.floor(quality * 100 + 1e-4) / 100).toFixed(2),          // cut, never rounded, like the game since 2026-12-24 (3.999 is 3.99)
         score: Math.round(iv * quality * 10) / 10,
         shiny: !!p.shiny, time: hhmm(Date.now())
       });

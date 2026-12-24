@@ -9,7 +9,7 @@ const G = { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 };
 const ROSTERS = {
   2: { activeId: 's', readyAt: 1, kill: null, pokemon: [
     { id: 's', speciesId: 260, level: 677, quality: 3.28, growth: G, shiny: false, nickname: null, slot: 1, tms: [] },
-    { id: 'c', speciesId: 6, level: 640, quality: 1.2, growth: G, shiny: true, nickname: 'Zard', slot: 2, tms: [] },
+    { id: 'c', speciesId: 6, level: 640, quality: 1.208, growth: G, shiny: true, nickname: 'Zard', slot: 2, tms: [] },
     { id: 'g', speciesId: 94, level: 500, quality: 2, growth: G, shiny: false, nickname: null, slot: null, tms: [] }], total: 1003, others: 1001, dex: { 449: 30000, 415: 100 }, bestiary: {} },
   3: { activeId: null, readyAt: 0, kill: null, pokemon: [], total: 0, others: 0 }
 };

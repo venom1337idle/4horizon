@@ -52,6 +52,8 @@
   // the quality's tier: the game's limits (its boot code): Comum 1.0, Incomum 1.1, Rara 1.3, \u00c9pica 1.5, Lend\u00e1ria 1.7, M\u00edtica 2.0, Anci\u00e3 3.0, Divina 4.0,
   // C\u00f3smica 5.0 (lang-86: the game update of 2026-12-22, only from breeding; .tier-cosmica #e56bff with a glow)
   var QSTEPS = [['Comum', 1], ['Incomum', 1.1], ['Rara', 1.3], ['\u00c9pica', 1.5], ['Lend\u00e1ria', 1.7], ['M\u00edtica', 2], ['Anci\u00e3', 3], ['Divina', 4], ['C\u00f3smica', 5]];
+  // a quality to 2 decimals, CUT and never rounded, as the game shows and uses it since its update of 2026-12-24 (3.999 is 3.99)
+  window.HG_QCUT = function (q) { return Math.floor(Number(q) * 100 + 1e-4) / 100; };
   window.HG_QWORD = function (q) { var w = 'Fraca'; q = Number(q) || 0; for (var i = 0; i < QSTEPS.length; i++) if (q >= QSTEPS[i][1]) w = QSTEPS[i][0]; return w; };
   // the IV total's tier: the game's IV badge, by the share of 192: 192 Divina, 187+ Anci\u00e3 (97%), 181+ M\u00edtica (94%), 168+ Lend\u00e1ria (87.5%), 144+ \u00c9pica (75%),
   // 114+ Rara (59%), 85+ Incomum (44%), 48+ Comum (25%), below Fraca

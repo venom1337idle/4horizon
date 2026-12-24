@@ -1652,7 +1652,7 @@
     // the list of the account's Pokémon: the team first, then the others by level (the main process sends at most 300 of them; the search box finds the others)
     function lvFill(list, activeId, more) {
       const sel = document.getElementById('lvMon'), f = lv.find.trim().toLowerCase();
-      const label = m => (String(m.id) === String(activeId) ? '\u25b6 ' : '') + lvName(m) + ' \u00b7 ' + t('Lv {n}', { n: m.level }) + (m.shiny ? ' \u2605' : '') + (typeof m.quality === 'number' ? ' \u00b7 \u00d7' + I18N.num(m.quality, 2) : '');
+      const label = m => (String(m.id) === String(activeId) ? '\u25b6 ' : '') + lvName(m) + ' \u00b7 ' + t('Lv {n}', { n: m.level }) + (m.shiny ? ' \u2605' : '') + (typeof m.quality === 'number' ? ' \u00b7 \u00d7' + I18N.num(HG_QCUT(m.quality), 2) : '');
       const match = m => !f || lvName(m).toLowerCase().indexOf(f) >= 0 || String(m.id) === String(lv.id);
       const team = list.filter(m => m.slot !== null && m.slot !== undefined && match(m)), box = list.filter(m => (m.slot === null || m.slot === undefined) && match(m));
       const opt = m => '<option value="' + esc(m.id) + '"' + (String(m.id) === String(lv.id) ? ' selected' : '') + '>' + esc(label(m)) + '</option>';
@@ -1682,7 +1682,7 @@
         // (owner, 2026-12-07: one line on top, in this order: name, level, types, quality, IV; no moves)
         '<div class="top"><span class="nm">' + (mon.shiny ? '<span class="sh">\u2726</span>' : '') + esc(lvName(mon)) + '</span>' + (mon.nickname ? '<span class="sp">' + esc(sp.n) + '</span>' : '') +
         '<span class="lv">' + esc(t('Lv {n}', { n: L })) + '</span>' + (sp.t || []).map(x => '<span class="ty" title="' + esc(TN[x] || x) + '">' + lvTy(x, TN) + '</span>').join('') +
-        (typeof mon.quality === 'number' ? '<span class="q">\u00d7' + I18N.num(mon.quality, 2) + '</span>' : '') + (mon.growth ? '<span class="q ivt">IV ' + ivSum + '/192</span>' : '') + '</div>' +
+        (typeof mon.quality === 'number' ? '<span class="q">\u00d7' + I18N.num(HG_QCUT(mon.quality), 2) + '</span>' : '') + (mon.growth ? '<span class="q ivt">IV ' + ivSum + '/192</span>' : '') + '</div>' +
         '<div class="stats">' + rows + '</div></div>';
       el.classList.toggle('shiny', !!mon.shiny); el.classList.remove('hidden');
       if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }

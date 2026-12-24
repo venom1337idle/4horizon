@@ -45,8 +45,8 @@ const look = p => p.dash().evaluate(() => {
   await p.waitForTimeout(1400);
   const eq = await p.dash().evaluate(() => Array.from(document.querySelectorAll('#eggGrid .saf')).map(r => ({ nm: r.querySelector('.nm').textContent.trim(), eq: r.querySelector('.eq').textContent, tip: r.title })));
   const tr = eq.find(x => x.nm === 'Trapinch'), ar = eq.find(x => x.nm === 'Aron'), lv = eq.find(x => x.nm === 'Larvitar');
-  ok('the owner’s Trapinch: "×1.55–1.75 · IV 181" under the bar, the game’s own projection (base 1.448 = 1.668 − 0.054 − 0.166, + 0.05–0.10 + Adupoke 0.05–0.20)', tr && tr.eq === '1.55–1.75 · IV 181', tr);          // lang-85: no × any more (owner 2026-12-13)
-  ok('...its tooltip: "Quality 1.548 – 1.748 · IV 181/192 (Adupoke: 10% chance of +1 IV)", and the exact 1.668 is nowhere', tr && /Quality 1\.548 – 1\.748 · IV 181\/192 \(Adupoke: 10% chance of \+1 IV\)/.test(tr.tip) && !/1\.668|1\.67\b/.test(tr.tip + tr.eq), tr && tr.tip);
+  ok('the owner’s Trapinch: "1.54–1.74 · IV 181" under the bar, the game’s own projection (base 1.448 = 1.668 − 0.054 − 0.166, cut to 1.44 since the game update of 2026-12-24, + 0.05–0.10 + Adupoke 0.05–0.20)', tr && tr.eq === '1.54–1.74 · IV 181', tr);          // lang-85: no × any more (owner 2026-12-13)
+  ok('...its tooltip: "Quality 1.54 – 1.74 · IV 181/192 (Adupoke: 10% chance of +1 IV)", and the exact 1.668 is nowhere', tr && /Quality 1\.54 – 1\.74 · IV 181\/192 \(Adupoke: 10% chance of \+1 IV\)/.test(tr.tip) && !/1\.668|1\.67\b/.test(tr.tip + tr.eq), tr && tr.tip);
   ok('doubled cost + Adupoke: "×1.28–1.53"; the +1 IV that was already rolled is not given away (IV 60, not 61)', ar && ar.eq === '1.28–1.53 · IV 60' && !/\b61\b/.test(ar.tip), ar);
   ok('an egg without the breeding bonus (its base is unknown): the IV only, no quality', lv && lv.eq === 'IV 120' && !/Quality/.test(lv.tip), lv);
   const gg = eq.find(x => x.nm === 'Gengar');
