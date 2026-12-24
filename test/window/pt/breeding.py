@@ -3,6 +3,20 @@
 EXACT = {
   'Breeding': 'Breeding',
   'Breeding planner: which two to breed next, the chance of your goal and what it costs': 'Planejador de breed: quais dois cruzar agora, a chance da sua meta e quanto custa',
+  # the "i": how it works
+  'How Breeding works': 'Como o Breeding funciona',
+  'It plans how to raise one Pokémon (the main line) to the quality you want, by breeding it with others of the same species you already have (the food). It only reads the game: you start every breeding yourself.': 'Planeja como levar um Pokémon (a linha principal) até a qualidade que você quer, cruzando com outros da mesma espécie que você já tem (a comida). Ele só lê o jogo: é você quem inicia cada breed.',
+  'How to use it': 'Como usar',
+  'Press “New project”, then choose the species and the main line. The child keeps the IVs of the parent with the higher IV, so choose one with a high IV.': 'Aperte “Novo projeto” e escolha a espécie e a linha principal. O filhote fica com os IVs do pai de IV mais alto, então escolha um com IV alto.',
+  'Choose the goal. “Best for my food” picks the highest quality with a chance of 80% or more.': 'Escolha a meta. “Melhor possível” pega a maior qualidade com 80% de chance ou mais.',
+  'Follow the steps in “Breed now”. Each one says what to do next: unlock, move to another account, put in the breeding box, start the breeding.': 'Siga os passos em “Cruzar agora”. Cada um diz o que fazer em seguida: desbloquear, passar para outra conta, pôr na breeding box, iniciar o breed.',
+  'When the eggs hatch, press “Calculate” for the next steps. The button turns gold when a new calculation is worth it.': 'Quando os ovos chocarem, aperte “Calcular” para ver os próximos passos. O botão fica dourado quando vale a pena calcular de novo.',
+  'Good to know': 'Bom saber',
+  'Both parents are used up in every breeding. Two Pokémon can only breed when their qualities are 0.20 apart or less, so the plan often breeds food together first to bring it closer to the main line.': 'Os dois pais são gastos em cada breed. Dois Pokémon só cruzam quando a diferença de qualidade é de no máximo 0,20, então o plano muitas vezes cruza comida com comida antes, para chegar perto da linha principal.',
+  'The food is every Pokémon of the species on your accounts, not only the ones in the breeding box. The active one, the team and the ones at a gym are never used; locked ones and level 100+ only if you allow it.': 'A comida são todos os Pokémon da espécie nas suas contas, não só os da breeding box. O ativo, os da equipe e os que estão num ginásio nunca são usados; os bloqueados e os de nível 100+ só se você permitir.',
+  'To keep a Pokémon, tick “Ignore” in the list. “Minimum food quality” leaves out everything below it; empty it to use all your food.': 'Para guardar um Pokémon, marque “Ignorar” na lista. A “Qualidade mínima da comida” deixa de fora tudo abaixo dela; deixe vazia para usar toda a comida.',
+  '“Food only” plans as if you buy the items that are missing. “Food + mochila” never uses more than your accounts have.': '“Só comida” planeja como se você comprasse os itens que faltam. “Comida + mochila” nunca usa mais do que as suas contas têm.',
+  'The chances, days and costs are estimates from many simulated runs: with good or bad luck, yours will be different.': 'As chances, os dias e os custos são estimativas de muitas simulações: com sorte ou azar, os seus serão diferentes.',
   # projects
   'Projects': 'Projetos', 'New project': 'Novo projeto', 'Delete this project': 'Excluir este projeto', 'Delete?': 'Excluir?',
   'A project raises one Pokémon to the quality you want. Start one with “New project”.': 'Um projeto leva um Pokémon até a qualidade que você quer. Comece um em “Novo projeto”.',

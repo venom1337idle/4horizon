@@ -22,6 +22,7 @@ const done = async (id, auto) => { const was = P.ask('view', { id }); if (!auto 
   const id = P.ask('add', { main: 'm' }), pr = P.ask('list').projects[0];
   ok('a new project: the next tenth above its quality, food only, locked and level 100+ not used, all accounts', id && pr.sid === 374 && pr.tq === 2100 && !pr.limit && !pr.locked && !pr.trained && pr.all && pr.avoid && pr.q === 1900 && pr.iv === 180, pr);
   ok('a Pok\u00e9mon that is not there makes no project; an unknown word asks nothing', P.ask('add', { main: 'zz' }) === null && P.ask('quit', 1) === null);
+  ok('...with a minimum food quality of 1.50; none when the main line itself is below it', pr.min === 1500 && (() => { R.handle(1, 'catch-result', { success: true, pokemon: mon('low', 1.3, 181) }); const n = P.ask('add', { main: 'low' }), q = P.ask('list').projects.find(x => x.id === n).min; P.ask('del', n); R.handle(1, 'pokemon-removed', { pokemonIds: ['low'] }); return q === 0; })(), pr.min);
   let v = await done(id);
   ok('the plan: steps with their projection, the chance, the goals table with the goal in it', v.steps.length >= 1 && v.steps.length <= 2 && v.outlook.p > 0.5 && v.goals.some(g => g.goal && g.target === 2100 && g.p === v.outlook.p) && !v.failed, v);
   ok('...every step: gap at most 0.20, a free incubator of an account, what to do first', v.steps.every(s => Math.abs(s.a.q - s.b.q) <= 200 && s.a.iv >= s.b.iv && s.lo > s.a.q && s.hi > s.lo && (s.to === 1 || s.to === 2) && s.needs.some(n => n.what === 'to-breeding-box')), v.steps);

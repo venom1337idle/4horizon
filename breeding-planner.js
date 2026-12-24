@@ -11,7 +11,7 @@ const B = require('./breeding-box'), E = require('./breeding-engine');
 let W = require('./breeding-worker'), roster = require('./roster');
 let electron = null; try { electron = require('electron'); } catch (e) { electron = null; }
 
-const MAX_PROJECTS = 30, MAX_HISTORY = 300, MAX_BRED = 5000, MAX_OFF = 5000, ROWS = 7, NEAR = 30;          // (NEAR: two foods this close, 0.03, are about as good)
+const MAX_PROJECTS = 30, MAX_HISTORY = 300, MAX_BRED = 5000, MAX_OFF = 5000, ROWS = 7, NEAR = 30, MIN_FOOD = 1500;          // (NEAR: two foods this close, 0.03, are about as good)
 const isInt = Number.isInteger, num = v => typeof v === 'number' && isFinite(v), T = B.cut, cut = n => (num(n) ? T(n / 1000) : n);          // (qualities in thousandths, cut to 2 decimals like the game; cut: one saved with 3)
 
 // ---------- the game data (hunt-data.js): the names and types of the species and the breeding rules ----------
@@ -296,7 +296,7 @@ function species() { const l = roster.speciesList(), G = game().G; return Object
 function mons(sid) { const G = game().G, seen = { true: 0, false: 0 }; return roster.species(sid).pokemon.filter(m => num(m.quality) && num(m.iv) && !(G && m.base === G.ditto)).sort((a, c) => c.iv - a.iv || c.quality - a.quality).filter(m => ++seen[!!m.shiny] <= 60).map(m => ({ id: String(m.id), q: T(m.quality), iv: m.iv, account: m.account, shiny: !!m.shiny, level: m.level || 1, locked: !!m.locked })); }
 function add(a) {
   const S = load(), at = a && a.main != null ? roster.whereIs(String(a.main)) : null; if (!at || S.projects.length >= MAX_PROJECTS) return null;
-  const q = num(at.quality) ? T(at.quality) : 1000, p = cleanProject({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), sid: at.speciesId, main: String(a.main), tq: Math.min(E.RULES.cap, Math.ceil((q + 150) / 100) * 100) });
+  const q = num(at.quality) ? T(at.quality) : 1000, p = cleanProject({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), sid: at.speciesId, main: String(a.main), tq: Math.min(E.RULES.cap, Math.ceil((q + 150) / 100) * 100), min: q >= MIN_FOOD ? MIN_FOOD : 0 });          // (min: 1.50 at first, owner 2026-12-24; a main line below it needs food of its own quality, 0.20 away at most)
   S.projects.push(p); S.cur = p.id; save(); return p.id;
 }
 const forget = id => { if (job && job.pid === id) { stop(); job = null; } delete plans[id]; };

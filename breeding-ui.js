@@ -254,5 +254,24 @@
   // the Overview button: from here it only goes back to the Overview (in the capture phase: its own click, which folds the Overview, must not run too)
   document.addEventListener('click', e => { if (ui.open && e.target.closest && e.target.closest('#topTabs [data-view="overview"]')) { e.stopPropagation(); show(false); renderAll(); } }, true);
   I18N.onChange(() => { view.dataset.html = ''; draw(true); });
+  // the "i" beside the Breeding button: how it works and how to use it (owner, 2026-12-24)
+  const infoBtn = $('btnBreedInfo'), info = $('breedInfo'), infoOpen = () => !info.classList.contains('hidden');
+  const infoHtml = () => '<h3>' + t('How Breeding works') + '</h3><p>' + t('It plans how to raise one Pok\u00e9mon (the main line) to the quality you want, by breeding it with others of the same species you already have (the food). It only reads the game: you start every breeding yourself.') + '</p><h3>' + t('How to use it') + '</h3><ol>' +
+      '<li>' + t('Press \u201cNew project\u201d, then choose the species and the main line. The child keeps the IVs of the parent with the higher IV, so choose one with a high IV.') + '</li>' +
+      '<li>' + t('Choose the goal. \u201cBest for my food\u201d picks the highest quality with a chance of 80% or more.') + '</li>' +
+      '<li>' + t('Follow the steps in \u201cBreed now\u201d. Each one says what to do next: unlock, move to another account, put in the breeding box, start the breeding.') + '</li>' +
+      '<li>' + t('When the eggs hatch, press \u201cCalculate\u201d for the next steps. The button turns gold when a new calculation is worth it.') + '</li>' +
+      '</ol><h3>' + t('Good to know') + '</h3><ul>' +
+      '<li>' + t('Both parents are used up in every breeding. Two Pok\u00e9mon can only breed when their qualities are 0.20 apart or less, so the plan often breeds food together first to bring it closer to the main line.') + '</li>' +
+      '<li>' + t('The food is every Pok\u00e9mon of the species on your accounts, not only the ones in the breeding box. The active one, the team and the ones at a gym are never used; locked ones and level 100+ only if you allow it.') + '</li>' +
+      '<li>' + t('To keep a Pok\u00e9mon, tick \u201cIgnore\u201d in the list. \u201cMinimum food quality\u201d leaves out everything below it; empty it to use all your food.') + '</li>' +
+      '<li>' + t('\u201cFood only\u201d plans as if you buy the items that are missing. \u201cFood + mochila\u201d never uses more than your accounts have.') + '</li>' +
+      '<li>' + t('The chances, days and costs are estimates from many simulated runs: with good or bad luck, yours will be different.') + '</li>' +
+      '</ul>';
+  function showInfo(on) { if (on) { if (typeof setOvOpen === 'function') setOvOpen(false); info.innerHTML = infoHtml(); info.setAttribute('aria-label', t('How Breeding works')); info.scrollTop = 0; } info.classList.toggle('hidden', !on); infoBtn.classList.toggle('on', !!on); infoBtn.setAttribute('aria-expanded', String(!!on)); }
+  infoBtn.addEventListener('click', () => showInfo(!infoOpen()));
+  document.addEventListener('click', e => { if (infoOpen() && !info.contains(e.target) && !infoBtn.contains(e.target)) showInfo(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && infoOpen()) showInfo(false); });
+  I18N.onChange(() => { if (infoOpen()) showInfo(true); });
   window.BREED = { isOpen: () => ui.open, show: show, refresh: refresh };
 })();

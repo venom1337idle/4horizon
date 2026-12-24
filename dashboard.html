@@ -258,6 +258,9 @@
                  font-family: var(--serif); font-weight: 700; font-size: 12px; letter-spacing: .08em; }
   #topTabs .vt:hover { color: var(--text); border-color: var(--line2); }
   #topTabs .vt.on { color: var(--gold); border-color: var(--gold); box-shadow: inset 0 0 0 1px rgba(227, 192, 107, .18), 0 0 14px rgba(227, 192, 107, .12); }
+  #btnBreedInfo { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--line2); background: none; color: var(--dim); font: italic 700 12px/1 var(--serif); cursor: pointer; user-select: none; } #btnBreedInfo i::before { content: 'i'; } #btnBreedInfo:hover, #btnBreedInfo.on { color: var(--gold); border-color: var(--gold); }
+  #breedInfo { position: absolute; top: 54px; left: 18px; z-index: 40; width: min(600px, calc(100% - 36px)); max-height: calc(100% - 68px); overflow-y: auto; padding: 14px 18px 16px; background: #0e1730; border: 1px solid var(--gold); border-radius: var(--r); box-shadow: 0 14px 34px rgba(0, 0, 0, .6); font-size: 13px; line-height: 1.5; color: var(--text); }
+  #breedInfo h3 { margin: 12px 0 5px; font: 700 12px/1.3 var(--serif); letter-spacing: .08em; color: var(--gold); } #breedInfo h3:first-child { margin-top: 0; font-size: 14px; } #breedInfo p { margin: 0; } #breedInfo ol, #breedInfo ul { margin: 0; padding-left: 20px; } #breedInfo li { margin-bottom: 4px; }
   #topTabs .sp { flex: 1; }
   #topTabs .live { font-size: 11px; color: var(--dim2); }
   #mainScroll { flex: 1; overflow-y: auto; padding: 14px 18px 24px; }
@@ -501,9 +504,11 @@
       <button class="vt on" data-view="overview" title="Hide the Overview, or show it again" aria-pressed="true">Overview</button>
       <button class="icon-btn" id="btnOvSettings" title="Overview settings" aria-label="Overview settings" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <button class="vt" id="btnBreed" type="button" title="Breeding planner: which two to breed next, the chance of your goal and what it costs" aria-pressed="false">Breeding</button>          <!-- lang-86: breeding-ui.js -->
+      <button id="btnBreedInfo" type="button" title="How Breeding works" aria-label="How Breeding works" aria-expanded="false"><i aria-hidden="true"></i></button>
       <span class="sp"></span><span class="live" id="liveNote"></span>
     </div>
     <div id="ovSettings" class="hidden" role="dialog" aria-label="Overview settings"></div>          <!-- lang-72: what the Overview shows (the gear beside "Overview") -->
+    <div id="breedInfo" class="hidden" role="dialog"></div>          <!-- lang-86: how Breeding works (the "i" beside its button; breeding-ui.js fills it) -->
     <div id="mainScroll">
       <div id="view-breed"></div>          <!-- lang-86: the Breeding screen (breeding-ui.js fills it) -->
       <div id="view-overview">
