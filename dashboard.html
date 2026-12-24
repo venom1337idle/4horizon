@@ -428,7 +428,7 @@
   /* layout chosen with the top bar's Panel and Simple buttons */
   body.no-summary #side { display: none; }
   body.no-main #mainCol { display: none; }
-  body.no-main #side { width: 100%; min-width: 0; border-right: 0; }
+  body.no-main #side { width: 100%; max-width: 336px; min-width: 0; border-right: 0; }          /* (max-width: on a Simple switch the frame is already wide while this layout is still on: it filled the window for an instant) */
   .hidden { display: none !important; }
   /* lang-83: Reset (Zerar on every account), like the game's Zerar button, and its question */
   .zerarWrap { position: relative; display: inline-flex; }
