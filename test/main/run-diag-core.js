@@ -186,6 +186,19 @@ ok('...without a number (never, or an older app) it falls back to the plain word
 r = run(d => { d.main.loginPages = [{ n: 2, ageSec: 4, silentSec: 2, sendingData: true, error: null, page: PAGE2.page }, { n: 3, ageSec: 4, silentSec: 80, sendingData: false, error: null, page: PAGE2.page }]; });
 ok('the LOGIN PAGES section says for each page whether the panel was sending data: "it was SENDING game data (2 s ago)" or "silent for 80 s"', /Panel 2 \u00b7 looked at 4 s ago \u00b7 it was SENDING game data \(2 s ago\)/.test(r.report) && /Panel 3 \u00b7 looked at 4 s ago \u00b7 silent for 80 s/.test(r.report), r.report.split('\n').filter(l => /^  Panel/.test(l)));
 
+// the words of a page that is IN the game never reach the report: they can be another player's name, the chat, loot or gold
+{
+  const GAME = { url: 'https://pokehorizonidle.com/', title: 'Poke Horizon', ready: 'complete', forms: 0, passwordBoxes: 0, textBoxes: 0, canvas: 2, shadowRoots: 0, frames: [],
+    inputs: [{ tag: 'input', type: 'text', name: '', id: '', placeholder: 'Mensagem para otherplayer', autocomplete: '', label: 'otherplayer', visible: true, disabled: false, where: 'page', inForm: false }],
+    buttons: ['otherplayer', 'Equipe 3/6', 'Mochila', 'Pok\u00e9dex'].map(t => ({ text: t, type: '', visible: true, disabled: false, where: 'page' })), links: ['otherplayer'], headings: ['Loot 16.616', 'otherplayer'], text: 'otherplayer Metagross' };
+  const look = (page, sending) => run(d => { d.main.loginPages = [{ n: 2, ageSec: 1, silentSec: sending ? 0 : 300, sendingData: sending, error: null, page }]; }, { hideNames: true });
+  const clean = x => !/otherplayer|16\.616/.test(x.report) && !/otherplayer|16\.616/.test(JSON.stringify(x.checks));
+  const a = look(GAME, true), b = look(GAME, false), c = look(Object.assign({}, GAME, { buttons: GAME.buttons.slice(0, 2) }), true);
+  ok('a panel in the game: no word of its page is in the report or in the checks (another player\u2019s name, loot), only counts', clean(a) && /in the game: 1 boxes, 4 buttons \(the words of the page are left out/.test(a.report) && /canvas 2/.test(a.report), a.report.split('\n').filter(l => /otherplayer|16\.616|in the game:/.test(l)));
+  ok('...also when its connection was lost and the game page is still there (known by the game\u2019s own menu)', clean(b), b.report.split('\n').filter(l => /otherplayer/.test(l)));
+  ok('...also when it sends data and the menu is not among the buttons', clean(c));
+  ok('...and a signed-out page keeps its words (they are what helps to repair the login)', /button: "Entrar com Google"/.test(run(d => { d.main.loginPages = [PAGE2]; }).report));
+}
 // ---------------------------------------------------------------- the Cloudflare outcome and the start page (new)
 r = run(d => { d.ui.lastLogin.results = [{ n: 2, ok: false, reason: 'captcha-not-solved' }, { n: 3, ok: true, opened: true }]; });
 ok('a Cloudflare check that did not pass is a FAIL with its own words: "click it once, then press Log in all again"', st(r, 'login').status === 'fail' && /Account 2.*the Cloudflare check did not pass by itself: click it once, then press Log in all again/.test(st(r, 'login').lines.join('\n')) && /could not sign 1 panel in/.test(st(r, 'login').detail), st(r, 'login'));

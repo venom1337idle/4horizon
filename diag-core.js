@@ -142,6 +142,11 @@
       return s;
     };
 
+    // a panel that is IN the game (it sends game data, or its page has the game's own menu: a lost connection): the words of its page can be another player's name, the chat, loot
+    // or gold, so the report leaves them all out (buttons, links, headings, text, the words on boxes). Only the page of a signed-out panel is described with its words.
+    const GAME_MENU = /^(Mochila|Pok[e\u00e9]dex|Talentos|Hunts|Safari|Profiss\u00e3o)\d*$/i;
+    const inGame = lp => !!(lp && (lp.sendingData || (lp.page && (lp.page.buttons || []).filter(b => b && GAME_MENU.test(String(b.text || '').trim())).length >= 2)));
+
     const dashAcc = n => (dash && dash.accounts && dash.accounts.find(a => a.n === n)) || null;
     const mainAcc = n => (main && main.accounts && main.accounts[n]) || null;
     const logs = (main && main.logs) || [];
@@ -280,7 +285,7 @@
         const pg = lp.page;
         if (!pg) return T('Panel {n}: the page could not be read', { n: lp.n }) + (lp.error ? ' (' + lp.error + ')' : '');
         const btn = (pg.buttons || []).filter(b => b.visible).slice(0, 6).map(b => '"' + b.text + '"').join(', ');
-        return T('Panel {n} page ({ago}, {url}): {pw} password boxes, {tb} text boxes, {forms} forms, {frames} frames, {sr} shadow roots{btn}', { n: lp.n, ago: ago(lp.ageSec), url: pg.url || '?', pw: pg.passwordBoxes, tb: pg.textBoxes, forms: pg.forms || 0, frames: (pg.frames || []).length, sr: pg.shadowRoots || 0, btn: btn ? '; ' + T('buttons: {b}', { b: btn }) : '; ' + T('no visible buttons') });
+        return T('Panel {n} page ({ago}, {url}): {pw} password boxes, {tb} text boxes, {forms} forms, {frames} frames, {sr} shadow roots{btn}', { n: lp.n, ago: ago(lp.ageSec), url: pg.url || '?', pw: pg.passwordBoxes, tb: pg.textBoxes, forms: pg.forms || 0, frames: (pg.frames || []).length, sr: pg.shadowRoots || 0, btn: inGame(lp) ? '' : btn ? '; ' + T('buttons: {b}', { b: btn }) : '; ' + T('no visible buttons') });
       };
       ((main && main.loginPages) || []).forEach(lp => lines.push(mask(pageLine(lp))));
       const autoLines = logs.filter(l => /^accounts:/.test(l.text));
@@ -689,14 +694,15 @@
       P();
     }
     if (main && (main.loginPages || []).length) {
-      P('LOGIN PAGES (the shape of the page of a panel that was signed out: kinds of boxes, their names, words on buttons; never what is typed)');
+      P('LOGIN PAGES (the shape of the page of a panel that was signed out: kinds of boxes, their names, words on buttons; never what is typed; of a panel that is in the game only the counts, no words of the page)');
       main.loginPages.forEach(lp => {
-        const pg = lp.page;
+        const pg = lp.page, game = inGame(lp);
         P('  Panel ' + lp.n + ' \u00b7 looked at ' + ago(lp.ageSec) + ' \u00b7 ' + (lp.sendingData ? 'it was SENDING game data (' + lp.silentSec + ' s ago)' : 'silent for ' + (lp.silentSec === null || lp.silentSec === undefined ? 'the whole session' : lp.silentSec + ' s')));
         if (!pg) { P('      the page could not be read' + (lp.error ? ': ' + mask(lp.error) : '')); return; }
         P('      ' + mask((pg.url || '?') + ' \u00b7 "' + pg.title + '" \u00b7 ' + pg.ready));
         P('      forms ' + pg.forms + ' \u00b7 password boxes ' + pg.passwordBoxes + ' \u00b7 text boxes ' + pg.textBoxes + ' \u00b7 canvas ' + pg.canvas + ' \u00b7 shadow roots ' + pg.shadowRoots + ' \u00b7 frames ' + (pg.frames || []).length);
         (pg.frames || []).slice(0, 5).forEach(f => P('      frame ' + mask(f.src) + (f.sameOrigin ? ' (same site)' : ' (other site)') + (f.visible ? '' : ' (hidden)')));
+        if (game) { P('      in the game: ' + (pg.inputs || []).length + ' boxes, ' + (pg.buttons || []).length + ' buttons (the words of the page are left out: they can be other players\u2019 names or chat)'); return; }
         (pg.inputs || []).slice(0, 14).forEach(i => P('      box: ' + mask([i.tag + (i.type ? '[' + i.type + ']' : ''), i.name && 'name=' + i.name, i.id && 'id=' + i.id, i.placeholder && 'placeholder="' + i.placeholder + '"', i.autocomplete && 'autocomplete=' + i.autocomplete, i.label && 'label="' + i.label + '"', i.visible ? 'visible' : 'hidden', i.disabled && 'disabled', i.inForm ? 'in a form' : 'not in a form', i.where !== 'page' && 'in ' + i.where].filter(Boolean).join(' '))));
         (pg.buttons || []).slice(0, 16).forEach(b => P('      button: "' + mask(b.text) + '"' + (b.type ? ' [' + b.type + ']' : '') + (b.visible ? '' : ' hidden') + (b.disabled ? ' disabled' : '') + (b.where !== 'page' ? ' in ' + b.where : '')));
         if ((pg.links || []).length) P('      links: ' + mask(pg.links.map(x => '"' + x + '"').join(', ')));
