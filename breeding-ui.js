@@ -67,31 +67,57 @@
   const nm = n => qT(n.q) + (n.twin ? ' ' + ivT(n.iv) : '');          // (two of the same quality in one step: the IV tells them apart)
   const need = n => ({ 'to-breeding-box': () => t('Move {q} to the breeding box', { q: nm(n) }), unlock: () => t('Unlock {q}', { q: nm(n) }), 'not-active': () => t('{q} is the active one: change it', { q: nm(n) }), 'leave-team': () => t('Take {q} out of the team', { q: nm(n) }),
     trade: () => t('Trade {q} to {name}', { q: nm(n), name: who(n.to) }), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
+  // one step: only the next thing to do, then "ready", then "started" (the planner follows the two Pok\u00e9mon live)
   function needs(s) {
+    if (s.state === 'done') return '<span class="brk">\u2713 ' + t('Breeding started') + '</span>';
+    const gone = (s.gone || []).map(qn => qT(qn.q)).join(' + ');
+    if (s.state === 'lost') return '<span class="brw">' + t('{q} was used in another breeding: calculate again', { q: gone }) + '</span>';
+    if (s.state === 'missing') return '<span class="brw">' + t('{q} is on no account now. If it was sold or released, calculate again.', { q: gone }) + '</span>';
     s.needs.forEach(n => { n.twin = s.a.q === s.b.q; });
-    const box = s.needs.filter(n => n.what === 'to-breeding-box'), traded = s.needs.filter(n => n.what === 'trade').map(n => n.id);
-    const L = s.needs.filter(n => n.what !== 'to-breeding-box').map(need); if (box.length === 2 && !traded.length) L.push(t('Move both to the breeding box')); else box.filter(n => traded.indexOf(n.id) < 0).forEach(n => L.push(need(n)));
+    const box = s.needs.filter(n => n.what === 'to-breeding-box'), L = s.needs.filter(n => n.what !== 'to-breeding-box').map(need); if (box.length === 2) L.push(t('Move both to the breeding box')); else box.forEach(n => L.push(need(n)));
     if (s.lack) L.push(t('Missing in {name}: {list}', { name: who(s.lack.account), list: s.lack.items.map(x => n0(x.n) + ' ' + (x.id === 'adupoke' ? 'Adupoke' : esc(stone(x.id)))).join(', ') }));
-    return L.length ? '<span class="brw">' + L.join(' \u00b7 ') + '</span>' : '<span class="brk">\u2713 ' + t('both in the breeding box') + '</span>';
+    if (L.length) return '<span class="brw">' + L.join(' \u00b7 ') + '</span>';
+    return s.ready ? '<span class="brk">\u2713 ' + t('Ready: start the breeding') + '</span>' : '<span class="brk">\u2713 ' + t('both in the breeding box') + '</span>';
   }
   const WHY = { reached: () => t('The goal is reached. Choose a higher one to go on.'), 'no-food': () => t('No food for this main line. Catch more of this species, or change the switches above.'), 'no-stones': () => t('Not enough stones for one breeding. Choose \u201cFood only\u201d to plan anyway.'),
     'out-of-reach': () => t('This goal is out of reach with the Pok\u00e9mon you have.'), 'no-pair': () => t('No two Pok\u00e9mon are close enough in quality to breed (0.20 at most).') };
+  // why a new calculation is worth it (v.changed), as said beside the button
+  const CHANGED = { options: () => t('The goal or an option changed: calculate again.'), lost: () => t('A step cannot be done any more: calculate again.'), hatched: () => t('An egg hatched since this plan: calculate again.'), free: () => t('An incubator is free: calculate the next steps.'),
+    food: () => t('Your food changed since this plan: calculate again.'), items: () => t('Your items changed since this plan: calculate again.') };
+  // the eggs of the accounts of this project: is one ready, and when does the next one end
+  function eggsOf(v) {
+    const L = accounts.filter(a => v.project.all || (v.main && a.idx + 1 === v.main.account)).flatMap(a => (Array.isArray(a.eggs) ? a.eggs : []).map(eggState)).filter(x => !x.gone && x.left !== null);
+    return { ready: L.some(x => x.left <= 0), next: L.length ? Math.min.apply(null, L.map(x => x.left)) : null };
+  }
+  const isOpen = s => s.state === 'open' || s.state === 'missing';
   function now(v) {
-    const S = v.steps; let h = '';
-    if (!S) h = '<div class="brd">' + (v.failed ? t('The plan could not be worked out.') : t('Working the plan out\u2026') + ' ' + Math.round((v.share || 0) * 100) + '%') + '</div>';
+    const S = v.steps; let h = '', lit = !!v.changed;
+    if (!S) h = '<div class="brd">' + (v.failed && !v.busy ? t('The plan could not be worked out.') : t('Working the plan out\u2026') + ' ' + Math.round((v.share || 0) * 100) + '%') + '</div>';
     else {
-      h = S.map((s, i) => '<div class="brs"><span class="no">' + (i + 1) + '</span><div class="pr">' + dotN(s.a.account) + ' <b>' + qT(s.a.q) + '</b> ' + ivT(s.a.iv) + '<span class="plus">+</span>' + dotN(s.b.account) + ' <b>' + qT(s.b.q) + '</b> ' + ivT(s.b.iv) + '</div><div class="r"><b>' + t('{lo} to {hi}', { lo: qT(s.lo), hi: qT(s.hi) }) + '</b> <small>' + t('avg {q}', { q: qT(s.avg) }) + ' \u00b7 IV ' + s.iv + '</small></div>' +
+      const open = S.filter(isOpen).length, E = eggsOf(v), line = (x, c) => '<div class="' + (c || 'brd') + ' ln">' + x + '</div>', deep = v.changed === 'options' || v.changed === 'lost';
+      h = S.map((s, i) => '<div class="brs ' + s.state + '"><span class="no">' + (s.state === 'done' ? '\u2713' : i + 1) + '</span><div class="pr">' + dotN(s.a.account) + ' <b>' + qT(s.a.q) + '</b> ' + ivT(s.a.iv) + '<span class="plus">+</span>' + dotN(s.b.account) + ' <b>' + qT(s.b.q) + '</b> ' + ivT(s.b.iv) + '</div><div class="r"><b>' + t('{lo} to {hi}', { lo: qT(s.lo), hi: qT(s.hi) }) + '</b> <small>' + t('avg {q}', { q: qT(s.avg) }) + ' \u00b7 IV ' + s.iv + '</small></div>' +
         '<div class="co"><span class="op">' + opt(s.o) + (s.potions || []).map(potionT).join('') + '</span></div><div class="r nd">' + needs(s) + '</div></div>').join('');
-      if (!S.length) h += '<div class="brd">' + (WHY[v.why] ? WHY[v.why]() : v.waiting ? t('Wait for the eggs: every pair ready now would lower the chance or be wasted.') : v.busy ? t('Working the plan out\u2026') : WHY['no-pair']()) + '</div>';
-      if (S.length && !v.free) h += '<div class="brd ln">' + t('No incubator is free: this is the next one to do.') + '</div>';
-      else if (S.length && v.free > S.length) h += '<div class="brd ln">' + (v.free - S.length === 1 ? t('Leave the other incubator empty for now: waiting for these results saves breedings.') : t('Leave the other {n} incubators empty for now: waiting for these results saves breedings.', { n: v.free - S.length })) + '</div>';
+      if (v.failed && !v.busy) h += line(t('The plan could not be worked out.'), 'brw');
+      if (v.busy) { /* the button shows how far it is */ }
+      else if (!open && v.reached) { h += line(WHY.reached()); lit = false; }
+      else if (!open && S.length && !deep && E.ready) { h += line(t('All steps are done. Hatch the ready egg first, then calculate.'), 'gold'); lit = false; }
+      else if (!open && S.length && !deep && !v.free) { h += line(t('All steps are done.') + (E.next === null ? '' : ' ' + t('Next egg ready in {time}.', { time: dur(E.next) }))); lit = false; }
+      else {
+        if (!S.length && !deep) h += line(WHY[v.why] ? WHY[v.why]() : v.waiting ? t('Wait for the eggs: every pair ready now would lower the chance or be wasted.') : WHY['no-pair']());
+        if (v.changed) h += line((!open && S.length && !deep ? t('All steps are done.') + ' ' : '') + CHANGED[v.changed](), 'gold');
+        else if (!open && S.length) h += line(t('All steps are done.'));
+        if (open && !v.free) h += line(t('No incubator is free: this is the next one to do.'));
+        const rest = Math.min(v.free - open, v.leave || 0); if (S.length && !v.changed && rest > 0) h += line(rest === 1 ? t('Leave the other incubator empty for now: waiting for these results saves breedings.') : t('Leave the other {n} incubators empty for now: waiting for these results saves breedings.', { n: rest }));
+      }
       const O = v.outlook; if (O && O.outOfStones > 0.2) h += '<div class="brw ln">\u26a0 ' + t('Stones are the limit: {n} in 100 runs use them all first.', { n: Math.round(O.outOfStones * 100) }) + '</div>';
       if (v.notes && v.notes.indexOf('stock-unknown') >= 0) h += '<div class="brd ln">' + t('The mochila was not read yet.') + '</div>';
     }
-    return '<div class="card">' + title(t('Breed now'), (v.free === 1 ? t('1 incubator free') : t('{n} incubators free', { n: v.free || 0 })) + ' <button type="button" class="brx sm" data-br="again" title="' + t('Work the plan out again') + '" aria-label="' + t('Work the plan out again') + '">\u21bb</button>') + h + '</div>';
+    if (v.failed) lit = true;
+    const calc = v.busy ? '<button type="button" class="brb calc" disabled>' + t('Calculating\u2026 {n}%', { n: Math.round((v.share || 0) * 100) }) + '</button>' : '<button type="button" class="brb calc' + (lit ? ' lit' : '') + '" data-br="calc" title="' + t('Work out the next steps with what you have now') + '">' + t('Calculate') + '</button>';
+    return '<div class="card">' + title(t('Breed now'), (v.free === 1 ? t('1 incubator free') : t('{n} incubators free', { n: v.free || 0 })) + ' ' + calc) + h + '</div>';
   }
   function incubators(v) {
-    const steps = {}; ((v && v.steps) || []).forEach((s, i) => { if (s.to) (steps[s.to] = steps[s.to] || []).push(i + 1); });
+    const steps = {}; ((v && v.steps) || []).forEach((s, i) => { if (s.to && isOpen(s)) (steps[s.to] = steps[s.to] || []).push(i + 1); });
     let used = 0, all = 0; const fold = v && !v.free ? {} : steps;
     const cols = accounts.map(a => {
       const eggs = (Array.isArray(a.eggs) ? a.eggs : []).map(e => Object.assign({ e: e }, eggState(e))).filter(x => !x.gone), n = Number(a.breedSlots) || 0; if (!n && !eggs.length) return '';
@@ -111,12 +137,13 @@
   }
   const tile = (l, val, x, c) => '<div><div class="l">' + l + '</div><div class="v"' + (c ? ' style="color:' + c + '"' : '') + '>' + val + '</div><div class="x">' + x + '</div></div>';
   function buyT(b) { const L = Object.keys(b || {}).map(k => n0(b[k]) + ' ' + (k === 'adupoke' ? 'Adupoke' : esc(stone(k)))); return L.length ? '<div class="brw">' + t('buy {list}', { list: L.join(', ') }) + '</div>' : ''; }
+  const old = v => !!v.changed && v.changed !== 'free' && !v.busy;          // the chances and the costs are of before something changed
   function boxes(v) {
     const p = v.project, wait = v.busy ? '\u2026' : '\u2014', col = x => (x >= 0.6 ? 'var(--green)' : x >= 0.3 ? 'var(--gold)' : 'var(--red)');
     const inc = v.incubators === 1 ? t('typical, at best, 1 incubator') : t('typical, at best, {n} incubators', { n: v.incubators });
     const src = p.limit ? t('with your food and mochila') : t('with your food, buying the rest');
     const O = v.outlook, half = O && O.p >= 0.5, few = t('fewer than half of the runs get there');
-    return '<div class="brn">' + tile(t('Chance of {q}', { q: qT(p.tq) }), O ? pct(O.p) : wait, src, O ? col(O.p) : '') + tile(t('Breedings'), O ? (half ? nT(O.n50) : '\u2014') : wait, O ? (half ? (O.p >= 0.9 ? t('typical \u00b7 unlucky {n}', { n: nT(O.n90) }) : t('typical \u00b7 {n} in 100 runs fall short', { n: Math.round((1 - O.p) * 20) * 5 })) : few) : '') +
+    return '<div class="brn' + (old(v) ? ' old' : '') + '"' + (old(v) ? ' title="' + t('From the last calculation') + '"' : '') + '>' + tile(t('Chance of {q}', { q: qT(p.tq) }), O ? pct(O.p) : wait, src, O ? col(O.p) : '') + tile(t('Breedings'), O ? (half ? nT(O.n50) : '\u2014') : wait, O ? (half ? (O.p >= 0.9 ? t('typical \u00b7 unlucky {n}', { n: nT(O.n90) }) : t('typical \u00b7 {n} in 100 runs fall short', { n: Math.round((1 - O.p) * 20) * 5 })) : few) : '') +
       tile(t('Time'), O ? (half ? t('{n} days', { n: daysT(O.days) }) : '\u2014') : wait, inc) + tile(t('Cost, typical'), O ? (half ? goldT(O.cost.gold) : '\u2014') : wait, O && half ? stuff(O.cost) + buyT(O.cost.buy) : O ? few : '') + '</div>';
   }
   function far(v) {
@@ -124,7 +151,7 @@
     if (!R) h = '<div class="brd">' + (v.busy ? t('Working it out\u2026') : '\u2014') + '</div>';
     else h = '<table><tr><th>' + t('Target') + '</th><th>' + t('Chance') + '</th><th>' + t('Typical') + '</th><th>' + t('Unlucky') + '</th><th>' + t('Days') + '</th><th></th></tr>' + R.map(g => '<tr class="' + (g.goal ? 'sel' : g.p < 0.2 ? 'off' : 'pick') + '"' + (g.goal ? '' : ' data-br="set:tq:' + g.target + '" title="' + t('Make this the goal') + '"') + '><td><b>' + qT(g.target) + '</b></td><td><span class="brbar"><i style="width:' + Math.round(g.p * 100) + '%"></i></span>' + pct(g.p) + '</td><td>' + (g.p >= 0.5 ? nT(g.n50) : '\u2014') + '</td><td>' + (g.p >= 0.9 ? nT(g.n90) : '\u2014') + '</td><td>' + (g.p >= 0.5 ? daysT(g.days) : '\u2014') + '</td><td class="brd">' +
       (g.goal ? '<span class="gold">' + t('your goal') + '</span>' : g.target === v.recommended ? t('best for your food') : g.p < 0.2 ? (g.stones ? t('not enough stones') : t('not enough food')) : '') + '</td></tr>').join('') + '</table>';
-    return '<div class="card">' + title(t('How far can it go?')) + h + '</div>';
+    return '<div class="card' + (old(v) ? ' old' : '') + '">' + title(t('How far can it go?'), old(v) ? '<span class="gold">' + t('From the last calculation') + '</span>' : '') + h + '</div>';
   }
   function history(v) {
     const H = v.history || [];
@@ -167,6 +194,7 @@
   }
   function draw(force) {
     if (!ui.open) return;
+    if (ui.down && !force) { ui.late = true; return; }          // (never between the press and the release of the mouse: the button under it would be another one, and the click lost)
     const f = document.activeElement, typing = f && view.contains(f) && f.tagName === 'INPUT' && f.type !== 'checkbox'; if (typing && !force) return;          // (never while the player is typing)
     let h; try { h = html(); } catch (e) { if (typeof diagNote === 'function') diagNote('breeding: ' + e.message); return; }
     if (view.dataset.html === h) return; view.dataset.html = h;
@@ -176,13 +204,13 @@
     const m = view.querySelector('.brmo'); if (m && m.firstElementChild && m.querySelector('table').offsetWidth > m.clientWidth - 23) m.classList.add('tight');          // (large numbers of four accounts, or a wide font: smaller, the item's name is what gets cut)
     const g = view.querySelector('.brg'); if (g && typeof fitEggLines === 'function') fitEggLines(g);
   }
-  async function refresh(again) {
+  async function refresh() {
     const seq = ++ui.seq; clearTimeout(ui.timer);
     if (!ui.open) return;
     if (!document.hidden && view.offsetParent !== null) {
       const L = await ask('list'); if (seq !== ui.seq) return; if (L) ui.list = L;
       if (ui.list && ui.list.projects.length && !ui.list.projects.some(p => p.id === ui.list.cur)) ui.list.cur = ui.list.projects[0].id;
-      if (!ui.pick && ui.list && ui.list.projects.length) { const v = await ask('view', { id: ui.list.cur, all: ui.all, again: again === true }); if (seq !== ui.seq) return; if (v) ui.v = v; }
+      if (!ui.pick && ui.list && ui.list.projects.length) { const v = await ask('view', { id: ui.list.cur, all: ui.all }); if (seq !== ui.seq) return; if (v) ui.v = v; }
       draw();
     }
     ui.timer = setTimeout(refresh, ui.v && ui.v.busy && !ui.pick ? 700 : 5000);
@@ -202,7 +230,7 @@
     if (k === 'del') { ui.del = x; return draw(true); }
     if (k === 'delyes') { await ask('del', x); ui.v = null; return refresh(); }
     if (k === 'best') return ui.v && ui.v.recommended && change({ tq: ui.v.recommended });
-    if (k === 'again') return refresh(true);
+    if (k === 'calc') { if (!ui.list) return; await ask('view', { id: ui.list.cur, calc: true }); return refresh(); }
     if (k === 'all') { ui.all = !ui.all; return refresh(); }
     if (k === 'set') { const j = x.indexOf(':'), f = x.slice(0, j), val = x.slice(j + 1), o = {}; o[f] = f === 'tq' ? Number(val) : val === '1'; return change(o); }
   }
@@ -214,6 +242,7 @@
     if (k === 'min') { if (e.target.validity.badInput) return; const min = isFinite(n) && n > 0 ? Math.floor(Math.min(5, n) * 100 + 1e-6) * 10 : 0; e.target.value = min ? q2(min) : ''; return change({ min: min }); }          // (emptied: every food counts again)
     if (k !== 'tq' || !isFinite(n)) return;
     const tq = Math.floor(Math.max(1, Math.min(5, n)) * 100 + 1e-6) * 10; e.target.value = q2(tq); change({ tq: tq }); });
+  view.addEventListener('pointerdown', () => { ui.down = true; }); ['pointerup', 'pointercancel', 'blur'].forEach(k => window.addEventListener(k, () => { if (!ui.down) return; ui.down = false; if (ui.late) { ui.late = false; setTimeout(draw, 0); } }));
   document.addEventListener('visibilitychange', () => { if (ui.open && !document.hidden) refresh(); });
 
   function show(on) {

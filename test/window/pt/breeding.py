@@ -27,7 +27,12 @@ EXACT = {
   'Minimum food quality': 'Qualidade mínima da comida', 'Food below this quality is ignored. Empty: every food counts.': 'A comida abaixo desta qualidade é ignorada. Vazio: toda comida conta.', '{n} below {q} left out': '{n} abaixo de {q} de fora',
   # breed now
   'Missing in {name}: {list}': 'Falta em {name}: {list}',
-  'Breed now': 'Cruzar agora', '1 incubator free': '1 incubadora livre', '{n} incubators free': '{n} incubadoras livres', 'Work the plan out again': 'Calcular o plano de novo',
+  'Breed now': 'Cruzar agora', '1 incubator free': '1 incubadora livre', '{n} incubators free': '{n} incubadoras livres', 'Calculate': 'Calcular', 'Calculating… {n}%': 'Calculando… {n}%', 'Work out the next steps with what you have now': 'Calcular os próximos passos com o que você tem agora',
+  'Breeding started': 'Breed iniciado', 'Ready: start the breeding': 'Pronto: pode iniciar o breed',
+  '{q} was used in another breeding: calculate again': 'O {q} foi usado em outro breed: calcule de novo', '{q} is on no account now. If it was sold or released, calculate again.': 'O {q} não está em nenhuma conta agora. Se foi vendido ou solto, calcule de novo.',
+  'The goal or an option changed: calculate again.': 'A meta ou uma opção mudou: calcule de novo.', 'A step cannot be done any more: calculate again.': 'Um passo não dá mais para fazer: calcule de novo.', 'An egg hatched since this plan: calculate again.': 'Um ovo chocou depois deste plano: calcule de novo.',
+  'An incubator is free: calculate the next steps.': 'Há uma incubadora livre: calcule os próximos passos.', 'Your food changed since this plan: calculate again.': 'Sua comida mudou depois deste plano: calcule de novo.', 'Your items changed since this plan: calculate again.': 'Seus itens mudaram depois deste plano: calcule de novo.',
+  'All steps are done.': 'Todos os passos foram feitos.', 'All steps are done. Hatch the ready egg first, then calculate.': 'Todos os passos foram feitos. Choque primeiro o ovo pronto, depois calcule.', 'Next egg ready in {time}.': 'Próximo ovo pronto em {time}.', 'From the last calculation': 'Do último cálculo',
   'Working the plan out…': 'Calculando o plano…', 'Working it out…': 'Calculando…', 'The plan could not be worked out.': 'Não foi possível calcular o plano.',
   'Doubled': 'Custo dobrado', '{lo} to {hi}': '{lo} a {hi}', 'avg {q}': 'média {q}',
   'Move {q} to the breeding box': 'Mova o {q} para a breeding box', 'Move both to the breeding box': 'Mova os dois para a breeding box', 'both in the breeding box': 'os dois na breeding box',
