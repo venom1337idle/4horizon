@@ -37,7 +37,7 @@ function eggMon(e, account, G) {
   return { id: 'egg:' + e.id, egg: true, account: Number(account), speciesId: e.speciesId, quality: at(2) / 1000, lo: at(0), hi: at(1), iv: e.from.ivs, shiny: !!e.shiny, level: 1, slot: null, box: true, locked: false };
 }
 
-// opt: { main (key "account:id"), target (3.9 or thousandths), accounts ([1, 3]; none = all), built { key: true / false }, off { key: true }, trained (true: trained ones may be food), locked (true: locked ones may be food: they are unlocked first),
+// opt: { main (key "account:id"), target (3.9 or thousandths), accounts ([1, 3]; none = all), built { key: true / false }, off { key: true }, theirs { key: true } (main lines of other projects: never food), trained (true: trained ones may be food), locked (true: locked ones may be food: they are unlocked first),
 //        min (thousandths: a food of a lower quality is left out, 0 or none = all),
 //        eggs (true: the eggs of the species count, with their average),
 //        sameAccount (true: only the main line's account), noLimit (true: do not limit by what is on hand), budget (breedings at most; none = as many as there is food) }
@@ -58,12 +58,12 @@ function build(box, types, G, opt) {
   // (every breeding uses one Pokémon up: the food is the real end, so the budget is never what stops a plan)
   const inAccounts = m => (opt.sameAccount ? m.account === main.account : !opt.accounts || opt.accounts.includes(m.account) || m === main);
   const builtOf = m => { const k = keyOf(m); if (m.egg) return true; if (opt.built && opt.built[k] !== undefined) return !!opt.built[k]; return hatched.has(k) || (!m.shiny && T(m.quality) > WILD_TOP); };
-  const line = m => ({ id: keyOf(m), q: T(m.quality), iv: m.iv, built: builtOf(m), account: m.account, box: !!m.box });
+  const line = m => ({ id: keyOf(m), q: T(m.quality), iv: m.iv, built: builtOf(m), account: m.account, box: !!m.box, sid: m.speciesId });
   const lines = [];
   all.forEach(m => {
     if (m === main) return;
     const why = !known(m) ? 'unknown' : isDitto(m) ? 'ditto' : !inAccounts(m) ? 'account' : !!m.shiny !== !!main.shiny ? 'shiny' : active(m) ? 'active' : m.locked && !opt.locked ? 'locked' : m.gym ? 'gym' :
-      m.slot !== null && m.slot !== undefined ? 'team' : opt.off && opt.off[keyOf(m)] ? 'off' : opt.min && T(m.quality) < opt.min ? 'min' : (m.level || 1) >= TRAINED && !opt.trained ? 'trained' : !beats(main, m) ? 'iv' : null;
+      m.slot !== null && m.slot !== undefined ? 'team' : opt.theirs && opt.theirs[keyOf(m)] ? 'project' : opt.off && opt.off[keyOf(m)] ? 'off' : opt.min && T(m.quality) < opt.min ? 'min' : (m.level || 1) >= TRAINED && !opt.trained ? 'trained' : !beats(main, m) ? 'iv' : null;
     if (why) { excluded.push({ id: keyOf(m), why }); return; }
     lines.push(line(m)); meta[keyOf(m)] = m;
   });
@@ -84,12 +84,12 @@ function build(box, types, G, opt) {
   return { error: null, pos: { main: line(main), lines, gap: Math.round((G.maxQualityDiff || 0.2) * 1000), target: tq === null ? null : Math.min(tq, Math.round((G.qualityCap || 5) * 1000)), budget: opt.budget || Math.max(300, lines.length), stock },
     slots: slotsKnown ? slots : 1, incubators: total || 1, excluded, notes, meta, have, accounts: used, shiny: !!main.shiny };
 }
-// what the account of each step has too little of for it (owner, 2026-12-24): [{ account, items: [{ id, n }] }] or null. steps: [{ option, at }]. Two steps on one account share its mochila.
+// what the account of each step has too little of for it (owner, 2026-12-24): [{ account, items: [{ id, n }] }] or null. steps: [{ option, at, types (its own, else types) }]. Two steps on one account share its mochila.
 function short(steps, types, shiny, G, stock) {
   const left = {};
   return steps.map(s => {
     if (!stock || !stock[s.at]) return null;          // (its mochila was not read yet: nothing can be said)
-    const h = left[s.at] = left[s.at] || Object.assign({}, stock[s.at]), c = cost(s.option, types, shiny, G), use = Object.assign({}, c.stones), items = [];
+    const h = left[s.at] = left[s.at] || Object.assign({}, stock[s.at]), c = cost(s.option, s.types || types, shiny, G), use = Object.assign({}, c.stones), items = [];
     if (c.adupokes) use[G.adupokeItemId || 'adupoke'] = c.adupokes;
     Object.keys(use).forEach(id => { const n = use[id] - (h[id] || 0); if (n > 0) items.push({ id, n }); h[id] = Math.max(0, -n); });
     return items.length ? { account: s.at, items } : null; });

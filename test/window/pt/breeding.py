@@ -20,7 +20,7 @@ EXACT = {
   # projects
   'Projects': 'Projetos', 'New project': 'Novo projeto', 'Delete this project': 'Excluir este projeto', 'Delete?': 'Excluir?',
   'A project raises one Pokémon to the quality you want. Start one with “New project”.': 'Um projeto leva um Pokémon até a qualidade que você quer. Comece um em “Novo projeto”.',
-  'New project: choose a species': 'Novo projeto: escolha uma espécie', 'Search a species': 'Procurar uma espécie', 'No species matches.': 'Nenhuma espécie encontrada.', '{n} · best {q}': '{n} · melhor {q}',
+  'New project: choose a species': 'Novo projeto: escolha uma espécie', 'Search a species': 'Procurar uma espécie', 'No species matches.': 'Nenhuma espécie encontrada.',
   'No Pokémon yet. The game sends them when an account logs in.': 'Nenhum Pokémon ainda. O jogo manda quando uma conta faz login.',
   'Reading the Pokémon of every account…': 'Lendo os Pokémon de todas as contas…', 'The Breeding screen needs a newer 4horizon.': 'A tela de Breeding precisa de um 4horizon mais novo.',
   'Choose the main line': 'Escolha a linha principal', 'Shiny': 'Shiny',
@@ -59,7 +59,7 @@ EXACT = {
   'No food for this main line. Catch more of this species, or change the switches above.': 'Sem comida para esta linha principal. Capture mais desta espécie ou mude as opções acima.',
   'Not enough stones for one breeding. Choose “Food only” to plan anyway.': 'Faltam pedras para um breed. Escolha “Só comida” para planejar mesmo assim.',
   'This goal is out of reach with the Pokémon you have.': 'Esta meta está fora de alcance com os Pokémon que você tem.', 'No two Pokémon are close enough in quality to breed (0.20 at most).': 'Não há dois Pokémon com qualidades próximas o bastante para cruzar (no máximo 0,20).',
-  'The main line was not found: it was sold, released or bred while 4horizon was closed. Press Change and choose another.': 'A linha principal não foi encontrada: foi vendida, solta ou cruzada com o 4horizon fechado. Aperte Trocar e escolha outra.',
+  'The main line is on no account now. In the middle of a trade, just wait: the plan goes on when it arrives. If it was sold, released or bred while 4horizon was closed, press Change and choose another.': 'A linha principal não está em nenhuma conta agora. No meio de uma troca, é só esperar: o plano continua quando ela chegar. Se foi vendida, solta ou cruzada com o 4horizon fechado, aperte Trocar e escolha outra.',
   'Waiting for the accounts to log in: the game sends the Pokémon then.': 'Esperando as contas entrarem: é aí que o jogo manda os Pokémon.', 'The game data of 4horizon could not be read.': 'Não foi possível ler os dados do jogo do 4horizon.',
   # the incubators
   'free': 'livre', 'step {n}': 'passo {n}', '{a} of {b} busy': '{a} de {b} ocupadas', 'No account has sent its incubators yet.': 'Nenhuma conta mandou as incubadoras ainda.',
@@ -73,10 +73,18 @@ EXACT = {
   'How many breedings each account can pay for with its own items (Doubled + Adupoke)': 'Quantos breeds cada conta consegue pagar com os próprios itens (Custo dobrado + Adupoke)',
   'best for your food': 'melhor para a sua comida', 'Best for my food': 'Melhor possível',
   'The highest goal with a chance of 80% or more with the food you have now: {q}': 'A maior meta com chance de 80% ou mais com a comida que você tem agora: {q}', 'No goal reaches a chance of 80% with the food you have now.': 'Nenhuma meta chega a 80% de chance com a comida que você tem agora.', 'not enough food': 'comida insuficiente', 'not enough stones': 'pedras insuficientes',
+  # a main line typed in, and an evolved one
+  'Create': 'Criar', 'created': 'criado', 'Edit': 'Editar', 'Type its new IV or quality': 'Digitar o novo IV ou a nova qualidade', 'Type in one that is on none of your accounts': 'Digitar um que não está em nenhuma das suas contas',
+  'For a main line that is on none of your accounts. The food is still your own Pokémon.': 'Para uma linha principal que não está em nenhuma das suas contas. A comida continua sendo os seus Pokémon.',
+  'Kind': 'Tipo', 'Use as main line': 'Usar como linha principal',
+  'Food': 'Comida', 'Use the Pokémon of this stage as food: one or more can be on': 'Usar os Pokémon deste estágio como comida: pode ligar um ou mais',
+  'The plan says when a food has to evolve before it meets the main line.': 'O plano avisa quando uma comida precisa evoluir antes de cruzar com a linha principal.',
+  'Evolve {q} to {name} first: both parents must be the same species': 'Evolua o {q} para {name} primeiro: os dois pais precisam ser da mesma espécie',
+  '“Create” is for one that is on none of your accounts.': '“Criar” serve para um que não está em nenhuma das suas contas.',
   # the Pokémon and the history
   'Pokémon of this species': 'Pokémon desta espécie', '{n} can be food': '{n} podem ser comida', '{n} caught, never bred ({lo} to {hi})': '{n} capturados, nunca cruzados ({lo} a {hi})', 'Show all': 'Mostrar todos', 'Show fewer': 'Mostrar menos',
   'Box': 'Box', 'in box': 'na box', 'In the breeding box': 'Na breeding box', '{n} in the box': '{n} na box', 'Ignore': 'Ignorar', 'ignored': 'ignorado', '{n} ignored': '{n} ignorados', 'Ignore: never use this one as food in this project': 'Ignorar: nunca usar este como comida neste projeto',
-  'in an egg': 'num ovo', 'not used: the active one': 'não usado: é o ativo', 'not used: in the team': 'não usado: na equipe', 'not used: locked': 'não usado: bloqueado', 'not used: at a gym': 'não usado: num ginásio',
+  'in an egg': 'num ovo', 'not used: the active one': 'não usado: é o ativo', 'not used: in the team': 'não usado: na equipe', 'not used: locked': 'não usado: bloqueado', 'not used: at a gym': 'não usado: num ginásio', 'not used: main line of another project': 'não usado: linha principal de outro projeto',
   'not used: level 100+': 'não usado: nível 100+', 'not used: higher IV than the main line': 'não usado: IV maior que o da linha principal', 'not used: Ditto': 'não usado: Ditto',
   'Parents': 'Pais', 'Option': 'Opção', 'Expected': 'Esperado', 'Result': 'Resultado', 'not seen': 'não visto', 'in the incubator': 'na incubadora', 'The breedings of this species appear here, from now on.': 'Os breeds desta espécie aparecem aqui a partir de agora.',
 }

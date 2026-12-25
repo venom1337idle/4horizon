@@ -110,6 +110,7 @@ for (const s of G.j) {
     l: s.learnset.map(e => [e.move, e.level, e.cooldownMs]),
     h: s.huntLevel
   };
+  if (s.evolvesFrom) species[s.id].f = s.evolvesFrom;          // (what it evolves from: the Breeding planner's main line may be an evolved one)
 }
 
 // lang-82: the moves a wild Pokémon uses (its own-type damaging moves first, in the order it learns them, then the others, up to wild.moves;

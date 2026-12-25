@@ -1516,7 +1516,7 @@
     window.addEventListener('message', e => { const m = e.data; if (m && m.type === 'bar-toggle' && e.source === dash.contentWindow) setBar(!ui.nobar); });
     window.addEventListener('message', e => { const m = e.data; if (m && m.type === 'analyzer-reset' && e.source === dash.contentWindow) analyzerResetAll(); });          // lang-83: Reset, confirmed in the dashboard
     // lang-86: the Breeding screen of the dashboard asks the main process (breeding-planner.js) through here: only its own frame, only these words
-    const BREED_ASKS = ['list', 'species', 'mons', 'add', 'set', 'del', 'view', 'close'];
+    const BREED_ASKS = ['list', 'species', 'mons', 'family', 'add', 'set', 'del', 'view', 'close'];
     window.addEventListener('message', async e => {
       const m = e.data; if (!m || m.type !== 'breed-ask' || e.source !== dash.contentWindow || typeof m.id !== 'string' || !BREED_ASKS.includes(m.what)) return;
       let data = null; try { data = api.breedingAsk ? await api.breedingAsk(m.what, m.arg) : null; } catch (err) { data = null; }

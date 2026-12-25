@@ -19,8 +19,8 @@
   // a quality: 2 decimals, cut and never rounded, like the game (2026-12-24); qT: in the colour of its tier
   const q2 = q => (Math.floor(q / 10 + 1e-6) / 100).toFixed(2), qT = q => '<span class="nw" style="' + qCss(Number(q2(q))) + '">' + q2(q) + '</span>', n0 = x => (x >= 1e6 ? I18N.num(x / 1e6, 1) + 'M' : I18N.int(x));
   const ivT = v => '<b class="nw" style="' + ivCss(v) + '">IV ' + v + '</b>';
-  const dot = n => '<span class="dot" style="background:' + COLORS[(n - 1) % COLORS.length] + '"></span>';
-  const who = n => (accounts[n - 1] ? accName(accounts[n - 1]) : esc(t('Account {n}', { n: n })));
+  const dot = n => !n ? '<span class="dot made"></span>' : '<span class="dot" style="background:' + COLORS[(n - 1) % COLORS.length] + '"></span>';
+  const who = n => !n ? t('created') : (accounts[n - 1] ? accName(accounts[n - 1]) : esc(t('Account {n}', { n: n })));
   const dotN = n => '<span class="dotn" title="' + who(n).replace(/"/g, '&quot;') + '">' + dot(n) + '</span>';          // a dot with no name beside it: the account's name when the mouse is over it
   const opt = o => ({ N: () => t('Normal'), D: () => t('Doubled'), NA: () => t('Normal') + ' + Adupoke', DA: () => t('Doubled') + ' + Adupoke' }[o] || (() => '?'))();
   const POTION = { strength: () => t('Strength Potion'), quality: () => t('Quality Potion') }, POTION_TIP = { strength: () => t('10% chance of +1 IV'), quality: () => t('10% chance of +0.10 quality') };
@@ -44,28 +44,33 @@
   const best = v => { const r = v.recommended, on = !!r && v.project.tq === r, tip = r ? t('The highest goal with a chance of 80% or more with the food you have now: {q}', { q: q2(r) }) : v.busy ? t('Working it out\u2026') : t('No goal reaches a chance of 80% with the food you have now.');
     return '<button type="button" class="brb' + (on ? ' on' : '') + '" data-br="best"' + (r ? '' : ' disabled') + ' title="' + esc(tip) + '" aria-pressed="' + on + '">' + t('Best for my food') + '</button>'; };
 
+  // the evolution stages whose Pok\u00e9mon are food: one or more, with how many there are of each
+  const foodRow = (L, act) => '<span class="brd">' + t('Food') + '</span> <span class="brfo">' + L.map(f => btn(f.on, act + f.sid, esc(f.name) + ' (' + n0(f.n) + ')', t('Use the Pok\u00e9mon of this stage as food: one or more can be on'))).join(' ') + '</span>';
+
   // ---------- the cards ----------
   function projects() {
     const L = (ui.list && ui.list.projects) || [];
-    return '<div class="card brp">' + title(t('Projects'), '') + L.map(p => '<div class="brj' + (ui.list.cur === p.id && !ui.pick ? ' on' : '') + '" data-br="open:' + esc(p.id) + '" role="button" tabindex="0">' + monPic(p.sid, p.shiny, p.name) + '<div class="nm"><b>' + esc(p.name) + (p.shiny ? ' ' + star : '') + '</b><small>' +
+    return '<div class="card brp">' + title(t('Projects'), '') + L.map(p => '<div class="brj' + (ui.list.cur === p.id && !ui.pick ? ' on' : '') + '" data-br="open:' + esc(p.id) + '" role="button" tabindex="0">' + monPic(p.msid || p.sid, p.shiny, p.name) + '<div class="nm"><b>' + esc(p.name) + (p.shiny ? ' ' + star : '') + '</b><small>' +
       (p.q === null ? '?' : qT(p.q)) + ' \u2192 ' + qT(p.tq) + '</small></div>' +
       (ui.del === p.id ? '<button type="button" class="brb del" data-br="delyes:' + esc(p.id) + '">' + t('Delete?') + '</button>' : '<button type="button" class="brx" data-br="del:' + esc(p.id) + '" title="' + t('Delete this project') + '" aria-label="' + t('Delete this project') + '">\u00d7</button>') + '</div>').join('') +
       '<button type="button" class="brb new' + (ui.pick ? ' on' : '') + '" data-br="new">+ ' + t('New project') + '</button></div>';
   }
   function head(v) {
     const p = v.project, m = v.main, mine = m ? who(m.account) : '';
-    return '<div class="card">' + '<div class="brh">' + monPic(p.sid, m && m.shiny, v.name) + '<div><b class="big">' + esc(v.name) + (m && m.shiny ? ' ' + star : '') + '</b>' +
-      (m ? '<div><span class="brd">' + t('Main line') + '</span> <b>' + (m.egg ? rangeT([m.egg.lo, m.egg.hi]) : qT(m.q)) + '</b> \u00b7 ' + ivT(m.iv) + ' \u00b7 ' + dot(m.account) + ' ' + mine + '</div>' + (m.egg ? '<div class="brw">' + t('In an egg now: the plan uses the average of its projection.') + '</div>' : '') : '') + '</div><span class="grow"></span>' + btn(false, 'change', t('Change'), t('Choose another main line')) + types(v) + '</div>' +
+    return '<div class="card">' + '<div class="brh">' + monPic(p.msid || p.sid, m && m.shiny, v.name) + '<div><b class="big">' + esc(v.name) + (m && m.shiny ? ' ' + star : '') + '</b>' +
+      (m ? '<div><span class="brd">' + t('Main line') + '</span> <b>' + (m.egg ? rangeT([m.egg.lo, m.egg.hi]) : qT(m.q)) + '</b> \u00b7 ' + ivT(m.iv) + ' \u00b7 ' + dot(m.account) + ' ' + mine + '</div>' + (m.egg ? '<div class="brw">' + t('In an egg now: the plan uses the average of its projection.') + '</div>' : '') : '') + '</div><span class="grow"></span>' + (m && m.made ? btn(false, 'edit', t('Edit'), t('Type its new IV or quality')) : '') + btn(false, 'change', t('Change'), t('Choose another main line')) + types(v) + '</div>' +
       '<div class="bro"><span class="brd">' + t('Goal') + '</span><div class="nw">' + best(v) + ' <input type="number" data-bri="tq" min="1" max="5" step="0.05" value="' + q2(p.tq) + '" style="' + qCss(p.tq / 1000) + '" title="' + t('Quality wanted') + '" aria-label="' + t('Quality wanted') + '"></div>' +
       '<span class="brd">' + t('Leftovers') + '</span><div>' + btn(p.avoid, 'set:avoid:1', t('Avoid'), t('Prefer plans that do not leave a bred Pok\u00e9mon unused')) + ' ' + btn(!p.avoid, 'set:avoid:0', t('Allow')) + '</div>' +
-      '<span class="brd">' + t('Food from') + '</span><div>' + btn(p.all, 'set:all:1', t('All accounts')) + ' ' + btn(!p.all, 'set:all:0', mine ? t('Only {name}', { name: mine }) : t('One account')) + '</div>' +
+      '<span class="brd">' + t('Food from') + '</span><div>' + btn(p.all, 'set:all:1', t('All accounts')) + (p.made ? '' : ' ' + btn(!p.all, 'set:all:0', mine ? t('Only {name}', { name: mine }) : t('One account'))) + '</div>' +
       '<span class="brd">' + t('Limit by') + '</span><div>' + btn(!p.limit, 'set:limit:0', t('Food only'), t('Only your Pok\u00e9mon limit the plan: what is missing of the rest is shown to buy')) + ' ' + btn(p.limit, 'set:limit:1', t('Food + mochila'), t('The plan never uses more Adupokes or stones than the accounts have')) + '</div>' +
       '<span class="brd">' + t('Locked') + '</span><div>' + btn(!p.locked, 'set:locked:0', t('Don\u2019t use')) + ' ' + btn(p.locked, 'set:locked:1', t('Use'), t('Locked Pok\u00e9mon count as food too: the plan says which one to unlock')) + '</div>' +
       '<span class="brd">' + t('Level 100+') + '</span><div>' + btn(!p.trained, 'set:trained:0', t('Don\u2019t use')) + ' ' + btn(p.trained, 'set:trained:1', t('Use'), t('Pok\u00e9mon of level 100 and up count as food too')) + '</div>' +
+      (v.foods ? '<div class="brmin">' + foodRow(v.foods, 'food:') + '</div>' : '') +
       '<div class="brmin"><span class="brd">' + t('Minimum food quality') + '</span> <input type="number" data-bri="min" min="0" max="5" step="0.05" value="' + (p.min ? q2(p.min) : '') + '"' + (p.min ? ' style="' + qCss(p.min / 1000) + '"' : '') + ' placeholder="\u2014" title="' + t('Food below this quality is ignored. Empty: every food counts.') + '" aria-label="' + t('Minimum food quality') + '">' + (p.min && v.low !== undefined ? '<span class="brd">' + t('{n} below {q} left out', { n: n0(v.low), q: qT(p.min) }) + '</span>' : '') + '</div></div></div>';
   }
   const nm = n => qT(n.q) + (n.twin ? ' ' + ivT(n.iv) : '');          // (two of the same quality in one step: the IV tells them apart)
   const need = n => ({ 'to-breeding-box': () => t('Move {q} to the breeding box', { q: nm(n) }), unlock: () => t('Unlock {q}', { q: nm(n) }), 'not-active': () => t('{q} is the active one: change it', { q: nm(n) }), 'leave-team': () => t('Take {q} out of the team', { q: nm(n) }),
+    evolve: () => t('Evolve {q} to {name} first: both parents must be the same species', { q: nm(n), name: esc(n.name || '') }),
     trade: () => t('Trade {q} to {name}', { q: nm(n), name: who(n.to) }), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
   // one step: only the next thing to do, then "ready", then "started" (the planner follows the two Pok\u00e9mon live)
   function needs(s) {
@@ -158,25 +163,45 @@
     return '<div class="card">' + title(t('History')) + (H.length ? '<table><tr><th>' + t('Parents') + '</th><th>' + t('Option') + '</th><th>' + t('Expected') + '</th><th>' + t('Result') + '</th></tr>' + H.slice(0, 8).map(h => '<tr><td>' + (h.parents ? h.parents.map(p => (p && p.q !== null ? '<b>' + qT(p.q) + '</b>' : '?')).join(' + ') : '<span class="brd">' + t('not seen') + '</span>') + '</td><td>' + (h.o ? opt(h.o) + (h.potions || []).map(k => potionT({ id: k })).join('') : '\u2014') + '</td><td>' +
       (h.range ? t('{lo} to {hi}', { lo: qT(h.range[0]), hi: qT(h.range[1]) }) : '\u2014') + '</td><td>' + (h.child ? (h.child.q === null ? '?' : '<b>' + qT(h.child.q) + '</b> ' + ivT(h.child.iv)) : '<span class="brd">' + t('in the incubator') + '</span>') + '</td></tr>').join('') + '</table>' : '<div class="brd">' + t('The breedings of this species appear here, from now on.') + '</div>') + '</div>';
   }
-  const USE = { active: () => t('not used: the active one'), team: () => t('not used: in the team'), locked: () => t('not used: locked'), gym: () => t('not used: at a gym'), trained: () => t('not used: level 100+'), iv: () => t('not used: higher IV than the main line'), ditto: () => t('not used: Ditto'), off: () => t('ignored') };
+  const USE = { active: () => t('not used: the active one'), team: () => t('not used: in the team'), locked: () => t('not used: locked'), gym: () => t('not used: at a gym'), trained: () => t('not used: level 100+'), iv: () => t('not used: higher IV than the main line'), ditto: () => t('not used: Ditto'), project: () => t('not used: main line of another project'), off: () => t('ignored') };
   function pool(v) {
-    const rows = (v.list || []).map(m => '<tr class="' + (m.use === 'main' ? 'sel' : USE[m.use] ? 'off' : '') + '"><td><b>' + (m.range ? rangeT(m.range) : qT(m.q)) + '</b>' + (m.shiny ? ' ' + star : '') + '</td><td>' + ivT(m.iv) + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + (m.box ? '<span class="brk" title="' + t('In the breeding box') + '">\u2713 ' + t('in box') + '</span>' : '') + '</td><td>' +
+    const rows = (v.list || []).map(m => '<tr class="' + (m.use === 'main' ? 'sel' : USE[m.use] ? 'off' : '') + '"><td><b>' + (m.range ? rangeT(m.range) : qT(m.q)) + '</b>' + (m.shiny ? ' ' + star : '') + (m.name ? ' <small class="brd">' + esc(m.name) + '</small>' : '') + '</td><td>' + ivT(m.iv) + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + (m.box ? '<span class="brk" title="' + t('In the breeding box') + '">\u2713 ' + t('in box') + '</span>' : '') + '</td><td>' +
       (m.use === 'main' ? '<span class="gold">' + t('main line') + '</span>' : USE[m.use] ? USE[m.use]() : m.use === 'egg' ? '<span class="brd">' + t('in an egg') + '</span>' : '\u2713') + (m.step ? ' ' + t('step {n}', { n: m.step }) : '') + (m.locked && !USE[m.use] && m.use !== 'main' ? ' <span class="brw">' + t('locked') + '</span>' : '') + '</td><td>' + (m.id && (m.use === 'food' || m.use === 'off') ? '<label class="brig"><input type="checkbox" data-brig="' + esc(m.id) + '"' + (m.use === 'off' ? ' checked' : '') + ' title="' + t('Ignore: never use this one as food in this project') + '" aria-label="' + t('Ignore') + ' ' + q2(m.q) + '"></label>' : '') + '</td></tr>').join('');
     return '<div class="card">' + title(t('Pok\u00e9mon of this species'), t('{n} can be food', { n: n0(v.food || 0) }) + (v.inBox ? ' \u00b7 ' + t('{n} in the box', { n: n0(v.inBox) }) : '') + (v.ignored ? ' \u00b7 ' + t('{n} ignored', { n: n0(v.ignored) }) : '')) + '<div class="brl' + (v.all ? ' all' : '') + '"><table><tr><th>' + t('Quality') + '</th><th>IV</th><th>' + t('Account') + '</th><th>' + t('Box') + '</th><th>' + t('Use') + '</th><th>' + t('Ignore') + '</th></tr>' + rows + '</table></div><div class="brd ln">' +
       (v.raw ? t('{n} caught, never bred ({lo} to {hi})', { n: n0(v.raw.n), lo: qT(v.raw.lo), hi: qT(v.raw.hi) }) + ' ' : '') + btn(ui.all, 'all', ui.all ? t('Show fewer') : t('Show all')) + '</div></div>';
   }
   // ---------- choosing a species, then its main line ----------
+  // a main line typed in (owner, 2026-12-25): one the player does not have here. IV 6 to 192, quality 0.80 to 5.00
+  const madeOf = k => { const iv = Number(k.iv), q = parseFloat(String(k.q).replace(',', '.')), a = String(k.iv).trim() !== '' && Number.isInteger(iv) && iv >= 6 && iv <= 192, b = isFinite(q) && q >= 0.8 && q <= 5; return { iv: a, q: b, made: a && b ? { sid: k.sid, iv: iv, q: Math.floor(q * 100 + 1e-6) * 10, shiny: !!k.shiny } : null }; };
+  // the stages offered as food: up to the main line's; before one is chosen, up to every one that is in the list
+  function foods() {
+    const K = ui.pick, F = K.fam || [], get = s => F.find(x => x.sid === s), sh = K.make ? K.make.shiny : K.shiny, tops = K.make ? [K.make.sid] : [K.sid].concat((ui.picks || []).filter(m => !!m.shiny === !!sh).map(m => m.sid)), see = new Set();
+    tops.forEach(s => { for (let x = get(s); x && !see.has(x.sid); x = get(x.from)) see.add(x.sid); });
+    const L = F.filter(x => see.has(x.sid)), on = K.food.filter(s => see.has(s)), use = on.length ? on : [K.make ? K.make.sid : K.sid]; return L.map(x => ({ sid: x.sid, name: x.name, n: sh ? x.shiny : x.n, on: use.includes(x.sid) }));
+  }
+  const flip = (L, s) => { const on = L.filter(f => (f.sid === s ? !f.on : f.on)).map(f => f.sid); return on.length ? on : null; };          // (one stage always stays on)
+  function maker() {
+    const K = ui.pick, k = K.make, F = K.fam || [], good = madeOf(k), hint = (ok, x) => '<span class="' + (K.bad && !ok ? 'brw' : 'brd') + '">' + x + '</span>';
+    return '<div class="brd">' + t('For a main line that is on none of your accounts. The food is still your own Pok\u00e9mon.') + '</div><div class="brmk">' +
+      (F.length > 1 ? '<span class="brd">Pok\u00e9mon</span><div>' + F.map(x => btn(x.sid === k.sid, 'mk:sid:' + x.sid, esc(x.name))).join(' ') + '</div>' : '') +
+      '<span class="brd">IV</span><div><input type="number" data-bri="miv" min="6" max="192" step="1" value="' + esc(String(k.iv)) + '" aria-label="IV"> ' + hint(good.iv, t('{lo} to {hi}', { lo: 6, hi: 192 })) + '</div>' +
+      '<span class="brd">' + t('Quality') + '</span><div><input type="number" data-bri="mq" min="0.8" max="5" step="0.01" value="' + esc(String(k.q)) + '" aria-label="' + t('Quality') + '"> ' + hint(good.q, t('{lo} to {hi}', { lo: '0.80', hi: '5.00' })) + '</div>' +
+      '<span class="brd">' + t('Kind') + '</span><div>' + btn(!k.shiny, 'mk:shiny:0', t('Normal')) + ' ' + btn(!!k.shiny, 'mk:shiny:1', t('Shiny')) + '</div></div>' +
+      '<div class="ln"><button type="button" class="brb calc lit" data-br="mkok">' + (K.edit ? t('Save') : t('Use as main line')) + '</button></div>';
+  }
   function picker() {
     const P = ui.picks; let h;
     if (!P) h = '<div class="brd">' + t('Reading the Pok\u00e9mon of every account\u2026') + '</div>';
     else if (ui.pick.step === 'species') {
       const f = ui.find.trim().toLowerCase(), L = P.filter(s => !f || s.name.toLowerCase().indexOf(f) >= 0);
       h = !P.length ? '<div class="brd">' + t('No Pok\u00e9mon yet. The game sends them when an account logs in.') + '</div>' : '<input type="text" data-bri="find" value="' + esc(ui.find) + '" placeholder="' + t('Search a species') + '" aria-label="' + t('Search a species') + '"><div class="brc">' +
-        L.slice(0, 120).map(s => '<button type="button" class="brm" data-br="species:' + s.sid + '">' + monPic(s.sid, false, s.name) + '<span><b>' + esc(s.name) + '</b><small>' + t('{n} \u00b7 best {q}', { n: n0(s.n), q: qT(s.best) }) + '</small></span></button>').join('') + (L.length ? '' : '<span class="brd">' + t('No species matches.') + '</span>') + '</div>';
-    } else { const sh = !!ui.pick.shiny, L = P.filter(m => !!m.shiny === sh);          // normal and shiny ones never in one list (owner 2026-12-24)
-      h = '<div class="brd" style="margin-bottom:8px">' + t('The child always takes the IVs of the parent with the higher IV: choose the one whose IVs you want to keep.') + '</div>' + (!L.length ? '<div class="brd">' + (sh ? t('No shiny one of this species in your accounts.') : t('No normal one of this species in your accounts.')) + '</div>' : '<div class="brl all"><table><tr><th>IV</th><th>' + t('Quality') + '</th><th>' + t('Level') + '</th><th>' + t('Account') + '</th><th></th></tr>' +
-      L.map(m => '<tr class="pick" data-br="main:' + esc(m.id) + '"><td>' + ivT(m.iv) + '</td><td><b>' + qT(m.q) + '</b>' + (m.shiny ? ' ' + star : '') + '</td><td>' + m.level + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + btn(false, 'main:' + esc(m.id), t('Choose')) + '</td></tr>').join('') + '</table></div>'); }
-    const kind = ui.pick.step === 'species' ? '' : btn(!ui.pick.shiny, 'kind:0', t('Normal')) + ' ' + btn(!!ui.pick.shiny, 'kind:1', t('Shiny')) + ' ';
+        L.slice(0, 120).map(s => '<button type="button" class="brm" data-br="species:' + s.sid + '">' + monPic(s.sid, false, s.name) + '<span><b>' + esc(s.name) + '</b><small>' + n0(s.n) + '</small></span></button>').join('') + (L.length ? '' : '<span class="brd">' + t('No species matches.') + '</span>') + '</div>';
+    } else if (ui.pick.make) h = maker();
+    else { const sh = !!ui.pick.shiny, evo = P.some(m => m.sid !== ui.pick.sid), L = P.filter(m => !!m.shiny === sh);          // normal and shiny ones never in one list (owner 2026-12-24)
+      h = '<div class="brd" style="margin-bottom:8px">' + t('The child always takes the IVs of the parent with the higher IV: choose the one whose IVs you want to keep.') + '</div>' + (!L.length ? '<div class="brd">' + (sh ? t('No shiny one of this species in your accounts.') : t('No normal one of this species in your accounts.')) + '</div>' : '<div class="brl all"><table><tr>' + (evo ? '<th>Pok\u00e9mon</th>' : '') + '<th>IV</th><th>' + t('Quality') + '</th><th>' + t('Level') + '</th><th>' + t('Account') + '</th><th></th></tr>' +
+      L.map(m => '<tr class="pick" data-br="main:' + esc(m.id) + '">' + (evo ? '<td>' + esc(m.name) + '</td>' : '') + '<td>' + ivT(m.iv) + '</td><td><b>' + qT(m.q) + '</b>' + (m.shiny ? ' ' + star : '') + '</td><td>' + m.level + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + btn(false, 'main:' + esc(m.id), t('Choose')) + '</td></tr>').join('') + '</table></div>'); }
+    const K = ui.pick, base = (K.fam || []).find(x => x.sid === K.sid), kind = K.step === 'species' ? '' : btn(!K.make && !K.shiny, 'kind:0', t('Normal')) + ' ' + btn(!K.make && !!K.shiny, 'kind:1', t('Shiny')) + ' ' + btn(!!K.make, 'make', t('Create'), t('Type in one that is on none of your accounts')) + ' ';
+    if (base && K.step !== 'species') { const f = K.make ? K.fam.find(x => x.sid === K.make.sid) || base : base; h = '<div class="brh brwho">' + monPic(f.sid, K.make ? K.make.shiny : K.shiny, f.name) + '<b class="big">' + esc(f.name) + ((K.make ? K.make.shiny : K.shiny) ? ' ' + star : '') + '</b></div>' + (L => (L.length > 1 ? '<div class="brmin brfl">' + foodRow(L, 'pf:') + '</div><div class="brd ln brfl">' + t('The plan says when a food has to evolve before it meets the main line.') + '</div>' : ''))(foods()) + h; }
     return '<div class="card">' + title(ui.pick.step === 'species' ? t('New project: choose a species') : t('Choose the main line'), kind + btn(false, 'cancel', t('Cancel'))) + h + '</div>';
   }
 
@@ -188,7 +213,7 @@
     else if (!ui.list) main = '<div class="card brd">' + t('Reading the Pok\u00e9mon of every account\u2026') + '</div>';
     else if (!ui.list.projects.length) main = '<div class="brtop"><div class="card">' + title(t('Breeding')) + '<div class="brd">' + t('A project raises one Pok\u00e9mon to the quality you want. Start one with \u201cNew project\u201d.') + '</div></div>' + incubators(null) + '</div>';
     else if (!v) main = '<div class="card brd">' + t('Reading the Pok\u00e9mon of every account\u2026') + '</div>';
-    else if (v.error) main = '<div class="brtop"><div class="brcol">' + head(v) + '<div class="card brd">' + ({ 'main-gone': () => t('The main line was not found: it was sold, released or bred while 4horizon was closed. Press Change and choose another.'), 'no-login': () => t('Waiting for the accounts to log in: the game sends the Pok\u00e9mon then.') }[v.error] || (() => t('The game data of 4horizon could not be read.')))() + '</div>' + history(v) + '</div>' + incubators(null) + '</div>';
+    else if (v.error) main = '<div class="brtop"><div class="brcol">' + head(v) + '<div class="card brd">' + ({ 'main-gone': () => t('The main line is on no account now. In the middle of a trade, just wait: the plan goes on when it arrives. If it was sold, released or bred while 4horizon was closed, press Change and choose another.'), 'no-login': () => t('Waiting for the accounts to log in: the game sends the Pok\u00e9mon then.') }[v.error] || (() => t('The game data of 4horizon could not be read.')))() + '</div>' + history(v) + '</div>' + incubators(null) + '</div>';
     else main = '<div class="brtop"><div class="brcol">' + head(v) + now(v) + history(v) + far(v) + '</div><div class="brcol">' + incubators(v) + pool(v) + boxes(v) + '</div></div>';
     return '<div class="brw0"><div class="brside">' + side + (ui.pick ? '' : mochila(v)) + '</div><div class="brmain">' + main + '</div></div>';
   }
@@ -215,17 +240,25 @@
     }
     ui.timer = setTimeout(refresh, ui.v && ui.v.busy && !ui.pick ? 700 : 5000);
   }
-  async function pick(step, sid, pid, shiny) { ui.pick = { step: step, sid: sid, pid: pid || null, shiny: !!shiny }; ui.picks = null; draw(true); const me = ui.pick, r = await ask(step === 'species' ? 'species' : 'mons', sid); if (ui.pick !== me) return; ui.picks = r || []; draw(true); }
+  async function pick(step, sid, pid, shiny, make, food) { ui.pick = { step: step, sid: sid, pid: pid || null, shiny: !!shiny, make: make || null, edit: !!make, fam: null, bad: false, food: food || [sid] }; ui.picks = null; draw(true); const me = ui.pick, r = await Promise.all([ask(step === 'species' ? 'species' : 'mons', sid), step === 'species' ? null : ask('family', sid)]); if (ui.pick !== me) return; ui.picks = r[0] || []; me.fam = r[1]; draw(true); }
+  async function choose(c) { const P = ui.pick; if (P && P.fam) c = Object.assign({ food: foods().filter(f => f.on).map(f => f.sid) }, c); const f = document.activeElement; if (f && view.contains(f)) f.blur(); ui.pick = null; ui.v = null; draw(true); if (P && P.pid) await ask('set', { id: P.pid, change: c }); else await ask('add', Object.assign({ sid: P && P.sid }, c)); return refresh(); }
   async function change(c) { if (!ui.list) return; await ask('set', { id: ui.list.cur, change: c }); refresh(); }
+  const onOf = v => (v.foods ? v.foods.filter(f => f.on).map(f => f.sid) : null);
   async function act(a) {
     const i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i), x = i < 0 ? '' : a.slice(i + 1);
     if (k !== 'del' && ui.del) ui.del = null;
     if (k === 'new') { ui.find = ''; return pick('species'); }
     if (k === 'cancel') { ui.pick = null; draw(true); return refresh(); }
     if (k === 'species') return pick('main', Number(x));
-    if (k === 'change') return ui.v && pick('main', ui.v.project.sid, ui.v.project.id, ui.v.main && ui.v.main.shiny);
-    if (k === 'kind') { if (ui.pick) ui.pick.shiny = x === '1'; return draw(true); }
-    if (k === 'main') { const P = ui.pick; ui.pick = null; ui.v = null; if (P && P.pid) await ask('set', { id: P.pid, change: { main: x } }); else await ask('add', { main: x }); return refresh(); }
+    if (k === 'change') return ui.v && pick('main', ui.v.project.msid, ui.v.project.id, ui.v.main && ui.v.main.shiny, null, onOf(ui.v));
+    if (k === 'edit') { const p = ui.v && ui.v.project; return p && p.made && pick('main', p.msid, p.id, p.made.shiny, { sid: p.made.sid, iv: p.made.iv, q: q2(p.made.q), shiny: p.made.shiny }, onOf(ui.v)); }
+    if (k === 'food') { const f = ui.v && ui.v.foods && flip(ui.v.foods, Number(x)); return f ? change({ food: f }) : null; }
+    if (k === 'pf') { const f = ui.pick && flip(foods(), Number(x)); if (f) ui.pick.food = f; return draw(true); }
+    if (k === 'kind') { if (ui.pick) { ui.pick.shiny = x === '1'; ui.pick.make = null; } return draw(true); }
+    if (k === 'make') { const K = ui.pick; if (K && !K.make) { K.make = { sid: K.sid, iv: '', q: '', shiny: K.shiny }; K.bad = false; } draw(true); const i = view.querySelector('[data-bri="miv"]'); if (i) i.focus(); return; }
+    if (k === 'mk') { const m = ui.pick && ui.pick.make, j = x.split(':'); if (m) { if (j[0] === 'sid') m.sid = Number(j[1]); else m.shiny = j[1] === '1'; } return draw(true); }
+    if (k === 'mkok') { const K = ui.pick; if (!K || !K.make) return; const g = madeOf(K.make); if (!g.made) { K.bad = true; return draw(true); } return choose({ made: g.made }); }
+    if (k === 'main') return choose({ main: x });
     if (k === 'open') { ui.pick = null; if (ui.list && ui.list.cur !== x) { ui.list.cur = x; ui.v = null; ui.all = false; draw(true); await ask('view', { id: x }); } return refresh(); }
     if (k === 'del') { ui.del = x; return draw(true); }
     if (k === 'delyes') { await ask('del', x); ui.v = null; return refresh(); }
@@ -235,8 +268,8 @@
     if (k === 'set') { const j = x.indexOf(':'), f = x.slice(0, j), val = x.slice(j + 1), o = {}; o[f] = f === 'tq' ? Number(val) : val === '1'; return change(o); }
   }
   view.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-br]'); if (b) act(b.dataset.br); });
-  view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.brj')) act(e.target.dataset.br); if (e.key === 'Enter' && e.target.dataset && /^(tq|min)$/.test(e.target.dataset.bri || '')) e.target.blur(); });
-  view.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bri === 'find') { ui.find = e.target.value; draw(true); } });
+  view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.brj')) act(e.target.dataset.br); if (e.key === 'Enter' && e.target.dataset && /^(miv|mq)$/.test(e.target.dataset.bri || '')) act('mkok'); if (e.key === 'Enter' && e.target.dataset && /^(tq|min)$/.test(e.target.dataset.bri || '')) e.target.blur(); });
+  view.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bri === 'find') { ui.find = e.target.value; draw(true); } const m = ui.pick && ui.pick.make, k = e.target.dataset && e.target.dataset.bri; if (m && k === 'miv') m.iv = e.target.value; if (m && k === 'mq') m.q = e.target.value; });
   view.addEventListener('change', e => { const i = e.target.dataset && e.target.dataset.brig; if (!i) return; e.target.blur(); change({ ignore: { id: i, on: e.target.checked } }); });
   view.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.bri, n = parseFloat(String(e.target.value).replace(',', '.')); 
     if (k === 'min') { if (e.target.validity.badInput) return; const min = isFinite(n) && n > 0 ? Math.floor(Math.min(5, n) * 100 + 1e-6) * 10 : 0; e.target.value = min ? q2(min) : ''; return change({ min: min }); }          // (emptied: every food counts again)
@@ -257,7 +290,7 @@
   // the "i" beside the Breeding button: how it works and how to use it (owner, 2026-12-24)
   const infoBtn = $('btnBreedInfo'), info = $('breedInfo'), infoOpen = () => !info.classList.contains('hidden');
   const infoHtml = () => '<h3>' + t('How Breeding works') + '</h3><p>' + t('It plans how to raise one Pok\u00e9mon (the main line) to the quality you want, by breeding it with others of the same species you already have (the food). It only reads the game: you start every breeding yourself.') + '</p><h3>' + t('How to use it') + '</h3><ol>' +
-      '<li>' + t('Press \u201cNew project\u201d, then choose the species and the main line. The child keeps the IVs of the parent with the higher IV, so choose one with a high IV.') + '</li>' +
+      '<li>' + t('Press \u201cNew project\u201d, then choose the species and the main line. The child keeps the IVs of the parent with the higher IV, so choose one with a high IV.') + ' ' + t('\u201cCreate\u201d is for one that is on none of your accounts.') + '</li>' +
       '<li>' + t('Choose the goal. \u201cBest for my food\u201d picks the highest quality with a chance of 80% or more.') + '</li>' +
       '<li>' + t('Follow the steps in \u201cBreed now\u201d. Each one says what to do next: unlock, move to another account, put in the breeding box, start the breeding.') + '</li>' +
       '<li>' + t('When the eggs hatch, press \u201cCalculate\u201d for the next steps. The button turns gold when a new calculation is worth it.') + '</li>' +

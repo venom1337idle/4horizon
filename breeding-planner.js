@@ -26,13 +26,29 @@ function game() {
 const nameOf = sid => { const s = game().species[sid]; return s && s.n ? s.n : '#' + sid; };
 const typesOf = sid => { const s = game().species[sid]; return s && Array.isArray(s.t) ? s.t : []; };
 
+// the evolutions: a project's food is its species (sid), its main line may be an evolved one of it (owner, 2026-12-25: a Mamoswine raised with Swinubs, which are easier to catch).
+// The game only breeds two of the same species, so the food evolves before it meets the main line.
+function chain(from, to) { const S = game().species, out = [to]; let k = to; while (k !== from) { k = S[k] && S[k].f; if (!k || out.includes(k)) return null; out.unshift(k); } return out; }          // [from ... to], or null: not an evolution of it
+const kin = sid => { const L = Object.keys(game().species).map(Number).map(k => chain(sid, k)).filter(Boolean).sort((a, c) => a.length - c.length).map(c => c[c.length - 1]); return L.length ? L : [sid]; };          // the species and every evolution of it
+const line = sid => { const S = game().species, out = [sid]; while (S[out[0]] && S[out[0]].f && !out.includes(S[out[0]].f)) out.unshift(S[out[0]].f); return out; };          // the first stage ... the species itself
+const kinOf = p => [...new Set(line(p.msid).concat(kin(p.msid)))];          // every stage the project may have bred
+// the stages whose Pokémon are food (owner, 2026-12-25: one or more of them), the first one first; never one above the main line's
+// (the stages of the project: up to the main line's, or up to a food's above it: a child may hatch as the first stage, and what was food before stays food)
+const stagesOf = p => (p.food || []).map(k => chain(p.msid, k)).filter(Boolean).reduce((a, c) => (line(p.msid).length + c.length - 1 > a.length ? line(p.msid).concat(c.slice(1)) : a), line(p.msid));
+const foodOf = p => { const L = stagesOf(p), f = L.filter(k => (p.food || chain(p.sid, p.msid) || []).includes(k)); return f.length ? f : [p.msid]; };
+
 // ---------- what is kept on disk ----------
 let fileName = null, store = null;
 const file = () => fileName || (fileName = (() => { try { return require('./datadir').file('breeding.json'); } catch (e) { return path.join(__dirname, 'breeding.json'); } })());
+// a main line the player typed in (owner, 2026-12-25): it is on no account. Its id starts with 'new-', the game's are numbers
+const isMade = id => /^new-/.test(String(id)), cleanMade = m => (m && typeof m === 'object' && isInt(m.sid) && isInt(m.iv) && m.iv >= 6 && m.iv <= 192 && num(m.q) && m.q >= 800 && m.q <= 5000 ? { sid: m.sid, q: cut(m.q), iv: m.iv, shiny: m.shiny === true } : null);
 function cleanProject(p) {
   if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !isInt(p.sid) || p.main == null) return null;
+  const made = isMade(p.main) ? cleanMade(p.made) : null; if (isMade(p.main) && !made) return null;
   return { id: p.id.slice(0, 20), sid: p.sid, main: String(p.main).slice(0, 40), tq: isInt(p.tq) && p.tq >= 1000 && p.tq <= 5000 ? cut(p.tq) : 4000,
-    avoid: p.avoid !== false, all: p.all !== false, off: (Array.isArray(p.off) ? p.off : []).map(x => String(x).slice(0, 40)).slice(-MAX_OFF), min: isInt(p.min) && p.min > 0 && p.min <= 5000 ? cut(p.min) : 0, limit: p.limit === true, locked: p.locked === true, trained: p.trained === true, shiny: p.shiny === true };          // (shiny: the main line's, kept for when it is in an egg or its account is not logged in)
+    avoid: p.avoid !== false, all: !!made || p.all !== false, off: (Array.isArray(p.off) ? p.off : []).map(x => String(x).slice(0, 40)).slice(-MAX_OFF), min: isInt(p.min) && p.min > 0 && p.min <= 5000 ? cut(p.min) : 0, limit: p.limit === true, locked: p.locked === true, trained: p.trained === true, shiny: made ? made.shiny : p.shiny === true, made, msid: made ? made.sid : isInt(p.msid) ? p.msid : p.sid,
+    food: Array.isArray(p.food) && p.food.some(isInt) ? [...new Set(p.food.filter(isInt))].slice(0, 8) : null, grown: (Array.isArray(p.grown) ? p.grown : []).map(x => String(x).slice(0, 40)).slice(-500) };          // (grown: foods that evolved for a step, into a stage that is not food)
+           // (shiny, msid: the main line's kind and species, kept for when it is in an egg or its account is not logged in)
 }
 function load() {
   if (store) return store;
@@ -44,6 +60,17 @@ function load() {
 }
 function save() { try { const f = file(); fs.writeFileSync(f + '.tmp', JSON.stringify(store)); fs.renameSync(f + '.tmp', f); } catch (e) { console.log('[breeding] not saved: ' + e.message); } }
 
+// where the main line is: on an account, or typed in (account 0)
+const where = p => (p.made ? { id: p.main, made: true, account: 0, speciesId: p.made.sid, quality: p.made.q / 1000, iv: p.made.iv, shiny: p.made.shiny, level: 1, slot: null, box: true, locked: false } : roster.whereIs(p.main));
+// a typed-in main line that was bred for real: the same IV, with the food of its step (or of exactly its quality). From here on it is followed like any other, into its egg and its child
+function found(p, h) {
+  if (!p.made || !h.parents || !kinOf(p).includes(h.sid)) return;
+  const st = ((plans[p.id] || {}).frozen || []).find(s => (s.a.main || s.b.main) && h.parents.some(y => y && y.id === (s.a.main ? s.b : s.a).id)), food = st && (st.a.main ? st.b : st.a).id;
+  const real = h.parents.find(y => y && y.id !== food && y.iv === p.made.iv && (y.shiny === null || y.shiny === p.made.shiny) && (food || y.q === p.made.q)); if (!real) return;
+  if (st) (st.a.main ? st.a : st.b).id = real.id;
+  p.main = real.id; p.made = null;
+}
+
 // ---------- the breedings seen (roster.js tells when an egg is made or hatches) ----------
 const snap = p => (p ? { id: String(p.id), shiny: typeof p.shiny === 'boolean' ? p.shiny : null, q: num(p.quality) ? T(p.quality) : null, iv: num(p.iv) ? p.iv : null } : null);
 function collect() {
@@ -52,7 +79,7 @@ function collect() {
     if (!b.eggId) return;
     let h = S.history.find(x => x.eggId === b.eggId);
     if (!h && !isInt(b.speciesId)) return;
-    if (!h) { h = { eggId: b.eggId, sid: b.speciesId, account: account, at: b.at, parents: b.parents ? b.parents.map(snap) : null, o: b.parents ? (b.doubled ? 'D' : b.adupoke ? 'NA' : 'N') + (b.doubled && b.adupoke ? 'A' : '') : null, child: null, hatchedAt: null }; if (b.strength) h.strength = true; if (b.qualityPotion) h.quality = true; S.history.push(h); changed = true; }
+    if (!h) { h = { eggId: b.eggId, sid: b.speciesId, account: account, at: b.at, parents: b.parents ? b.parents.map(snap) : null, o: b.parents ? (b.doubled ? 'D' : b.adupoke ? 'NA' : 'N') + (b.doubled && b.adupoke ? 'A' : '') : null, child: null, hatchedAt: null }; if (b.strength) h.strength = true; if (b.qualityPotion) h.quality = true; S.history.push(h); changed = true; S.projects.forEach(p => found(p, h)); }
     if (b.childId && !h.child) {
       h.child = snap(child) || { id: String(b.childId), q: null, iv: null }; h.hatchedAt = b.hatchedAt; changed = true;
       if (!S.bred.includes(h.child.id)) S.bred.push(h.child.id);
@@ -65,22 +92,33 @@ function collect() {
 
 // ---------- one project: the box as the engine wants it ----------
 function boxOf(p) {
-  const S = load(), G = game().G, at = roster.whereIs(p.main);
-  if (at && at.speciesId !== p.sid && isInt(at.speciesId)) { p.sid = at.speciesId; save(); }          // (the main line evolved: its species is the new one)
-  const box = roster.species(p.sid), built = {};
+  const S = load(), G = game().G, at = where(p);
+  if (at && isInt(at.speciesId) && at.speciesId !== p.msid) { p.msid = at.speciesId; save(); }          // (the main line evolved)
+  const F = foodOf(p); if (p.sid !== F[0]) { p.sid = F[0]; save(); }
+  const sids = stagesOf(p), box = roster.species(sids[0]), built = {};          // every stage up to the main line's: a step is followed whatever its two are now
+  sids.slice(1).forEach(k => { const o = roster.species(k); box.pokemon = box.pokemon.concat(o.pokemon); ['breeds', 'eggs'].forEach(w => Object.keys(o[w]).forEach(n => { box[w][n] = (box[w][n] || []).concat(o[w][n]); })); });
+  if (p.made && Object.keys(box.readyAt).some(n => box.readyAt[n])) box.pokemon.push(at);
   const bred = new Set(S.bred); box.pokemon.forEach(m => { if (bred.has(String(m.id))) built[B.keyOf(m)] = true; });
-  let key = at ? at.account + ':' + p.main : null, inEgg = null;
+  let key = at && (!p.made || box.pokemon.includes(at)) ? at.account + ':' + p.main : null, inEgg = null;
   if (!at) { const h = S.history.find(x => !x.child && x.parents && x.parents.some(y => y && y.id === p.main)); if (h) Object.keys(box.eggs).forEach(n => box.eggs[n].forEach(e => { if (e.id === h.eggId) { key = n + ':egg:' + e.id; inEgg = e; } })); }
   if (!key) return { box, error: Object.keys(box.readyAt).some(n => box.readyAt[n]) ? 'main-gone' : 'no-login' };
   Object.keys(box.eggs).forEach(n => box.eggs[n].forEach(e => { if (potionEgg(e.id)) e.qualityPotion = true; }));
+  // the main line of another project, and its egg, are never food
+  const mains = mainsBut(p), theirs = {}, theirEgg = e => { const h = S.history.find(z => z.eggId === e.id); return !!h && !!h.parents && h.parents.some(y => y && mains.has(y.id)); }; if (mains.size) box.pokemon.forEach(m => { if (mains.has(String(m.id))) theirs[B.keyOf(m)] = true; });
   const off = {}, ign = new Set(p.off); if (ign.size) box.pokemon.forEach(m => { if (ign.has(String(m.id))) off[B.keyOf(m)] = true; });
-  const b = B.build(box, typesOf(p.sid), G, { off, main: key, target: p.tq, sameAccount: !p.all, noLimit: !p.limit, locked: p.locked, trained: p.trained, min: p.min, built, eggs: true });
+  // the food: the stages chosen; one that was bred (or is in an egg) or evolved for a step counts from the first of them up
+  const was = {}, from = sids.indexOf(F[0]), up = m => sids.indexOf(m.speciesId) >= from, isMain = m => String(m.id) === String(p.main);
+  ((plans[p.id] || {}).frozen || []).forEach(s => [s.a, s.b].forEach(y => { was[y.id] = y.sid; }));          // (what each one of the steps was when they were worked out)
+  box.pokemon.forEach(m => { const k = String(m.id); if (!F.includes(m.speciesId) && up(m) && was[k] && was[k] !== m.speciesId && !isMain(m) && !p.grown.includes(k)) { p.grown.push(k); save(); } });
+  const eat = Object.assign({}, box, { eggs: {}, pokemon: box.pokemon.filter(m => isMain(m) || F.includes(m.speciesId) || (up(m) && (bred.has(String(m.id)) || p.grown.includes(String(m.id))))) }); Object.keys(box.eggs).forEach(n => { eat.eggs[n] = box.eggs[n].filter(e => e === inEgg || (up(e) && !theirEgg(e))); });
+  const b = B.build(eat, typesOf(p.sid), G, { off, theirs, main: key, target: p.tq, sameAccount: !p.all, noLimit: !p.limit, locked: p.locked, trained: p.trained, min: p.min, built, eggs: true });
   return { box, b, inEgg, error: b.error };
 }
+const mainsBut = p => new Set(load().projects.filter(q => q.id !== p.id && q.main !== p.main).map(q => q.main));
 const step10 = n => (n > 0 ? Math.round(Math.log(n) * 10) : 0);          // (about 10% steps: a plan is not worked out again for every capture)
 function signature(p, x) {
   const b = x.b, L = b.pos.lines, raw = L.filter(l => !l.built).length, st = b.pos.stock || {};
-  return JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, p.min, bare(b.pos.main.id), b.pos.main.q, b.pos.main.iv, L.filter(l => l.built).map(l => (isEgg(l.id) ? l.id : bare(l.id))).sort(), step10(raw), b.slots, b.incubators,
+  return JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, p.min, foodOf(p), bare(b.pos.main.id), b.pos.main.q, b.pos.main.iv, L.filter(l => l.built).map(l => (isEgg(l.id) ? l.id : bare(l.id))).sort(), step10(raw), b.slots, b.incubators,
     p.limit ? [step10(st.ad), step10(st.units)] : 0]);
 }
 
@@ -89,10 +127,10 @@ const lightOn = () => { try { return require('./light').isOn(); } catch (e) { re
 let job = null;                      // the calculation running, or the last one: { pid, auto, base, share, steps, why, goals, done, error, cancel }
 let plans = {};                      // the plan of each project, as it was worked out: a job once it has its steps, with frozen: the pairs, which only change with the next calculation
 const isEgg = id => /:egg:/.test(id), bare = id => String(id).slice(String(id).indexOf(':') + 1);          // (bare: without the account, which changes in a trade)
-const goalOf = p => JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, p.min]), optsOf = p => goalOf(p) + p.off.join();
+const goalOf = p => JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, p.min, foodOf(p)]), optsOf = p => goalOf(p) + p.off.join();
 let tables = [];                     // the goals tables worked out: [{ key, goals }]. The chosen goal is not part of the key: choosing another one changes no chance
 const tableKey = (p, x) => p.id + signature(Object.assign({}, p, { tq: 0, avoid: true }), x);
-const kidsOf = (p, shiny) => load().history.filter(h => h.sid === p.sid && h.child && (h.child.shiny == null || h.child.shiny === shiny)).map(h => h.eggId);
+const kidsOf = (p, shiny, K = kinOf(p)) => load().history.filter(h => K.includes(h.sid) && h.child && (h.child.shiny == null || h.child.shiny === shiny)).map(h => h.eggId);
 // what a plan was made from, to know later what changed
 function baseOf(p, x) {
   const b = x.b, L = b.pos.lines, st = b.pos.stock || {};
@@ -120,7 +158,7 @@ function start(p, x, auto) {
 function adopt(me, p, x) {
   const b = x.b, by = {}, byId = {}; b.pos.lines.concat(b.pos.main).forEach(l => { by[bare(l.id)] = l; byId[l.id] = l; });
   const live = me.steps.map(s => ({ a: by[bare(s.a)], b: by[bare(s.b)], option: s.option })).filter(s => s.a && s.b).map(s => ({ a: s.a.id, b: s.b.id, option: s.option })), ready = live.filter(s => !isEgg(s.a) && !isEgg(s.b));
-  const keep = l => ({ id: bare(l.id), q: l.q, iv: l.iv, account: l.account, shiny: b.shiny, built: l.built, main: l === b.pos.main });
+  const keep = l => ({ id: bare(l.id), q: l.q, iv: l.iv, account: l.account, shiny: b.shiny, built: l.built, main: l === b.pos.main, sid: l.sid });
   me.waiting = live.length - ready.length || (me.why === 'wait-egg' ? 1 : 0);
   me.frozen = assign(ready.slice(0, Math.max(1, b.slots)), b, x.box, p.all).map(s => { const A = byId[s.a], C = byId[s.b], D = E.dominant(A, C); return { a: keep(D), b: keep(D === A ? C : A), o: s.option, to: s.to }; });
   me.leave = Math.max(0, b.slots - me.frozen.length);          // (incubators left empty on purpose)
@@ -128,7 +166,7 @@ function adopt(me, p, x) {
 }
 // where each step of the plan is now: 'done' (the breeding of those two started), 'lost' (one was used in another breeding), 'missing' (one is on no account: in the middle of a trade, sold or released) or
 // 'open', with its two Pokémon (A, C), the account it goes to and whether that one has an incubator for it. Only read, nothing is worked out.
-const ORDER = ['not-active', 'leave-team', 'unlock', 'trade', 'to-breeding-box'];
+const ORDER = ['evolve', 'not-active', 'leave-team', 'unlock', 'trade', 'to-breeding-box'];
 function follow(plan, p, x) {
   const H = load().history, mons = {}, left = {}, inc = x.box.incubators; x.box.pokemon.forEach(m => { mons[String(m.id)] = m; });
   const accs = p.all ? Object.keys(inc).map(Number) : [x.b.pos.main.account]; accs.forEach(n => { left[n] = inc[n] && num(inc[n].slots) ? Math.max(0, inc[n].slots - (inc[n].used || 0)) : 0; });
@@ -141,18 +179,20 @@ function follow(plan, p, x) {
   const open = L.filter(z => z.state === 'open'), take = (z, n) => { z.s.to = n; z.slot = true; left[n]--; };
   open.forEach(z => { if (z.A.account === z.C.account && left[z.A.account] > 0) take(z, z.A.account); });          // (both already together where an incubator is free: there, whatever the plan said)
   open.forEach(z => { if (!z.slot && z.s.to !== null && left[z.s.to] > 0) take(z, z.s.to); });
-  open.forEach(z => { if (z.slot || z.s.to !== null) return; const n = [z.A.account, z.C.account].concat(accs).find(a => left[a] > 0); if (n !== undefined) take(z, n); });
+  open.forEach(z => { if (z.slot) return; const n = [z.A.account, z.C.account].concat(accs).find(a => left[a] > 0); if (n !== undefined) take(z, n); });          // (the incubator of its account was taken by another breeding: any other that is free)
   open.forEach(z => {
-    const at = z.s.to === null ? z.A.account : z.s.to, all = B.needs({ a: 'a', b: 'b' }, { meta: { a: z.A, b: z.C } }, x.box).filter(n => n.what !== 'other-account'), key = { [B.keyOf(z.A)]: z.s.a, [B.keyOf(z.C)]: z.s.b };
-    [z.A, z.C].forEach(m => { if (m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), to: at }); });
+    const at = z.s.to === null ? z.A.account || z.C.account : z.s.to, all = B.needs({ a: 'a', b: 'b' }, { meta: { a: z.A, b: z.C } }, x.box).filter(n => n.what !== 'other-account'), key = { [B.keyOf(z.A)]: z.s.a, [B.keyOf(z.C)]: z.s.b };
+    const up = chain(z.A.speciesId, z.C.speciesId) ? [z.A, z.C] : [z.C, z.A]; if (z.A.speciesId !== z.C.speciesId) all.push({ what: 'evolve', id: B.keyOf(up[0]), name: nameOf(up[1].speciesId) });          // (the game only breeds two of the same species)
+    [z.A, z.C].forEach(m => { if (!m.made && m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), to: at }); });
     const next = ORDER.find(w => all.some(n => n.what === w));          // one thing at a time: the next one to do
-    z.next = next || null; z.at = at; z.needs = all.filter(n => n.what === next || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, to: n.to })); });
+    z.next = next || null; z.at = at; z.needs = all.filter(n => n.what === next || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, to: n.to, name: n.name })); });
   return L;
 }
 // what changed since the plan that is worth a new calculation, or null. What its own steps used up does not count.
 function changed(plan, p, x, L) {
   const b = x.b, was = plan.base, now = baseOf(p, x), did = L.filter(z => z.state === 'done'), open = L.filter(z => z.state === 'open' || z.state === 'missing').length, far = (a, c) => Math.abs(a - c) > a * 0.1;
   if (was.opts !== now.opts) return 'options';
+  { const M = mainsBut(p); if (L.some(z => z.state === 'open' && [z.s.a, z.s.b].some(y => M.has(y.id)))) return 'options'; }          // (one of a step became the main line of another project)
   if (L.some(z => z.state === 'lost')) return 'lost';
   if (now.kids.some(k => !was.kids.includes(k))) return 'hatched';
   if (b.slots - open > plan.leave) return 'free';
@@ -174,16 +214,19 @@ function assign(steps, b, box, all) {
     if (to === null && !A.built && !C.built && A !== b.pos.main && C !== b.pos.main) {
       const D = E.dominant(A, C);
       for (const n of accs) { if (!(free[n] > 0)) continue;
-        const own = b.pos.lines.filter(l => l.account === n && !l.built && (!used.has(l.id) || l === A || l === C)).sort((x, y) => y.q - x.q), d = own.find(l => l.q >= D.q - 20 && own.some(y => y !== l && l.q - y.q <= b.pos.gap && E.beats(l, y))); if (!d) continue;
-        const partner = own.filter(y => y !== d && Math.abs(d.q - y.q) <= b.pos.gap && E.beats(d, y)).sort((x, y) => x.q - y.q)[0];
+        const own = b.pos.lines.filter(l => l.account === n && !l.built && (!used.has(l.id) || l === A || l === C)).sort((x, y) => y.q - x.q), d = own.find(l => l.q >= D.q - 20 && own.some(y => y !== l && Math.abs(l.q - y.q) <= b.pos.gap && E.beats(l, y))); if (!d) continue;
+        const partner = own.filter(y => y !== d && Math.abs(d.q - y.q) <= b.pos.gap && E.beats(d, y)).sort((x, y) => (x.sid !== d.sid) - (y.sid !== d.sid) || x.q - y.q)[0];
         A = d; C = partner; to = n; used.add(A.id); used.add(C.id); break; }
     }
     if (to === null) { const have = accs.filter(n => free[n] > 0); to = have.find(n => n === A.account) || have.find(n => n === C.account) || have[0] || null; }
     if (to !== null) free[to]--;
+    // two of different species: a caught one is swapped for one about as good of the other's species, so that nothing has to evolve for it
+    if (A.sid !== C.sid) { const D0 = E.dominant(A, C), swap = (l, o, top) => (l.built || l === b.pos.main ? null : b.pos.lines.filter(y => !y.built && y.sid === o.sid && y.account === l.account && !used.has(y.id) && Math.abs(y.q - l.q) <= 100 && Math.abs(y.q - o.q) <= b.pos.gap && (top ? E.beats(y, o) : E.beats(o, y))).sort((x, y) => Math.abs(x.q - l.q) - Math.abs(y.q - l.q))[0]);
+      const low = D0 === A ? C : A, r = swap(low, D0, false), t = r ? null : swap(D0, low, true); if (r) { used.add(r.id); if (low === A) A = r; else C = r; } else if (t) { used.add(t.id); if (D0 === A) A = t; else C = t; } }
     // two caught ones about as good: the one that is already in the breeding box, so that fewer have to be moved
     const D = E.dominant(A, C), boxed = (l, other, top) => {
       if (l.built || l.box || l === b.pos.main) return l;
-      const r = b.pos.lines.filter(y => y.box && !y.built && y.account === l.account && !used.has(y.id) && Math.abs(y.q - l.q) <= NEAR && Math.abs(y.q - other.q) <= b.pos.gap && (top ? E.beats(y, other) : E.beats(other, y))).sort((x, y) => Math.abs(x.q - l.q) - Math.abs(y.q - l.q))[0];
+      const r = b.pos.lines.filter(y => y.box && !y.built && y.sid === l.sid && y.account === l.account && !used.has(y.id) && Math.abs(y.q - l.q) <= NEAR && Math.abs(y.q - other.q) <= b.pos.gap && (top ? E.beats(y, other) : E.beats(other, y))).sort((x, y) => Math.abs(x.q - l.q) - Math.abs(y.q - l.q))[0];
       if (r) used.add(r.id); return r || l; };
     if (D === A) { A = boxed(A, C, true); C = boxed(C, A, false); } else { C = boxed(C, A, true); A = boxed(A, C, false); }
     out[i] = Object.assign({}, s, { a: A.id, b: C.id, to });
@@ -195,9 +238,10 @@ function assign(steps, b, box, all) {
 const POTIONS = { strength: 'sci-strength', quality: 'sci-quality' }, HIGH = 3000;          // HIGH: from this quality on a food is worth a potion (Claude's choice, 2026-12-24)
 function mochila(p, x) {
   const G = game().G, c = B.cost('DA', typesOf(p.sid), x.b.shiny, G), shiny = G.shinyStoneItemId || 'shiny-stone', need = Object.assign({}, c.stones, { adupoke: c.adupokes });
-  const items = Object.keys(c.stones).filter(k => k !== shiny).concat(shiny, 'adupoke', POTIONS.strength, POTIONS.quality), accs = Object.keys(x.box.stock).map(Number).sort((a, z) => a - z);
+  const own = B.cost('DA', typesOf(p.msid), x.b.shiny, G).stones, extra = Object.keys(own).filter(k => !c.stones[k]);          // (extra: a stone only the evolved main line needs)
+  const items = Object.keys(c.stones).filter(k => k !== shiny).concat(extra, shiny, 'adupoke', POTIONS.strength, POTIONS.quality), accs = Object.keys(x.box.stock).map(Number).sort((a, z) => a - z);
   const has = (n, k) => { const s = x.box.stock[n]; return s ? s[k === 'adupoke' ? G.adupokeItemId || 'adupoke' : k] || 0 : null; };
-  return { accounts: accs, rows: items.map(k => ({ id: k, need: need[k] || 0, n: accs.map(a => has(a, k)) })), breeds: accs.map(a => (x.box.stock[a] ? Math.min(...Object.keys(need).map(k => Math.floor(has(a, k) / need[k]))) : null)) };
+  return { accounts: accs, rows: items.map(k => ({ id: k, need: need[k] || (extra.includes(k) ? own[k] : 0), n: accs.map(a => has(a, k)) })), breeds: accs.map(a => (x.box.stock[a] ? Math.min(...Object.keys(need).map(k => Math.floor(has(a, k) / need[k]))) : null)) };
 }
 // the potions of the steps (owner, 2026-12-24): Força only on the main line (the IV of a food is lost when it is eaten); Qualidade on the main line first, then on the foods of a high quality,
 // best first, while there are some. Not where they can do nothing or harm: Força at IV 192; Qualidade on a food that could get too far above the main line.
@@ -222,12 +266,12 @@ function costRow(units, ad, p, b) {
 }
 // the breedings of the project's species and kind: normal ones for a normal main line, shiny ones for a shiny one (they never breed together)
 function historyOf(p) {
-  const S = load(), at = roster.whereIs(p.main), eggs = {}, box = roster.species(p.sid).eggs || {}; let changed = false; Object.keys(box).forEach(n => box[n].forEach(e => { eggs[e.id] = !!e.shiny; }));
+  const S = load(), at = where(p), K = kinOf(p), eggs = {}; let changed = false; K.forEach(k => { const box = roster.species(k).eggs || {}; Object.keys(box).forEach(n => box[n].forEach(e => { eggs[e.id] = !!e.shiny; })); });
   const kind = h => {
     if (typeof h.shiny === 'boolean') return h.shiny;
     const q = (h.parents || []).concat(h.child).filter(Boolean), k = q.find(y => typeof y.shiny === 'boolean'), l = k || h.child && roster.whereIs(h.child.id), s = l ? !!l.shiny : eggs[h.eggId];
     if (s === undefined) return false; h.shiny = s; changed = true; return s; };
-  const L = S.history.filter(h => h.sid === p.sid).map(h => ({ h, s: kind(h) })); if (changed) save();
+  const L = S.history.filter(h => K.includes(h.sid)).map(h => ({ h, s: kind(h) })); if (changed) save();
   const own = L.find(z => !z.h.child && z.h.parents && z.h.parents.some(y => y && y.id === p.main)), mine = at ? !!at.shiny : own ? own.s : null;
   return L.filter(z => mine === null || z.s === mine).map(z => z.h);
 }
@@ -236,23 +280,23 @@ function view(pid, opt) {
   collect();
   const S = load(), p = S.projects.find(x => x.id === pid); if (!p) return null;
   if (S.cur !== p.id) { S.cur = p.id; save(); }
-  const G = game().G, base = { project: Object.assign({}, p), name: nameOf(p.sid), cap: E.RULES.cap, history: historyOf(p).slice(-20).reverse().map(h => histRow(h)) };
+  const G = game().G, base = { project: Object.assign({}, p), name: nameOf(p.msid), cap: E.RULES.cap, history: historyOf(p).slice(-20).reverse().map(h => histRow(h)) };
   if (!G) return Object.assign(base, { error: 'no-data' });
   const x = boxOf(p); if (x.error) return Object.assign(base, { error: x.error });
-  base.project = Object.assign({}, p, { off: undefined }); base.name = nameOf(p.sid);
+  base.project = Object.assign({}, p, { off: undefined }); base.name = nameOf(p.msid); { const L = stagesOf(p), on = foodOf(p); base.foods = L.length > 1 ? stages(L).map(f => ({ sid: f.sid, name: f.name, n: p.shiny ? f.shiny : f.n, on: on.includes(f.sid) })) : null; }
   const b = x.b, M = b.meta[b.pos.main.id];
   if (job && job.pid === p.id && plans[p.id] !== job && (job.steps || (job.done && job.error && !plans[p.id]))) { if (job.steps) adopt(job, p, x); else plans[p.id] = job; }
   const running = () => !!job && job.pid === p.id && !job.done; let plan = plans[p.id], L = plan && plan.frozen ? follow(plan, p, x) : [];
   // by itself only with no plan to show, or when more accounts logged in after a plan that nobody asked for
   if (!running() && (!plan || plan.cut || (plan.auto && p.all && baseOf(p, x).accounts > plan.base.accounts && !L.some(z => z.state === 'done')))) start(p, x, true);
   if (opt && opt.calc && !running()) start(p, x, false);
-  const J = plan || job, busy = running(), out = Object.assign(base, { busy, share: busy ? job.share : 1, why: J.why, failed: !!J.error || (!busy && !!job && job.pid === p.id && !!job.error), free: b.slots, incubators: b.incubators, notes: b.notes, stones: Object.assign({}, G.stoneNames || {}), types: typesOf(p.sid).map(y => ({ type: String(y).toUpperCase(), stone: (G.typeStones || {})[String(y).toUpperCase()] || null })),
-    main: { id: p.main, q: b.pos.main.q, iv: b.pos.main.iv, account: b.pos.main.account, shiny: !!M.shiny, level: M.level || 1, egg: x.inEgg ? { readyAt: x.inEgg.readyAt, lo: M.lo, hi: M.hi } : null } });
+  const J = plan || job, busy = running(), out = Object.assign(base, { busy, share: busy ? job.share : 1, why: J.why, failed: !!J.error || (!busy && !!job && job.pid === p.id && !!job.error), free: b.slots, incubators: b.incubators, notes: b.notes, stones: Object.assign({}, G.stoneNames || {}), types: typesOf(p.msid).map(y => ({ type: String(y).toUpperCase(), stone: (G.typeStones || {})[String(y).toUpperCase()] || null })),
+    main: { id: p.main, q: b.pos.main.q, iv: b.pos.main.iv, account: b.pos.main.account, shiny: !!M.shiny, made: !!p.made, level: M.level || 1, egg: x.inEgg ? { readyAt: x.inEgg.readyAt, lo: M.lo, hi: M.hi } : null } });
   // the steps, as they are now
-  const open = L.filter(z => z.state === 'open'), lineOf = m => (B.keyOf(m) === b.pos.main.id ? b.pos.main : { id: B.keyOf(m), q: T(m.quality), iv: m.iv, account: m.account }), side = (s, m) => ({ q: s.q, iv: s.iv, account: m ? m.account : s.account, locked: !!(m && m.locked), main: s.main, shiny: s.shiny });
+  const open = L.filter(z => z.state === 'open'), lineOf = m => (B.keyOf(m) === b.pos.main.id ? b.pos.main : { id: B.keyOf(m), q: T(m.quality), iv: m.iv, account: m.account, sid: m.speciesId }), side = (s, m) => ({ q: s.q, iv: s.iv, account: m ? m.account : s.account, locked: !!(m && m.locked), main: s.main, shiny: s.shiny });
   open.forEach(z => { z.la = lineOf(z.A); z.lc = lineOf(z.C); });
   const drink = potions(open.map(z => ({ a: z.la.id, b: z.lc.id, option: z.s.o, to: z.s.to })), { pos: Object.assign({}, b.pos, { lines: open.flatMap(z => [z.la, z.lc]).filter(l => l !== b.pos.main) }) }, x.box, p.all); out.mochila = mochila(p, x);
-  const lack = B.short(open.map(z => ({ option: z.s.o, at: z.at })), typesOf(p.sid), b.shiny, G, x.box.stock);
+  const lack = B.short(open.map(z => ({ option: z.s.o, at: z.at, types: typesOf(chain(z.A.speciesId, z.C.speciesId) ? z.C.speciesId : z.A.speciesId) })), typesOf(p.sid), b.shiny, G, x.box.stock);
   open.forEach((z, i) => { z.potions = drink[i]; z.lack = lack[i]; });
   out.waiting = J.waiting || 0; out.leave = J.leave || 0; out.reached = !x.inEgg && b.pos.main.q >= p.tq; out.changed = plan && plan.frozen ? changed(plan, p, x, L) : null;
   out.steps = plan && plan.frozen ? L.map(z => {
@@ -270,12 +314,13 @@ function view(pid, opt) {
     out.goals = rows; out.recommended = J.goals.recommended;
   }
   // the Pokémon of the species
+  const other1 = m => (m.speciesId && m.speciesId !== p.sid ? nameOf(m.speciesId) : null);          // (an evolved one: its name is shown)
   const stepOf = {}; L.forEach((z, i) => { if (z.state === 'open') { stepOf[z.la.id] = i + 1; stepOf[z.lc.id] = i + 1; } });
-  const row = (l, use) => { const m = b.meta[l.id] || {}; return { id: m.egg ? null : String(m.id), box: !!m.box && !m.egg, q: l.q, iv: l.iv, account: l.account, use, step: stepOf[l.id] || 0, locked: !!m.locked, shiny: !!m.shiny, range: m.egg ? [m.lo, m.hi] : null }; };
+  const row = (l, use) => { const m = b.meta[l.id] || {}; return { id: m.egg ? null : String(m.id), box: !!m.box && !m.egg && !m.made, q: l.q, iv: l.iv, account: l.account, use, step: stepOf[l.id] || 0, locked: !!m.locked, shiny: !!m.shiny, name: other1(m), range: m.egg ? [m.lo, m.hi] : null }; };
   const sorted = b.pos.lines.slice().sort((a, c) => c.q - a.q || c.iv - a.iv), raw = sorted.filter(l => !l.built);
   const mons = {}; x.box.pokemon.forEach(m => { mons[B.keyOf(m)] = m; });
   out.low = b.excluded.filter(e => e.why === 'min').length;          // (below the lowest quality the player wants: only their number is shown)
-  const no = b.excluded.filter(e => !['account', 'shiny', 'unknown', 'min'].includes(e.why) && mons[e.id]).map(e => { const m = mons[e.id]; return { id: String(m.id), box: !!m.box, q: T(m.quality), iv: m.iv, account: m.account, use: e.why, step: 0, locked: !!m.locked, shiny: !!m.shiny }; }).sort((a, c) => c.q - a.q);
+  const no = b.excluded.filter(e => !['account', 'shiny', 'unknown', 'min'].includes(e.why) && mons[e.id]).map(e => { const m = mons[e.id]; return { id: String(m.id), box: !!m.box, q: T(m.quality), iv: m.iv, account: m.account, use: e.why, step: 0, locked: !!m.locked, shiny: !!m.shiny, name: other1(m) }; }).sort((a, c) => c.q - a.q);
   const all = !!(opt && opt.all);
   const ignored = no.filter(m => m.use === 'off'), other = no.filter(m => m.use !== 'off'), inStep = sorted.filter(l => !l.built && stepOf[l.id]);          // an ignored one stays at its place in the list, to be taken back
   const foods = (all ? sorted : sorted.filter(l => l.built).slice(0, 12).concat(inStep)).map(l => row(l, isEgg(l.id) ? 'egg' : 'food')).concat(all ? ignored : ignored.slice(0, 20)).sort((x, y) => y.q - x.q || y.iv - x.iv);
@@ -290,13 +335,22 @@ function histRow(h) {
 }
 
 // ---------- what the screen can ask ----------
-const list = () => { const S = load(); let changed = false; S.projects.forEach(p => { const at = roster.whereIs(p.main); if (at && p.shiny !== !!at.shiny) { p.shiny = !!at.shiny; changed = true; } }); if (changed) save(); return { cur: S.cur, projects: S.projects.map(p => { const at = roster.whereIs(p.main); return Object.assign({}, p, { name: nameOf(p.sid), q: at && num(at.quality) ? T(at.quality) : null, iv: at ? at.iv : null, shiny: !!p.shiny }); }) }; };
+const stages = L => { const l = roster.speciesList(); return L.map(k => ({ sid: k, name: nameOf(k), from: (game().species[k] || {}).f || null, n: l[k] ? l[k].n - l[k].shiny : 0, shiny: l[k] ? l[k].shiny : 0 })); };          // (n: the normal ones)
+const list = () => { const S = load(); let changed = false; S.projects.forEach(p => { const at = where(p); if (at && p.shiny !== !!at.shiny) { p.shiny = !!at.shiny; changed = true; } if (at && isInt(at.speciesId) && p.msid !== at.speciesId) { p.msid = at.speciesId; changed = true; } }); if (changed) save(); return { cur: S.cur, projects: S.projects.map(p => { const at = where(p); return Object.assign({}, p, { name: nameOf(p.msid), q: at && num(at.quality) ? T(at.quality) : null, iv: at ? at.iv : null, shiny: !!p.shiny }); }) }; };
 function species() { const l = roster.speciesList(), G = game().G; return Object.keys(l).filter(k => !G || Number(k) !== G.ditto).map(k => ({ sid: Number(k), name: nameOf(k), n: l[k].n, best: T(l[k].best || 0), shiny: l[k].shiny })).sort((a, c) => c.n - a.n || a.sid - c.sid); }
 // the candidates for the main line: the 60 highest IVs of the normal ones and of the shiny ones (two lists on screen: a shiny only breeds with a shiny)
-function mons(sid) { const G = game().G, seen = { true: 0, false: 0 }; return roster.species(sid).pokemon.filter(m => num(m.quality) && num(m.iv) && !(G && m.base === G.ditto)).sort((a, c) => c.iv - a.iv || c.quality - a.quality).filter(m => ++seen[!!m.shiny] <= 60).map(m => ({ id: String(m.id), q: T(m.quality), iv: m.iv, account: m.account, shiny: !!m.shiny, level: m.level || 1, locked: !!m.locked })); }
+// (60 of each evolution too: an evolved main line, raised with the food of this species)
+function mons(sid) { const G = game().G, seen = {}; return kin(sid).flatMap(k => roster.species(k).pokemon).filter(m => num(m.quality) && num(m.iv) && !(G && m.base === G.ditto)).sort((a, c) => c.iv - a.iv || c.quality - a.quality).filter(m => { const k = m.speciesId + ':' + !!m.shiny; seen[k] = (seen[k] || 0) + 1; return seen[k] <= 60; }).map(m => ({ id: String(m.id), sid: m.speciesId, name: nameOf(m.speciesId), q: T(m.quality), iv: m.iv, account: m.account, shiny: !!m.shiny, level: m.level || 1, locked: !!m.locked })); }
+// the main line asked for: one of the accounts (main) or typed in (made), and the stages that are its food (food; none said: sid, the species that was chosen)
+let madeN = 0;
+function pickMain(a, sid) {
+  if (!a) return null; const ofFood = k => { const L = line(k), f = (Array.isArray(a.food) ? a.food : [sid]).filter(y => L.includes(y)); return { food: f.length ? f : [k], sid: L.find(y => f.includes(y)) || k }; };
+  if (a.made) { const m = cleanMade(a.made); return m && game().species[m.sid] ? { main: 'new-' + Date.now().toString(36) + '-' + madeN++, made: m, ...ofFood(m.sid), msid: m.sid, q: m.q } : null; }
+  const at = a.main != null ? roster.whereIs(String(a.main)) : null; return at ? { main: String(a.main), made: null, ...ofFood(at.speciesId), msid: at.speciesId, q: num(at.quality) ? T(at.quality) : 1000 } : null;
+}
 function add(a) {
-  const S = load(), at = a && a.main != null ? roster.whereIs(String(a.main)) : null; if (!at || S.projects.length >= MAX_PROJECTS) return null;
-  const q = num(at.quality) ? T(at.quality) : 1000, p = cleanProject({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), sid: at.speciesId, main: String(a.main), tq: Math.min(E.RULES.cap, Math.ceil((q + 150) / 100) * 100), min: q >= MIN_FOOD ? MIN_FOOD : 0 });          // (min: 1.50 at first, owner 2026-12-24; a main line below it needs food of its own quality, 0.20 away at most)
+  const S = load(), n = pickMain(a, a && a.sid); if (!n || S.projects.length >= MAX_PROJECTS) return null;
+  const q = n.q, p = cleanProject({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), sid: n.sid, msid: n.msid, main: n.main, made: n.made, food: n.food, tq: Math.min(E.RULES.cap, Math.ceil((q + 150) / 100) * 100), min: q >= MIN_FOOD ? MIN_FOOD : 0 });          // (min: 1.50 at first, owner 2026-12-24; a main line below it needs food of its own quality, 0.20 away at most)
   S.projects.push(p); S.cur = p.id; save(); return p.id;
 }
 const forget = id => { if (job && job.pid === id) { stop(); job = null; } delete plans[id]; };
@@ -305,7 +359,8 @@ function set(a) {
   const c = a.change && typeof a.change === 'object' ? a.change : {}, next = Object.assign({}, S.projects[i]);
   ['tq', 'avoid', 'all', 'limit', 'locked', 'trained', 'min'].forEach(k => { if (c[k] !== undefined) next[k] = c[k]; });
   if (c.ignore && typeof c.ignore === 'object' && c.ignore.id != null) { const x = String(c.ignore.id); next.off = next.off.filter(y => y !== x); if (c.ignore.on) next.off.push(x); }
-  if (c.main !== undefined) { const at = roster.whereIs(String(c.main)); if (!at) return null; next.main = String(c.main); next.sid = at.speciesId; }          // (another main line: the plan was not for it)
+  if (c.main !== undefined || c.made !== undefined) { const n = pickMain(c.food ? c : Object.assign({}, c, { food: next.food || foodOf(next) }), next.sid); if (!n) return null; ['main', 'made', 'sid', 'msid', 'food'].forEach(k => { next[k] = n[k]; }); }          // (another main line: the plan was not for it)
+  else if (Array.isArray(c.food)) { const L = stagesOf(next), f = L.filter(k => c.food.includes(k)); if (!f.length) return null; next.food = f; next.sid = f[0]; }
   const p = cleanProject(next); if (!p) return null; if (c.tq !== undefined && p.tq !== cut(c.tq)) p.tq = S.projects[i].tq;
   if (p.main !== S.projects[i].main) forget(p.id);
   S.projects[i] = p; save(); return true;
@@ -316,6 +371,7 @@ function ask(what, arg) {
     case 'list': collect(); return list();
     case 'species': return species();
     case 'mons': return mons(arg);
+    case 'family': return isInt(arg) ? stages([...new Set(line(arg).concat(kin(arg)))]) : null;
     case 'add': return add(arg);
     case 'set': return set(arg);
     case 'del': return del(arg);
