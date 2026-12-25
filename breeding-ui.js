@@ -19,8 +19,9 @@
   // a quality: 2 decimals, cut and never rounded, like the game (2026-12-24); qT: in the colour of its tier
   const q2 = q => (Math.floor(q / 10 + 1e-6) / 100).toFixed(2), qT = q => '<span class="nw" style="' + qCss(Number(q2(q))) + '">' + q2(q) + '</span>', n0 = x => (x >= 1e6 ? I18N.num(x / 1e6, 1) + 'M' : I18N.int(x));
   const ivT = v => '<b class="nw" style="' + ivCss(v) + '">IV ' + v + '</b>';
-  const dot = n => !n ? '<span class="dot made"></span>' : '<span class="dot" style="background:' + COLORS[(n - 1) % COLORS.length] + '"></span>';
-  const who = n => !n ? t('created') : (accounts[n - 1] ? accName(accounts[n - 1]) : esc(t('Account {n}', { n: n })));
+  const DEPOT = 9;          // the shared deposit (Dep\u00f3sito fam\u00edlia), as the "account" of what is in it (roster.js)
+  const dot = n => n === DEPOT ? '<span class="dot dep"></span>' : !n ? '<span class="dot made"></span>' : '<span class="dot" style="background:' + COLORS[(n - 1) % COLORS.length] + '"></span>';
+  const who = n => n === DEPOT ? t('Family deposit') : !n ? t('created') : (accounts[n - 1] ? accName(accounts[n - 1]) : esc(t('Account {n}', { n: n })));
   const dotN = n => '<span class="dotn" title="' + who(n).replace(/"/g, '&quot;') + '">' + dot(n) + '</span>';          // a dot with no name beside it: the account's name when the mouse is over it
   const opt = o => ({ N: () => t('Normal'), D: () => t('Doubled'), NA: () => t('Normal') + ' + Adupoke', DA: () => t('Doubled') + ' + Adupoke' }[o] || (() => '?'))();
   const POTION = { strength: () => t('Strength Potion'), quality: () => t('Quality Potion') }, POTION_TIP = { strength: () => t('10% chance of +1 IV'), quality: () => t('10% chance of +0.10 quality') };
@@ -71,16 +72,18 @@
   const nm = n => qT(n.q) + (n.twin ? ' ' + ivT(n.iv) : '');          // (two of the same quality in one step: the IV tells them apart)
   const need = n => ({ 'to-breeding-box': () => t('Move {q} to the breeding box', { q: nm(n) }), unlock: () => t('Unlock {q}', { q: nm(n) }), 'not-active': () => t('{q} is the active one: change it', { q: nm(n) }), 'leave-team': () => t('Take {q} out of the team', { q: nm(n) }),
     evolve: () => t('Evolve {q} to {name} first: both parents must be the same species', { q: nm(n), name: esc(n.name || '') }),
-    trade: () => t('Trade {q} to {name}', { q: nm(n), name: who(n.to) }), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
+    depot: () => t('Take {q} out of the family deposit in {name}', { q: nm(n), name: who(n.to) }),
+    trade: () => (ui.v && ui.v.depot && !ui.v.depot.blocked ? t('Move {q} to {name} (trade or family deposit)', { q: nm(n), name: who(n.to) }) : t('Trade {q} to {name}', { q: nm(n), name: who(n.to) })), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
   // one step: only the next thing to do, then "ready", then "started" (the planner follows the two Pok\u00e9mon live)
   function needs(s) {
     if (s.state === 'done') return '<span class="brk">\u2713 ' + t('Breeding started') + '</span>';
     const gone = (s.gone || []).map(qn => qT(qn.q)).join(' + ');
     if (s.state === 'lost') return '<span class="brw">' + t('{q} was used in another breeding: calculate again', { q: gone }) + '</span>';
-    if (s.state === 'missing') return '<span class="brw">' + t('{q} is on no account now. If it was sold or released, calculate again.', { q: gone }) + '</span>';
+    if (s.state === 'missing') return '<span class="brw">' + t('{q} is on no account now. If it was sold or released, calculate again.', { q: gone }) + (ui.v && ui.v.depot && !ui.v.depot.blocked ? ' ' + t('If it is in the family deposit, open it in the game.') : '') + '</span>';
     s.needs.forEach(n => { n.twin = s.a.q === s.b.q; });
     const box = s.needs.filter(n => n.what === 'to-breeding-box'), L = s.needs.filter(n => n.what !== 'to-breeding-box').map(need); if (box.length === 2) L.push(t('Move both to the breeding box')); else box.forEach(n => L.push(need(n)));
-    if (s.lack) L.push(t('Missing in {name}: {list}', { name: who(s.lack.account), list: s.lack.items.map(x => n0(x.n) + ' ' + (x.id === 'adupoke' ? 'Adupoke' : esc(stone(x.id)))).join(', ') }));
+    if (s.lack) { const items = f => s.lack.items.map(x => [f(x), x.id]).filter(x => x[0] > 0).map(x => n0(x[0]) + ' ' + (x[1] === 'adupoke' ? 'Adupoke' : esc(stone(x[1])))).join(', '), dep = items(x => x.depot || 0), miss = items(x => x.n - (x.depot || 0));
+      if (dep) L.push(t('Take from the family deposit in {name}: {list}', { name: who(s.lack.account), list: dep })); if (miss) L.push(t('Missing in {name}: {list}', { name: who(s.lack.account), list: miss })); }
     if (L.length) return '<span class="brw">' + L.join(' \u00b7 ') + '</span>';
     return s.ready ? '<span class="brk">\u2713 ' + t('Ready: start the breeding') + '</span>' : '<span class="brk">\u2713 ' + t('both in the breeding box') + '</span>';
   }
@@ -134,11 +137,14 @@
   // the mochila of each account for this species: a column per account (its dot), a row per item; orange: not enough for one breeding (Doubled + Adupoke)
   function mochila(v) {
     const M = v && v.mochila; if (!M || !M.accounts.length) return '';
-    const NAME = { adupoke: () => 'Adupoke', 'shiny-stone': () => 'Shiny Stone', 'sci-strength': () => t('Strength'), 'sci-quality': () => t('Quality') }, sh = n => (n === null ? '?' : n >= 1e6 ? I18N.num(Math.floor(n / 1e5) / 10, 1) + 'M' : n >= 1e4 ? Math.floor(n / 1e3) + 'K' : n0(n));
-    const FULL = { 'sci-strength': POTION.strength, 'sci-quality': POTION.quality }, cell = (n, need) => '<td' + (n !== null && need && n < need ? ' class="brw"' : '') + (n === null ? ' title="' + t('The mochila was not read yet.') + '"' : n >= 1e4 ? ' title="' + n0(n) + '"' : '') + '>' + sh(n) + '</td>';
-    return '<div class="card brmo">' + title('Mochila') + '<table><tr><th></th>' + M.accounts.map(a => '<th>' + dotN(a) + '</th>').join('') + '</tr>' +
-      M.rows.map(r => '<tr><td title="' + esc(FULL[r.id] ? FULL[r.id]() : r.id === 'adupoke' ? 'Adupoke' : stoneFull(r.id)) + '">' + (NAME[r.id] ? NAME[r.id]() : esc(stone(r.id))) + '</td>' + r.n.map(n => cell(n, r.need)).join('') + '</tr>').join('') +
-      '<tr class="sum" title="' + t('How many breedings each account can pay for with its own items (Doubled + Adupoke)') + '"><td>' + t('Breedings') + '</td>' + M.breeds.map(n => cell(n, 1)).join('') + '</tr></table></div>';
+    const many = M.accounts.length > 3 && M.depotBreeds !== null && M.depotBreeds !== undefined;          // (five columns: 1,234 is 1.2K too)
+    const NAME = { adupoke: () => 'Adupoke', 'shiny-stone': () => 'Shiny Stone', 'sci-strength': () => t('Strength'), 'sci-quality': () => t('Quality') }, sh = n => (n === null ? '?' : n >= 1e6 ? I18N.num(Math.floor(n / 1e5) / 10, 1) + 'M' : n >= 1e4 ? Math.floor(n / 1e3) + 'K' : n >= 1e3 && many ? I18N.num(Math.floor(n / 100) / 10, 1) + 'K' : n0(n));
+    const FULL = { 'sci-strength': POTION.strength, 'sci-quality': POTION.quality }, cell = (n, need) => '<td' + (n !== null && need && n < need ? ' class="brw"' : '') + (n === null ? ' title="' + t('The mochila was not read yet.') + '"' : n >= (many ? 1e3 : 1e4) ? ' title="' + n0(n) + '"' : '') + '>' + sh(n) + '</td>';
+    const P = v.depot, dep = M.depotBreeds !== null && M.depotBreeds !== undefined;          // (the shared deposit: its own column once it was seen, and how long ago that was)
+    const age = !P ? '' : '<div class="' + (P.ask || P.blocked ? 'brw' : 'brd') + ' ln brda">' + (P.ask ? t('Open the family deposit in the game to count what is in it.') : P.blocked ? t('The family deposit is blocked: the VIP of its owner ended.') : P.age < 60000 ? t('Family deposit: seen just now') : t('Family deposit: seen {time} ago', { time: dur(P.age) })) + '</div>';
+    return '<div class="card brmo">' + title('Mochila') + '<table><tr><th></th>' + M.accounts.map(a => '<th>' + dotN(a) + '</th>').join('') + (dep ? '<th title="' + t('Family deposit') + '">' + t('Dep.') + '</th>' : '') + '</tr>' +
+      M.rows.map(r => '<tr><td title="' + esc(FULL[r.id] ? FULL[r.id]() : r.id === 'adupoke' ? 'Adupoke' : stoneFull(r.id)) + '">' + (NAME[r.id] ? NAME[r.id]() : esc(stone(r.id))) + '</td>' + r.n.map(n => cell(n, r.need)).join('') + (dep ? cell(r.depot, 0) : '') + '</tr>').join('') +
+      '<tr class="sum" title="' + t('How many breedings each account can pay for with its own items (Doubled + Adupoke)') + '"><td>' + t('Breedings') + '</td>' + M.breeds.map(n => cell(n, 1)).join('') + (dep ? cell(M.depotBreeds, 0) : '') + '</tr></table>' + age + '</div>';
   }
   const tile = (l, val, x, c) => '<div><div class="l">' + l + '</div><div class="v"' + (c ? ' style="color:' + c + '"' : '') + '>' + val + '</div><div class="x">' + x + '</div></div>';
   function buyT(b) { const L = Object.keys(b || {}).map(k => n0(b[k]) + ' ' + (k === 'adupoke' ? 'Adupoke' : esc(stone(k)))); return L.length ? '<div class="brw">' + t('buy {list}', { list: L.join(', ') }) + '</div>' : ''; }
@@ -299,6 +305,7 @@
       '<li>' + t('The food is every Pok\u00e9mon of the species on your accounts, not only the ones in the breeding box. The active one, the team and the ones at a gym are never used; locked ones and level 100+ only if you allow it.') + '</li>' +
       '<li>' + t('To keep a Pok\u00e9mon, tick \u201cIgnore\u201d in the list. \u201cMinimum food quality\u201d leaves out everything below it; empty it to use all your food.') + '</li>' +
       '<li>' + t('\u201cFood only\u201d plans as if you buy the items that are missing. \u201cFood + mochila\u201d never uses more than your accounts have.') + '</li>' +
+      '<li>' + t('What is in your family deposit counts too, once you open its tab in the game (on any account). Open it again after a change: the game only sends it then.') + '</li>' +
       '<li>' + t('The chances, days and costs are estimates from many simulated runs: with good or bad luck, yours will be different.') + '</li>' +
       '</ul>';
   function showInfo(on) { if (on) { if (typeof setOvOpen === 'function') setOvOpen(false); info.innerHTML = infoHtml(); info.setAttribute('aria-label', t('How Breeding works')); info.scrollTop = 0; } info.classList.toggle('hidden', !on); infoBtn.classList.toggle('on', !!on); infoBtn.setAttribute('aria-expanded', String(!!on)); }

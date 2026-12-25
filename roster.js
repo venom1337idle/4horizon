@@ -13,6 +13,7 @@
 //     incubators and their eggs), "breed-started" (the egg), "breed-hatched" (the child), "breed-slot-bought"; the page's own "breed-start" (the two parents and the
 //     options the player chose: read from the frame the page sends, 4horizon sends nothing); from the inventory: the Adupokes, the stones and the breeding potions.
 //     An egg's own quality, IVs and bonuses are NEVER kept here (owner's rule: hidden until it hatches).
+//   - "family-depot": the Depósito família, shared by up to 4 trainers. The game sends it only while its tab is open (the page asks for it every 10 s): what is kept is as old as that.
 // Nothing is sent anywhere: the window asks for one account's list when the tool is open ('roster:get', 'roster:species'). Nothing is asked of the game.
 
 'use strict';
@@ -106,8 +107,27 @@ function stockOf(items) {
   if (!items || typeof items !== 'object') return undefined;
   const o = {}; Object.keys(items).forEach(id => { const n = Number(items[id]); if (BREED_ITEM.test(id) && isFinite(n) && n > 0) o[id] = Math.floor(n); }); return o;
 }
+// the shared deposit: its Pokémon and its items (the "items" list only: the "usableItems" are for the professions and the talents). Kept in memory, never on disk; no names are kept.
+const DEPOT = 9;                     // the number it has as an "account" for the planner (the panels are 1 to 4)
+const depots = {};
+function depotMessage(st, msg, t) {
+  const d = msg.depot; st.depotSeen = t;
+  if (!d || typeof d !== 'object' || d.id == null) { st.depotId = null; return; }
+  const id = String(d.id).slice(0, 40), mons = {}; st.depotId = id;
+  if (!d.blocked) (Array.isArray(d.pokemon) ? d.pokemon : []).slice(0, MAX_POKEMON).forEach(e => { const p = e && e.pokemon; if (p && p.id != null && num(p.speciesId) !== undefined) mons[String(p.id)] = Object.assign(take({ id: String(p.id) }, p), { slot: null, box: false }); });
+  depots[id] = { at: t, blocked: !!d.blocked, mons, stock: d.blocked ? {} : stockOf(d.items) || {}, members: (Array.isArray(d.members) ? d.members : []).slice(0, 20).map(m => (m && m.id != null ? String(m.id).slice(0, 40) : null)).filter(Boolean) };
+}
+// the deposit of the accounts here (the one seen last, if they have more than one), and which of them can take from it
+function depotNow() {
+  const L = Object.keys(depots).map(id => ({ id, d: depots[id], reach: Object.keys(accounts).filter(n => (accounts[n].depotId !== undefined ? accounts[n].depotId === id : accounts[n].charId !== undefined && depots[id].members.includes(accounts[n].charId))).map(Number) })).filter(x => x.reach.length).sort((a, b) => b.d.at - a.d.at);
+  return L[0] || null;
+}
+const inDepot = () => { const x = depotNow(); return x ? Object.keys(x.d.mons).filter(k => !Object.keys(accounts).some(n => accounts[n].mons[k])).map(k => x.d.mons[k]) : []; };          // (one that an account has now was taken out since)
+// what the screen says about it: null = no account's tab was opened yet
+function depotInfo() { const x = depotNow(), none = Object.keys(accounts).some(n => accounts[n].depotSeen); return x ? { has: true, at: x.d.at, blocked: x.d.blocked } : none ? { has: false } : null; }
 // true: the message was one of breeding's own
 function breedMessage(st, type, msg, t) {
+  if (type === 'family-depot') { depotMessage(st, msg, t); return true; }
   if (type === 'pokemon-removed') { (Array.isArray(msg.pokemonIds) ? msg.pokemonIds : []).slice(0, 5000).forEach(id => { if (st.mons[String(id)]) { delete st.mons[String(id)]; st.removed++; } }); return true; }
   if (type === 'breeding') { if (num(msg.slots) !== undefined) st.breedSlots = msg.slots; st.eggs = (Array.isArray(msg.eggs) ? msg.eggs : []).slice(0, 12).map(eggOf).filter(Boolean); return true; }
   if (type === 'breed-slot-bought') { if (num(msg.slots) !== undefined) st.breedSlots = msg.slots; return true; }
@@ -134,7 +154,7 @@ function breedMessage(st, type, msg, t) {
 // egg's result), how many incubators it has and its breeding items. A child that hatched has the id of its breeding, so the planner can follow its main line.
 function species(sid) {
   sid = Number(sid);
-  const out = { pokemon: [], active: {}, breeds: {}, eggs: {}, incubators: {}, stock: {}, readyAt: {} };
+  const out = { pokemon: [], active: {}, breeds: {}, eggs: {}, incubators: {}, stock: {}, readyAt: {}, depot: null };
   if (!Number.isInteger(sid) || sid <= 0) return out;
   Object.keys(accounts).forEach(n => {
     const st = accounts[n];
@@ -145,19 +165,20 @@ function species(sid) {
     out.incubators[n] = { slots: st.breedSlots, used: st.eggs.length };          // (used: the eggs of every species)
     out.stock[n] = st.stock ? Object.assign({}, st.stock) : null;                // (null: no inventory seen yet)
   });
+  const x = depotNow(); if (x && !x.d.blocked) { out.depot = { account: DEPOT, reach: x.reach, stock: Object.assign({}, x.d.stock) }; inDepot().forEach(m => { if (m.speciesId === sid) out.pokemon.push(Object.assign({ account: DEPOT, iv: ivOf(m) }, m, { growth: m.growth ? Object.assign({}, m.growth) : undefined })); }); }
   return out;
 }
 // every species the accounts have: how many, how many in the breeding box, the best quality, the shinies (the New project list)
 function speciesList() {
   const r = {};
-  Object.keys(accounts).forEach(n => { const st = accounts[n];
-    Object.keys(st.mons).forEach(k => { const m = st.mons[k]; if (m.speciesId === undefined) return; const e = r[m.speciesId] || (r[m.speciesId] = { n: 0, box: 0, best: 0, shiny: 0 });
+  Object.keys(accounts).map(n => accounts[n].mons).concat([inDepot()]).forEach(L => {
+    Object.keys(L).forEach(k => { const m = L[k]; if (m.speciesId === undefined) return; const e = r[m.speciesId] || (r[m.speciesId] = { n: 0, box: 0, best: 0, shiny: 0 });
       e.n++; if (m.box) e.box++; if (m.shiny) e.shiny++; if ((m.quality || 0) > e.best) e.best = m.quality; });
   });
   return r;
 }
 // for breeding-planner.js: where a Pokémon is now, every breeding seen (with its child, once hatched), and a call when an egg is made or hatches
-function whereIs(id) { for (const n of Object.keys(accounts)) { const m = accounts[n].mons[String(id)]; if (m) return Object.assign({ account: Number(n), iv: ivOf(m) }, m); } return null; }
+function whereIs(id) { for (const n of Object.keys(accounts)) { const m = accounts[n].mons[String(id)]; if (m) return Object.assign({ account: Number(n), iv: ivOf(m) }, m); } const d = inDepot().find(m => m.id === String(id)); return d ? Object.assign({ account: DEPOT, iv: ivOf(d) }, d) : null; }
 function breeds() { const out = []; Object.keys(accounts).forEach(n => accounts[n].breeds.forEach(b => { const c = b.childId ? accounts[n].mons[b.childId] : null; out.push({ account: Number(n), b, child: c ? Object.assign({ iv: ivOf(c) }, c) : null }); })); return out; }
 let breedCall = null;
 // for the Diagnostics report: counts and yes / no only, never an amount of an item
@@ -210,7 +231,7 @@ function saveTalents(id, T) {
 function charSeen(st, c) {
   if (!c || c.id === undefined || c.id === null) return;
   const id = String(c.id).slice(0, 40); if (id === st.charId) return;
-  if (st.charId !== undefined) { st.breeds = []; st.eggs = []; st.breedSlots = null; st.stock = null; }          // (lang-86: another trainer on this panel: the breeding of the one before is not theirs)
+  if (st.charId !== undefined) { st.breeds = []; st.eggs = []; st.breedSlots = null; st.stock = null; st.depotId = undefined; st.depotSeen = undefined; }          // (lang-86: another trainer on this panel: the breeding of the one before is not theirs)
   st.charId = id;
   if (st.talents && !st.talents.saved && st.talents.forChar === undefined) { st.talents.forChar = id; saveTalents(id, st.talents); return; }          // (read before the character was known)
   const s = savedTalents()[id];
@@ -277,6 +298,7 @@ function handle(account, type, msg, now) {
     const p = msg.pokemon;
     if (!p || p.id == null) return;
     const id = String(p.id), m = st.mons[id];
+    if (!m) Object.keys(depots).forEach(k => { delete depots[k].mons[id]; });          // (taken out of the shared deposit)
     if (m) take(m, p);
     else if (num(p.speciesId) !== undefined && (Object.keys(st.mons).length < MAX_POKEMON || (p.teamSlot !== null && p.teamSlot !== undefined))) st.mons[id] = take({ id: id }, p);
   }
@@ -460,4 +482,4 @@ function init() {
   electron.ipcMain.handle('roster:predict', (e, n, p) => { if (ours(e)) predict(Number(n), p); return null; });          // lang-82: the Leveling tool's numbers, for Diagnostics
 }
 
-module.exports = { init, handle, kill, wantKill, get, info, breedStart, species, speciesList, whereIs, breeds, onBreed: f => { breedCall = f; }, fight, predict, findPokemon, coinsCheck, buffsOf, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); }, _talentFile: talentFile, _forgetSaved: () => { savedT = null; } };
+module.exports = { init, handle, kill, wantKill, get, info, breedStart, species, speciesList, whereIs, depotInfo, DEPOT, breeds, onBreed: f => { breedCall = f; }, fight, predict, findPokemon, coinsCheck, buffsOf, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); Object.keys(depots).forEach(k => delete depots[k]); }, _talentFile: talentFile, _forgetSaved: () => { savedT = null; } };

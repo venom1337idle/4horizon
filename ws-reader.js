@@ -425,6 +425,8 @@ function attachReader(wc, account, send) {
     if (m && m[1] === 'field') { noteHunt(text); return; }
     // lang-85: the Safari's messages (rare: at the login and when the Safari window is used): their field names, then safari.js only
     if (m && SAFARI_ONLY.has(m[1])) { let o; try { o = JSON.parse(text); } catch (e) { return; } try { diag.fields(account, m[1], o); } catch (e) {} try { safari.handle(account, m[1], o, safariNames); } catch (e) { diag.error('safari', e); } return; }
+    // the Depósito família (the page asks for it while its tab is open): roster.js only, for the Breeding planner
+    if (m && m[1] === 'family-depot') { let o; try { o = JSON.parse(text); } catch (e) { return; } try { diag.fields(account, m[1], o); } catch (e) {} try { roster.handle(account, m[1], o); } catch (e) { diag.error('roster', e); } return; }
     if (!m || !WANTED.has(m[1])) return;         // most messages stop here, before any parsing
     let msg;
     try { msg = JSON.parse(text); } catch (e) { return; }

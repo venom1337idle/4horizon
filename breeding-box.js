@@ -74,6 +74,7 @@ function build(box, types, G, opt) {
   const used = [...new Set([main.account].concat(lines.map(x => x.account)))], have = {}; let seen = false;
   const inUse = opt.sameAccount ? [main.account] : opt.accounts ? [...new Set(opt.accounts.concat(main.account))] : Object.keys((box && box.stock) || {}).map(Number);
   inUse.forEach(n => { const s = box.stock && box.stock[n]; if (!s) return; seen = true; Object.keys(s).forEach(id => { have[id] = (have[id] || 0) + s[id]; }); });
+  if (box.depot && !opt.sameAccount) { seen = true; Object.keys(box.depot.stock).forEach(id => { have[id] = (have[id] || 0) + box.depot.stock[id]; }); }          // (the shared deposit: any of them can take from it)
   const set = setOf(types, main.shiny, G), ids = Object.keys(set);
   const stock = seen && !opt.noLimit ? { ad: Math.floor((have[G.adupokeItemId || 'adupoke'] || 0) / (G.adupokeQty || 2)), units: ids.length ? Math.min(...ids.map(id => Math.floor((have[id] || 0) / set[id]))) : null } : {};
   if (!seen) notes.push('stock-unknown');
@@ -84,14 +85,14 @@ function build(box, types, G, opt) {
   return { error: null, pos: { main: line(main), lines, gap: Math.round((G.maxQualityDiff || 0.2) * 1000), target: tq === null ? null : Math.min(tq, Math.round((G.qualityCap || 5) * 1000)), budget: opt.budget || Math.max(300, lines.length), stock },
     slots: slotsKnown ? slots : 1, incubators: total || 1, excluded, notes, meta, have, accounts: used, shiny: !!main.shiny };
 }
-// what the account of each step has too little of for it (owner, 2026-12-24): [{ account, items: [{ id, n }] }] or null. steps: [{ option, at, types (its own, else types) }]. Two steps on one account share its mochila.
-function short(steps, types, shiny, G, stock) {
-  const left = {};
+// what the account of each step has too little of for it (owner, 2026-12-24): [{ account, items: [{ id, n, depot }] }] or null (depot: how many of those are in the shared deposit). steps: [{ option, at, types (its own, else types) }]. Two steps on one account share its mochila.
+function short(steps, types, shiny, G, stock, depot) {
+  const left = {}, dep = depot ? Object.assign({}, depot.stock) : {};
   return steps.map(s => {
     if (!stock || !stock[s.at]) return null;          // (its mochila was not read yet: nothing can be said)
     const h = left[s.at] = left[s.at] || Object.assign({}, stock[s.at]), c = cost(s.option, s.types || types, shiny, G), use = Object.assign({}, c.stones), items = [];
     if (c.adupokes) use[G.adupokeItemId || 'adupoke'] = c.adupokes;
-    Object.keys(use).forEach(id => { const n = use[id] - (h[id] || 0); if (n > 0) items.push({ id, n }); h[id] = Math.max(0, -n); });
+    Object.keys(use).forEach(id => { const n = use[id] - (h[id] || 0); if (n > 0) { const d = depot && depot.reach.includes(s.at) ? Math.min(n, dep[id] || 0) : 0; if (d) dep[id] -= d; items.push({ id, n, depot: d }); } h[id] = Math.max(0, -n); });
     return items.length ? { account: s.at, items } : null; });
 }
 // before a step can be done in the game: which parent is not in the breeding box, is locked, active, in the team, or on another account

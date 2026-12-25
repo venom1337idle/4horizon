@@ -55,7 +55,7 @@ function load() {
   let o = null; try { o = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { o = null; }
   o = o && typeof o === 'object' ? o : {};
   store = { projects: (Array.isArray(o.projects) ? o.projects : []).map(cleanProject).filter(Boolean).slice(0, MAX_PROJECTS), cur: typeof o.cur === 'string' ? o.cur : null,
-    history: (Array.isArray(o.history) ? o.history : []).filter(h => h && typeof h === 'object' && h.eggId != null && isInt(h.sid)).slice(-MAX_HISTORY), bred: (Array.isArray(o.bred) ? o.bred : []).map(String).slice(-MAX_BRED) };
+    history: (Array.isArray(o.history) ? o.history : []).filter(h => h && typeof h === 'object' && h.eggId != null && isInt(h.sid)).slice(-MAX_HISTORY), bred: (Array.isArray(o.bred) ? o.bred : []).map(String).slice(-MAX_BRED), depot: o.depot === true };          // (depot: the player has a Depósito família, as the game said the last time)
   return store;
 }
 function save() { try { const f = file(); fs.writeFileSync(f + '.tmp', JSON.stringify(store)); fs.renameSync(f + '.tmp', f); } catch (e) { console.log('[breeding] not saved: ' + e.message); } }
@@ -166,7 +166,7 @@ function adopt(me, p, x) {
 }
 // where each step of the plan is now: 'done' (the breeding of those two started), 'lost' (one was used in another breeding), 'missing' (one is on no account: in the middle of a trade, sold or released) or
 // 'open', with its two Pokémon (A, C), the account it goes to and whether that one has an incubator for it. Only read, nothing is worked out.
-const ORDER = ['evolve', 'not-active', 'leave-team', 'unlock', 'trade', 'to-breeding-box'];
+const ORDER = ['depot', 'evolve', 'not-active', 'leave-team', 'unlock', 'trade', 'to-breeding-box'];
 function follow(plan, p, x) {
   const H = load().history, mons = {}, left = {}, inc = x.box.incubators; x.box.pokemon.forEach(m => { mons[String(m.id)] = m; });
   const accs = p.all ? Object.keys(inc).map(Number) : [x.b.pos.main.account]; accs.forEach(n => { left[n] = inc[n] && num(inc[n].slots) ? Math.max(0, inc[n].slots - (inc[n].used || 0)) : 0; });
@@ -176,14 +176,15 @@ function follow(plan, p, x) {
     if (used.length) return Object.assign(z, { state: 'lost', gone: [s.a, s.b].filter(y => used.some(h => h.parents.some(q => q && q.id === y.id))) });
     if (!z.A || !z.C) return Object.assign(z, { state: 'missing', gone: [s.a, s.b].filter(y => !mons[y.id]) });
     return Object.assign(z, { state: 'open' }); });
+  const DEP = x.box.depot, inDep = m => !!DEP && m.account === DEP.account;
   const open = L.filter(z => z.state === 'open'), take = (z, n) => { z.s.to = n; z.slot = true; left[n]--; };
   open.forEach(z => { if (z.A.account === z.C.account && left[z.A.account] > 0) take(z, z.A.account); });          // (both already together where an incubator is free: there, whatever the plan said)
   open.forEach(z => { if (!z.slot && z.s.to !== null && left[z.s.to] > 0) take(z, z.s.to); });
   open.forEach(z => { if (z.slot) return; const n = [z.A.account, z.C.account].concat(accs).find(a => left[a] > 0); if (n !== undefined) take(z, n); });          // (the incubator of its account was taken by another breeding: any other that is free)
   open.forEach(z => {
-    const at = z.s.to === null ? z.A.account || z.C.account : z.s.to, all = B.needs({ a: 'a', b: 'b' }, { meta: { a: z.A, b: z.C } }, x.box).filter(n => n.what !== 'other-account'), key = { [B.keyOf(z.A)]: z.s.a, [B.keyOf(z.C)]: z.s.b };
+    const real = n => (DEP && n === DEP.account ? null : n), at = z.s.to === null ? real(z.A.account) || real(z.C.account) || (DEP ? DEP.reach[0] : 0) : z.s.to, all = B.needs({ a: 'a', b: 'b' }, { meta: { a: z.A, b: z.C } }, x.box).filter(n => n.what !== 'other-account'), key = { [B.keyOf(z.A)]: z.s.a, [B.keyOf(z.C)]: z.s.b };
     const up = chain(z.A.speciesId, z.C.speciesId) ? [z.A, z.C] : [z.C, z.A]; if (z.A.speciesId !== z.C.speciesId) all.push({ what: 'evolve', id: B.keyOf(up[0]), name: nameOf(up[1].speciesId) });          // (the game only breeds two of the same species)
-    [z.A, z.C].forEach(m => { if (!m.made && m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), to: at }); });
+    [z.A, z.C].forEach(m => { if (inDep(m)) all.push({ what: 'depot', id: B.keyOf(m), to: DEP.reach.includes(at) ? at : DEP.reach[0] }); else if (!m.made && m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), to: at }); });
     const next = ORDER.find(w => all.some(n => n.what === w));          // one thing at a time: the next one to do
     z.next = next || null; z.at = at; z.needs = all.filter(n => n.what === next || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, to: n.to, name: n.name })); });
   return L;
@@ -218,7 +219,7 @@ function assign(steps, b, box, all) {
         const partner = own.filter(y => y !== d && Math.abs(d.q - y.q) <= b.pos.gap && E.beats(d, y)).sort((x, y) => (x.sid !== d.sid) - (y.sid !== d.sid) || x.q - y.q)[0];
         A = d; C = partner; to = n; used.add(A.id); used.add(C.id); break; }
     }
-    if (to === null) { const have = accs.filter(n => free[n] > 0); to = have.find(n => n === A.account) || have.find(n => n === C.account) || have[0] || null; }
+    if (to === null) { const have = accs.filter(n => free[n] > 0); to = have.find(n => n === A.account) || have.find(n => n === C.account) || (box.depot && have.find(n => box.depot.reach.includes(n))) || have[0] || null; }
     if (to !== null) free[to]--;
     // two of different species: a caught one is swapped for one about as good of the other's species, so that nothing has to evolve for it
     if (A.sid !== C.sid) { const D0 = E.dominant(A, C), swap = (l, o, top) => (l.built || l === b.pos.main ? null : b.pos.lines.filter(y => !y.built && y.sid === o.sid && y.account === l.account && !used.has(y.id) && Math.abs(y.q - l.q) <= 100 && Math.abs(y.q - o.q) <= b.pos.gap && (top ? E.beats(y, o) : E.beats(o, y))).sort((x, y) => Math.abs(x.q - l.q) - Math.abs(y.q - l.q))[0]);
@@ -241,12 +242,14 @@ function mochila(p, x) {
   const own = B.cost('DA', typesOf(p.msid), x.b.shiny, G).stones, extra = Object.keys(own).filter(k => !c.stones[k]);          // (extra: a stone only the evolved main line needs)
   const items = Object.keys(c.stones).filter(k => k !== shiny).concat(extra, shiny, 'adupoke', POTIONS.strength, POTIONS.quality), accs = Object.keys(x.box.stock).map(Number).sort((a, z) => a - z);
   const has = (n, k) => { const s = x.box.stock[n]; return s ? s[k === 'adupoke' ? G.adupokeItemId || 'adupoke' : k] || 0 : null; };
-  return { accounts: accs, rows: items.map(k => ({ id: k, need: need[k] || (extra.includes(k) ? own[k] : 0), n: accs.map(a => has(a, k)) })), breeds: accs.map(a => (x.box.stock[a] ? Math.min(...Object.keys(need).map(k => Math.floor(has(a, k) / need[k]))) : null)) };
+  const dep = x.box.depot ? x.box.depot.stock : null, inD = k => dep[k === 'adupoke' ? G.adupokeItemId || 'adupoke' : k] || 0;
+  return { accounts: accs, rows: items.map(k => ({ id: k, need: need[k] || (extra.includes(k) ? own[k] : 0), n: accs.map(a => has(a, k)), depot: dep ? inD(k) : null })), depotBreeds: dep ? Math.min(...Object.keys(need).map(k => Math.floor(inD(k) / need[k]))) : null, breeds: accs.map(a => (x.box.stock[a] ? Math.min(...Object.keys(need).map(k => Math.floor(has(a, k) / need[k]))) : null)) };
 }
 // the potions of the steps (owner, 2026-12-24): Força only on the main line (the IV of a food is lost when it is eaten); Qualidade on the main line first, then on the foods of a high quality,
 // best first, while there are some. Not where they can do nothing or harm: Força at IV 192; Qualidade on a food that could get too far above the main line.
 function potions(steps, b, box, all) {
   const left = {}, M = b.pos.main, accs = all ? Object.keys(box.stock || {}).map(Number) : [M.account]; accs.forEach(n => { left[n] = Object.assign({}, box.stock && box.stock[n]); });
+  if (all && box.depot) { accs.push(box.depot.account); left[box.depot.account] = Object.assign({}, box.depot.stock); }          // (last: only what no account has)
   const by = {}; b.pos.lines.concat(M).forEach(l => { by[l.id] = l; }); const out = steps.map(() => []);
   steps.map((s, i) => { const A = by[s.a], C = by[s.b], D = E.dominant(A, C); return { s, i, D, main: D === M }; }).filter(z => z.main || z.D.q >= HIGH).sort((x, y) => y.main - x.main || y.D.q - x.D.q).forEach(({ s, i, D, main }) => {
     const d = E.describe(by[s.a], by[s.b], s.option), at = s.to || D.account, cap = E.RULES.cap;
@@ -279,8 +282,10 @@ function historyOf(p) {
 function view(pid, opt) {
   collect();
   const S = load(), p = S.projects.find(x => x.id === pid); if (!p) return null;
+  const dep = roster.depotInfo(); if (dep && S.depot !== dep.has) { S.depot = dep.has; save(); }
   if (S.cur !== p.id) { S.cur = p.id; save(); }
-  const G = game().G, base = { project: Object.assign({}, p), name: nameOf(p.msid), cap: E.RULES.cap, history: historyOf(p).slice(-20).reverse().map(h => histRow(h)) };
+  const G = game().G, base = { project: Object.assign({}, p), name: nameOf(p.msid), cap: E.RULES.cap, history: historyOf(p).slice(-20).reverse().map(h => histRow(h)),
+    depot: dep ? (dep.has ? { age: Math.floor(Math.max(0, Date.now() - dep.at) / 60000) * 60000, blocked: dep.blocked } : null) : S.depot ? { ask: true } : null };          // (the shared deposit: how long ago it was seen; ask: they have one, not opened since the start)
   if (!G) return Object.assign(base, { error: 'no-data' });
   const x = boxOf(p); if (x.error) return Object.assign(base, { error: x.error });
   base.project = Object.assign({}, p, { off: undefined }); base.name = nameOf(p.msid); { const L = stagesOf(p), on = foodOf(p); base.foods = L.length > 1 ? stages(L).map(f => ({ sid: f.sid, name: f.name, n: p.shiny ? f.shiny : f.n, on: on.includes(f.sid) })) : null; }
@@ -296,7 +301,7 @@ function view(pid, opt) {
   const open = L.filter(z => z.state === 'open'), lineOf = m => (B.keyOf(m) === b.pos.main.id ? b.pos.main : { id: B.keyOf(m), q: T(m.quality), iv: m.iv, account: m.account, sid: m.speciesId }), side = (s, m) => ({ q: s.q, iv: s.iv, account: m ? m.account : s.account, locked: !!(m && m.locked), main: s.main, shiny: s.shiny });
   open.forEach(z => { z.la = lineOf(z.A); z.lc = lineOf(z.C); });
   const drink = potions(open.map(z => ({ a: z.la.id, b: z.lc.id, option: z.s.o, to: z.s.to })), { pos: Object.assign({}, b.pos, { lines: open.flatMap(z => [z.la, z.lc]).filter(l => l !== b.pos.main) }) }, x.box, p.all); out.mochila = mochila(p, x);
-  const lack = B.short(open.map(z => ({ option: z.s.o, at: z.at, types: typesOf(chain(z.A.speciesId, z.C.speciesId) ? z.C.speciesId : z.A.speciesId) })), typesOf(p.sid), b.shiny, G, x.box.stock);
+  const lack = B.short(open.map(z => ({ option: z.s.o, at: z.at, types: typesOf(chain(z.A.speciesId, z.C.speciesId) ? z.C.speciesId : z.A.speciesId) })), typesOf(p.sid), b.shiny, G, x.box.stock, p.all ? x.box.depot : null);
   open.forEach((z, i) => { z.potions = drink[i]; z.lack = lack[i]; });
   out.waiting = J.waiting || 0; out.leave = J.leave || 0; out.reached = !x.inEgg && b.pos.main.q >= p.tq; out.changed = plan && plan.frozen ? changed(plan, p, x, L) : null;
   out.steps = plan && plan.frozen ? L.map(z => {
