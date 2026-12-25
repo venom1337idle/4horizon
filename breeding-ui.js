@@ -73,13 +73,13 @@
   const need = n => ({ 'to-breeding-box': () => t('Move {q} to the breeding box', { q: nm(n) }), unlock: () => t('Unlock {q}', { q: nm(n) }), 'not-active': () => t('{q} is the active one: change it', { q: nm(n) }), 'leave-team': () => t('Take {q} out of the team', { q: nm(n) }),
     evolve: () => t('Evolve {q} to {name} first: both parents must be the same species', { q: nm(n), name: esc(n.name || '') }),
     depot: () => t('Take {q} out of the family deposit in {name}', { q: nm(n), name: who(n.to) }),
-    trade: () => (ui.v && ui.v.depot && !ui.v.depot.blocked ? t('Move {q} to {name} (trade or family deposit)', { q: nm(n), name: who(n.to) }) : t('Trade {q} to {name}', { q: nm(n), name: who(n.to) })), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
+    trade: () => (ui.v && ui.v.depot && ui.v.depot.age !== undefined && !ui.v.depot.blocked ? t('Move {q} to {name} (trade or family deposit)', { q: nm(n), name: who(n.to) }) : t('Trade {q} to {name}', { q: nm(n), name: who(n.to) })), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
   // one step: only the next thing to do, then "ready", then "started" (the planner follows the two Pok\u00e9mon live)
   function needs(s) {
     if (s.state === 'done') return '<span class="brk">\u2713 ' + t('Breeding started') + '</span>';
     const gone = (s.gone || []).map(qn => qT(qn.q)).join(' + ');
     if (s.state === 'lost') return '<span class="brw">' + t('{q} was used in another breeding: calculate again', { q: gone }) + '</span>';
-    if (s.state === 'missing') return '<span class="brw">' + t('{q} is on no account now. If it was sold or released, calculate again.', { q: gone }) + (ui.v && ui.v.depot && !ui.v.depot.blocked ? ' ' + t('If it is in the family deposit, open it in the game.') : '') + '</span>';
+    if (s.state === 'missing') return '<span class="brw">' + t('{q} is on no account now. If it was sold or released, calculate again.', { q: gone }) + (ui.v && ui.v.depot && ui.v.depot.age !== undefined && !ui.v.depot.blocked ? ' ' + t('If it is in the family deposit, open it in the game.') : '') + '</span>';
     s.needs.forEach(n => { n.twin = s.a.q === s.b.q; });
     const box = s.needs.filter(n => n.what === 'to-breeding-box'), L = s.needs.filter(n => n.what !== 'to-breeding-box').map(need); if (box.length === 2) L.push(t('Move both to the breeding box')); else box.forEach(n => L.push(need(n)));
     if (s.lack) { const items = f => s.lack.items.map(x => [f(x), x.id]).filter(x => x[0] > 0).map(x => n0(x[0]) + ' ' + (x[1] === 'adupoke' ? 'Adupoke' : esc(stone(x[1])))).join(', '), dep = items(x => x.depot || 0), miss = items(x => x.n - (x.depot || 0));
@@ -111,7 +111,9 @@
       else if (!open && S.length && !deep && E.ready) { h += line(t('All steps are done. Hatch the ready egg first, then calculate.'), 'gold'); lit = false; }
       else if (!open && S.length && !deep && !v.free) { h += line(t('All steps are done.') + (E.next === null ? '' : ' ' + t('Next egg ready in {time}.', { time: dur(E.next) }))); lit = false; }
       else {
-        if (!S.length && !deep) h += line(WHY[v.why] ? WHY[v.why]() : v.waiting ? t('Wait for the eggs: every pair ready now would lower the chance or be wasted.') : WHY['no-pair']());
+        const under = !S.length && !deep && v.main && v.project.min && v.main.q < v.project.min && v.low;          // (the food it could breed with is what the minimum leaves out)
+        if (under) h += line(t('The main line is below the minimum food quality, so the food close to it is left out. Lower that minimum or empty it, then calculate.'), 'brw');
+        else if (!S.length && !deep) h += line(WHY[v.why] ? WHY[v.why]() : v.waiting ? t('Wait for the eggs: every pair ready now would lower the chance or be wasted.') : WHY['no-pair']());
         if (v.changed) h += line((!open && S.length && !deep ? t('All steps are done.') + ' ' : '') + CHANGED[v.changed](), 'gold');
         else if (!open && S.length) h += line(t('All steps are done.'));
         if (open && !v.free) h += line(t('No incubator is free: this is the next one to do.'));
@@ -141,7 +143,7 @@
     const NAME = { adupoke: () => 'Adupoke', 'shiny-stone': () => 'Shiny Stone', 'sci-strength': () => t('Strength'), 'sci-quality': () => t('Quality') }, sh = n => (n === null ? '?' : n >= 1e6 ? I18N.num(Math.floor(n / 1e5) / 10, 1) + 'M' : n >= 1e4 ? Math.floor(n / 1e3) + 'K' : n >= 1e3 && many ? I18N.num(Math.floor(n / 100) / 10, 1) + 'K' : n0(n));
     const FULL = { 'sci-strength': POTION.strength, 'sci-quality': POTION.quality }, cell = (n, need) => '<td' + (n !== null && need && n < need ? ' class="brw"' : '') + (n === null ? ' title="' + t('The mochila was not read yet.') + '"' : n >= (many ? 1e3 : 1e4) ? ' title="' + n0(n) + '"' : '') + '>' + sh(n) + '</td>';
     const P = v.depot, dep = M.depotBreeds !== null && M.depotBreeds !== undefined;          // (the shared deposit: its own column once it was seen, and how long ago that was)
-    const age = !P ? '' : '<div class="' + (P.ask || P.blocked ? 'brw' : 'brd') + ' ln brda">' + (P.ask ? t('Open the family deposit in the game to count what is in it.') : P.blocked ? t('The family deposit is blocked: the VIP of its owner ended.') : P.age < 60000 ? t('Family deposit: seen just now') : t('Family deposit: seen {time} ago', { time: dur(P.age) })) + '</div>';
+    const age = !P ? '' : '<div class="' + ((P.ask && P.sure) || P.blocked ? 'brw' : 'brd') + ' ln brda">' + (P.ask ? (P.sure ? t('Open the family deposit in the game to count what is in it.') : t('Do you have a family deposit? Open it in the game to count what is in it.')) : P.blocked ? t('The family deposit is blocked: the VIP of its owner ended.') : P.age < 60000 ? t('Family deposit: seen just now') : t('Family deposit: seen {time} ago', { time: dur(P.age) })) + '</div>';
     return '<div class="card brmo">' + title('Mochila') + '<table><tr><th></th>' + M.accounts.map(a => '<th>' + dotN(a) + '</th>').join('') + (dep ? '<th title="' + t('Family deposit') + '">' + t('Dep.') + '</th>' : '') + '</tr>' +
       M.rows.map(r => '<tr><td title="' + esc(FULL[r.id] ? FULL[r.id]() : r.id === 'adupoke' ? 'Adupoke' : stoneFull(r.id)) + '">' + (NAME[r.id] ? NAME[r.id]() : esc(stone(r.id))) + '</td>' + r.n.map(n => cell(n, r.need)).join('') + (dep ? cell(r.depot, 0) : '') + '</tr>').join('') +
       '<tr class="sum" title="' + t('How many breedings each account can pay for with its own items (Doubled + Adupoke)') + '"><td>' + t('Breedings') + '</td>' + M.breeds.map(n => cell(n, 1)).join('') + (dep ? cell(M.depotBreeds, 0) : '') + '</tr></table>' + age + '</div>';

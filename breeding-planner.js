@@ -55,7 +55,7 @@ function load() {
   let o = null; try { o = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { o = null; }
   o = o && typeof o === 'object' ? o : {};
   store = { projects: (Array.isArray(o.projects) ? o.projects : []).map(cleanProject).filter(Boolean).slice(0, MAX_PROJECTS), cur: typeof o.cur === 'string' ? o.cur : null,
-    history: (Array.isArray(o.history) ? o.history : []).filter(h => h && typeof h === 'object' && h.eggId != null && isInt(h.sid)).slice(-MAX_HISTORY), bred: (Array.isArray(o.bred) ? o.bred : []).map(String).slice(-MAX_BRED), depot: o.depot === true };          // (depot: the player has a Depósito família, as the game said the last time)
+    history: (Array.isArray(o.history) ? o.history : []).filter(h => h && typeof h === 'object' && h.eggId != null && isInt(h.sid)).slice(-MAX_HISTORY), bred: (Array.isArray(o.bred) ? o.bred : []).map(String).slice(-MAX_BRED), depot: typeof o.depot === 'boolean' ? o.depot : null };          // (depot: does the player have a Depósito família, as the game said the last time; null: not known yet)
   return store;
 }
 function save() { try { const f = file(); fs.writeFileSync(f + '.tmp', JSON.stringify(store)); fs.renameSync(f + '.tmp', f); } catch (e) { console.log('[breeding] not saved: ' + e.message); } }
@@ -285,7 +285,7 @@ function view(pid, opt) {
   const dep = roster.depotInfo(); if (dep && S.depot !== dep.has) { S.depot = dep.has; save(); }
   if (S.cur !== p.id) { S.cur = p.id; save(); }
   const G = game().G, base = { project: Object.assign({}, p), name: nameOf(p.msid), cap: E.RULES.cap, history: historyOf(p).slice(-20).reverse().map(h => histRow(h)),
-    depot: dep ? (dep.has ? { age: Math.floor(Math.max(0, Date.now() - dep.at) / 60000) * 60000, blocked: dep.blocked } : null) : S.depot ? { ask: true } : null };          // (the shared deposit: how long ago it was seen; ask: they have one, not opened since the start)
+    depot: dep ? (dep.has ? { age: Math.floor(Math.max(0, Date.now() - dep.at) / 60000) * 60000, blocked: dep.blocked } : null) : S.depot === false ? null : { ask: true, sure: S.depot === true } };          // (the shared deposit: how long ago it was seen; ask: not opened since the start; sure: they have one. Nothing for a player the game said has none)
   if (!G) return Object.assign(base, { error: 'no-data' });
   const x = boxOf(p); if (x.error) return Object.assign(base, { error: x.error });
   base.project = Object.assign({}, p, { off: undefined }); base.name = nameOf(p.msid); { const L = stagesOf(p), on = foodOf(p); base.foods = L.length > 1 ? stages(L).map(f => ({ sid: f.sid, name: f.name, n: p.shiny ? f.shiny : f.n, on: on.includes(f.sid) })) : null; }
@@ -355,7 +355,7 @@ function pickMain(a, sid) {
 }
 function add(a) {
   const S = load(), n = pickMain(a, a && a.sid); if (!n || S.projects.length >= MAX_PROJECTS) return null;
-  const q = n.q, p = cleanProject({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), sid: n.sid, msid: n.msid, main: n.main, made: n.made, food: n.food, tq: Math.min(E.RULES.cap, Math.ceil((q + 150) / 100) * 100), min: q >= MIN_FOOD ? MIN_FOOD : 0 });          // (min: 1.50 at first, owner 2026-12-24; a main line below it needs food of its own quality, 0.20 away at most)
+  const q = n.q, p = cleanProject({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), sid: n.sid, msid: n.msid, main: n.main, made: n.made, food: n.food, tq: Math.min(E.RULES.cap, Math.ceil((q + 150) / 100) * 100), min: MIN_FOOD });          // (min: 1.50 at first, always, owner 2026-12-24 and 25; the screen says to lower it when the main line itself is below it and nothing can be bred)
   S.projects.push(p); S.cur = p.id; save(); return p.id;
 }
 const forget = id => { if (job && job.pid === id) { stop(); job = null; } delete plans[id]; };
