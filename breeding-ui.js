@@ -20,8 +20,8 @@
   const q2 = q => (Math.floor(q / 10 + 1e-6) / 100).toFixed(2), qT = q => '<span class="nw" style="' + qCss(Number(q2(q))) + '">' + q2(q) + '</span>', n0 = x => (x >= 1e6 ? I18N.num(x / 1e6, 1) + 'M' : I18N.int(x));
   const ivT = v => '<b class="nw" style="' + ivCss(v) + '">IV ' + v + '</b>';
   const DEPOT = 9;          // the shared deposit (Dep\u00f3sito fam\u00edlia), as the "account" of what is in it (roster.js)
-  const dot = n => n === DEPOT ? '<span class="dot dep"></span>' : !n ? '<span class="dot made"></span>' : '<span class="dot" style="background:' + COLORS[(n - 1) % COLORS.length] + '"></span>';
-  const who = n => n === DEPOT ? t('Family deposit') : !n ? t('created') : (accounts[n - 1] ? accName(accounts[n - 1]) : esc(t('Account {n}', { n: n })));
+  const dot = n => n >= DEPOT ? '<span class="dot dep"></span>' : !n ? '<span class="dot made"></span>' : '<span class="dot" style="background:' + COLORS[(n - 1) % COLORS.length] + '"></span>';
+  const who = n => n >= DEPOT ? t('Family deposit') : !n ? t('created') : (accounts[n - 1] ? accName(accounts[n - 1]) : esc(t('Account {n}', { n: n })));
   const dotN = n => '<span class="dotn" title="' + who(n).replace(/"/g, '&quot;') + '">' + dot(n) + '</span>';          // a dot with no name beside it: the account's name when the mouse is over it
   const opt = o => ({ N: () => t('Normal'), D: () => t('Doubled'), NA: () => t('Normal') + ' + Adupoke', DA: () => t('Doubled') + ' + Adupoke' }[o] || (() => '?'))();
   const POTION = { strength: () => t('Strength Potion'), quality: () => t('Quality Potion') }, POTION_TIP = { strength: () => t('10% chance of +1 IV'), quality: () => t('10% chance of +0.10 quality') };
@@ -169,7 +169,7 @@
   function history(v) {
     const H = v.history || [];
     return '<div class="card">' + title(t('History')) + (H.length ? '<table><tr><th>' + t('Parents') + '</th><th>' + t('Option') + '</th><th>' + t('Expected') + '</th><th>' + t('Result') + '</th></tr>' + H.slice(0, 8).map(h => '<tr><td>' + (h.parents ? h.parents.map(p => (p && p.q !== null ? '<b>' + qT(p.q) + '</b>' : '?')).join(' + ') : '<span class="brd">' + t('not seen') + '</span>') + '</td><td>' + (h.o ? opt(h.o) + (h.potions || []).map(k => potionT({ id: k })).join('') : '\u2014') + '</td><td>' +
-      (h.range ? t('{lo} to {hi}', { lo: qT(h.range[0]), hi: qT(h.range[1]) }) : '\u2014') + '</td><td>' + (h.child ? (h.child.q === null ? '?' : '<b>' + qT(h.child.q) + '</b> ' + ivT(h.child.iv)) : '<span class="brd">' + t('in the incubator') + '</span>') + '</td></tr>').join('') + '</table>' : '<div class="brd">' + t('The breedings of this species appear here, from now on.') + '</div>') + '</div>';
+      (h.range ? t('{lo} to {hi}', { lo: qT(h.range[0]), hi: qT(h.range[1]) }) : '\u2014') + '</td><td>' + (h.child ? (h.child.q === null ? '?' : '<b>' + qT(h.child.q) + '</b> ' + ivT(h.child.iv)) : '<span class="brd">' + (h.gone ? t('hatched while 4horizon was closed') : t('in the incubator')) + '</span>') + '</td></tr>').join('') + '</table>' : '<div class="brd">' + t('The breedings of this species appear here, from now on.') + '</div>') + '</div>';
   }
   const USE = { active: () => t('not used: the active one'), team: () => t('not used: in the team'), locked: () => t('not used: locked'), gym: () => t('not used: at a gym'), trained: () => t('not used: level 100+'), iv: () => t('not used: higher IV than the main line'), ditto: () => t('not used: Ditto'), project: () => t('not used: main line of another project'), off: () => t('ignored') };
   function pool(v) {
@@ -213,15 +213,20 @@
     return '<div class="card">' + title(ui.pick.step === 'species' ? t('New project: choose a species') : t('Choose the main line'), kind + btn(false, 'cancel', t('Cancel'))) + h + '</div>';
   }
 
+  // the main line's egg hatched while 4horizon was closed: the player says which one is its child, and the project goes on
+  const child = v => (v.guess.length ? t('The egg of the main line hatched while 4horizon was closed. Which one is its child?') + '<table class="brch">' + v.guess.map(m => '<tr><td><b>' + qT(m.q) + '</b></td><td>' + ivT(m.iv) + '</td><td>' + esc(m.name) + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + btn(false, 'child:' + esc(m.id), t('This one')) + '</td></tr>').join('') + '</table>'
+    : t('The egg of the main line hatched while 4horizon was closed, and its child was not found on these accounts. Press Change and choose it.'));
+
   // ---------- drawing ----------
   function html() {
     const v = ui.v, side = projects(); let main;
     if (ui.none) main = '<div class="card brd">' + t('The Breeding screen needs a newer 4horizon.') + '</div>';
     else if (ui.pick) main = picker();
     else if (!ui.list) main = '<div class="card brd">' + t('Reading the Pok\u00e9mon of every account\u2026') + '</div>';
+    else if (ui.list.held) main = '<div class="card brw">' + t('Your projects could not be read now: Windows or an antivirus is holding the file. Nothing is lost, 4horizon keeps trying.') + '</div>';
     else if (!ui.list.projects.length) main = '<div class="brtop"><div class="card">' + title(t('Breeding')) + '<div class="brd">' + t('A project raises one Pok\u00e9mon to the quality you want. Start one with \u201cNew project\u201d.') + '</div></div>' + incubators(null) + '</div>';
     else if (!v) main = '<div class="card brd">' + t('Reading the Pok\u00e9mon of every account\u2026') + '</div>';
-    else if (v.error) main = '<div class="brtop"><div class="brcol">' + head(v) + '<div class="card brd">' + ({ 'main-gone': () => t('The main line is on no account now. In the middle of a trade, just wait: the plan goes on when it arrives. If it was sold, released or bred while 4horizon was closed, press Change and choose another.'), 'no-login': () => t('Waiting for the accounts to log in: the game sends the Pok\u00e9mon then.') }[v.error] || (() => t('The game data of 4horizon could not be read.')))() + '</div>' + history(v) + '</div>' + incubators(null) + '</div>';
+    else if (v.error) main = '<div class="brtop"><div class="brcol">' + head(v) + '<div class="card brd">' + (v.lostEgg ? () => child(v) : { 'main-gone': () => t('The main line is on no account now. In the middle of a trade, just wait: the plan goes on when it arrives. If it was sold, released or bred while 4horizon was closed, press Change and choose another.'), 'no-login': () => t('Waiting for the accounts to log in: the game sends the Pok\u00e9mon then.') }[v.error] || (() => t('The game data of 4horizon could not be read.')))() + '</div>' + history(v) + '</div>' + incubators(null) + '</div>';
     else main = '<div class="brtop"><div class="brcol">' + head(v) + now(v) + history(v) + far(v) + '</div><div class="brcol">' + incubators(v) + pool(v) + boxes(v) + '</div></div>';
     return '<div class="brw0"><div class="brside">' + side + (ui.pick ? '' : mochila(v)) + '</div><div class="brmain">' + main + '</div></div>';
   }
@@ -267,6 +272,7 @@
     if (k === 'mk') { const m = ui.pick && ui.pick.make, j = x.split(':'); if (m) { if (j[0] === 'sid') m.sid = Number(j[1]); else m.shiny = j[1] === '1'; } return draw(true); }
     if (k === 'mkok') { const K = ui.pick; if (!K || !K.make) return; const g = madeOf(K.make); if (!g.made) { K.bad = true; return draw(true); } return choose({ made: g.made }); }
     if (k === 'main') return choose({ main: x });
+    if (k === 'child') return change({ child: x });
     if (k === 'open') { ui.pick = null; if (ui.list && ui.list.cur !== x) { ui.list.cur = x; ui.v = null; ui.all = false; draw(true); await ask('view', { id: x }); } return refresh(); }
     if (k === 'del') { ui.del = x; return draw(true); }
     if (k === 'delyes') { await ask('del', x); ui.v = null; return refresh(); }

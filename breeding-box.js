@@ -87,12 +87,12 @@ function build(box, types, G, opt) {
 }
 // what the account of each step has too little of for it (owner, 2026-12-24): [{ account, items: [{ id, n, depot }] }] or null (depot: how many of those are in the shared deposit). steps: [{ option, at, types (its own, else types) }]. Two steps on one account share its mochila.
 function short(steps, types, shiny, G, stock, depot) {
-  const left = {}, dep = depot ? Object.assign({}, depot.stock) : {};
+  const left = {}, deps = depot ? (depot.list || [depot]).map(d => ({ reach: d.reach, stock: Object.assign({}, d.stock) })) : [];
   return steps.map(s => {
     if (!stock || !stock[s.at]) return null;          // (its mochila was not read yet: nothing can be said)
     const h = left[s.at] = left[s.at] || Object.assign({}, stock[s.at]), c = cost(s.option, s.types || types, shiny, G), use = Object.assign({}, c.stones), items = [];
     if (c.adupokes) use[G.adupokeItemId || 'adupoke'] = c.adupokes;
-    Object.keys(use).forEach(id => { const n = use[id] - (h[id] || 0); if (n > 0) { const d = depot && depot.reach.includes(s.at) ? Math.min(n, dep[id] || 0) : 0; if (d) dep[id] -= d; items.push({ id, n, depot: d }); } h[id] = Math.max(0, -n); });
+    Object.keys(use).forEach(id => { const n = use[id] - (h[id] || 0); if (n > 0) { let d = 0; deps.forEach(y => { if (!y.reach.includes(s.at)) return; const k = Math.min(n - d, y.stock[id] || 0); if (k > 0) { y.stock[id] -= k; d += k; } }); items.push({ id, n, depot: d }); } h[id] = Math.max(0, -n); });
     return items.length ? { account: s.at, items } : null; });
 }
 // before a step can be done in the game: which parent is not in the breeding box, is locked, active, in the team, or on another account

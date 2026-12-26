@@ -38,7 +38,7 @@ const stagesOf = p => (p.food || []).map(k => chain(p.msid, k)).filter(Boolean).
 const foodOf = p => { const L = stagesOf(p), f = L.filter(k => (p.food || chain(p.sid, p.msid) || []).includes(k)); return f.length ? f : [p.msid]; };
 
 // ---------- what is kept on disk ----------
-let fileName = null, store = null;
+let fileName = null, store = null, tried = false;
 const file = () => fileName || (fileName = (() => { try { return require('./datadir').file('breeding.json'); } catch (e) { return path.join(__dirname, 'breeding.json'); } })());
 // a main line the player typed in (owner, 2026-12-25): it is on no account. Its id starts with 'new-', the game's are numbers
 const isMade = id => /^new-/.test(String(id)), cleanMade = m => (m && typeof m === 'object' && isInt(m.sid) && isInt(m.iv) && m.iv >= 6 && m.iv <= 192 && num(m.q) && m.q >= 800 && m.q <= 5000 ? { sid: m.sid, q: cut(m.q), iv: m.iv, shiny: m.shiny === true } : null);
@@ -52,13 +52,17 @@ function cleanProject(p) {
 }
 function load() {
   if (store) return store;
-  let o = null; try { o = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { o = null; }
-  o = o && typeof o === 'object' ? o : {};
+  // no file yet: nothing is kept. One that cannot be read now (Windows or an antivirus holds it): tried again at the next question, and never saved over. A damaged one: a copy of it stays
+  let text = null, o = null, held = null;
+  for (let k = tried ? 1 : 4; k > 0; k--) { try { text = fs.readFileSync(file(), 'utf8'); held = null; break; } catch (e) { if (e.code === 'ENOENT') { held = null; break; } held = e; if (k > 1) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40); } }
+  if (text !== null) { try { o = JSON.parse(text.replace(/^\uFEFF/, '')); if (!o || typeof o !== 'object') throw new Error('not a list of projects'); } catch (e) { o = null; try { fs.copyFileSync(file(), file() + '.damaged-' + Date.now()); console.log('[breeding] the file was damaged: a copy was kept'); } catch (x) { held = x; } } }
+  if (held) { if (!tried) console.log('[breeding] not read: ' + (held.code || held.message)); tried = true; return { projects: [], cur: null, history: [], bred: [], depot: null, held: true }; }
+  tried = false; o = o || {};
   store = { projects: (Array.isArray(o.projects) ? o.projects : []).map(cleanProject).filter(Boolean).slice(0, MAX_PROJECTS), cur: typeof o.cur === 'string' ? o.cur : null,
     history: (Array.isArray(o.history) ? o.history : []).filter(h => h && typeof h === 'object' && h.eggId != null && isInt(h.sid)).slice(-MAX_HISTORY), bred: (Array.isArray(o.bred) ? o.bred : []).map(String).slice(-MAX_BRED), depot: typeof o.depot === 'boolean' ? o.depot : null };          // (depot: does the player have a Depósito família, as the game said the last time; null: not known yet)
   return store;
 }
-function save() { try { const f = file(); fs.writeFileSync(f + '.tmp', JSON.stringify(store)); fs.renameSync(f + '.tmp', f); } catch (e) { console.log('[breeding] not saved: ' + e.message); } }
+function save() { if (!store) return; try { const f = file(); fs.writeFileSync(f + '.tmp', JSON.stringify(store)); fs.renameSync(f + '.tmp', f); } catch (e) { console.log('[breeding] not saved: ' + e.message); } }
 
 // where the main line is: on an account, or typed in (account 0)
 const where = p => (p.made ? { id: p.main, made: true, account: 0, speciesId: p.made.sid, quality: p.made.q / 1000, iv: p.made.iv, shiny: p.made.shiny, level: 1, slot: null, box: true, locked: false } : roster.whereIs(p.main));
@@ -74,20 +78,39 @@ function found(p, h) {
 // ---------- the breedings seen (roster.js tells when an egg is made or hatches) ----------
 const snap = p => (p ? { id: String(p.id), shiny: typeof p.shiny === 'boolean' ? p.shiny : null, q: num(p.quality) ? T(p.quality) : null, iv: num(p.iv) ? p.iv : null } : null);
 function collect() {
-  const S = load(); let changed = false;
+  const S = load(), eggs = roster.eggsNow(); let changed = false; if (S.held) return false;
   roster.breeds().forEach(({ account, b, child }) => {
     if (!b.eggId) return;
     let h = S.history.find(x => x.eggId === b.eggId);
     if (!h && !isInt(b.speciesId)) return;
-    if (!h) { h = { eggId: b.eggId, sid: b.speciesId, account: account, at: b.at, parents: b.parents ? b.parents.map(snap) : null, o: b.parents ? (b.doubled ? 'D' : b.adupoke ? 'NA' : 'N') + (b.doubled && b.adupoke ? 'A' : '') : null, child: null, hatchedAt: null }; if (b.strength) h.strength = true; if (b.qualityPotion) h.quality = true; S.history.push(h); changed = true; S.projects.forEach(p => found(p, h)); }
+    if (!h) { h = { eggId: b.eggId, sid: b.speciesId, account: account, at: b.at, parents: b.parents ? b.parents.map(snap) : null, o: b.parents ? (b.doubled ? 'D' : b.adupoke ? 'NA' : 'N') + (b.doubled && b.adupoke ? 'A' : '') : null, child: null, hatchedAt: null }; if (eggs[account] && eggs[account].char) h.char = eggs[account].char; if (b.strength) h.strength = true; if (b.qualityPotion) h.quality = true; S.history.push(h); changed = true; S.projects.forEach(p => found(p, h)); }
     if (b.childId && !h.child) {
       h.child = snap(child) || { id: String(b.childId), q: null, iv: null }; h.hatchedAt = b.hatchedAt; changed = true;
       if (!S.bred.includes(h.child.id)) S.bred.push(h.child.id);
       if (h.parents) S.projects.forEach(p => { if (h.parents.some(x => x && x.id === p.main)) p.main = h.child.id; });          // the main line goes on in its child
     }
   });
+  // an egg that is in no incubator any more, and whose hatching was not seen: it hatched while 4horizon was closed (gone). Taken back if it shows up again
+  const E1 = Object.keys(eggs).map(n => eggs[n]), inc = new Set(E1.flatMap(x => x.ids));
+  S.history.forEach(h => { if (h.child) { if (h.gone) { delete h.gone; changed = true; } return; }
+    if (inc.has(h.eggId)) { if (h.gone) { delete h.gone; changed = true; } return; }
+    const at = h.char ? E1.find(x => x.char === h.char) : num(h.at) && Date.now() - h.at > E.RULES.eggHours * 3600e3 ? eggs[h.account] : null; if (!h.gone && at && at.known) { h.gone = true; changed = true; } });
   if (changed) { S.history = S.history.slice(-MAX_HISTORY); S.bred = S.bred.slice(-MAX_BRED); save(); }
   return changed;
+}
+
+// the egg of the main line hatched while 4horizon was closed: which Pokémon can be its child (its IV, or up to 2 more; inside its range; not one that is already known). The player says which one it is
+const lostEgg = p => load().history.find(h => h.gone && !h.child && h.parents && h.parents.some(y => y && y.id === p.main)) || null;
+function guess(p) {
+  const h = lostEgg(p), r = h && histRow(h).range; if (!r) return [];
+  const iv = Math.max(...h.parents.map(y => y.iv)), old = h.parents.find(y => y.id === p.main), known = new Set(load().bred), mains = mainsBut(p);
+  return kinOf(p).flatMap(k => roster.species(k).pokemon).filter(m => num(m.quality) && num(m.iv) && m.iv >= iv && m.iv <= Math.min(192, iv + 2) && T(m.quality) >= r[0] && T(m.quality) <= r[1] && (old.shiny === null || !!m.shiny === old.shiny) && !known.has(String(m.id)) && !mains.has(String(m.id)) && !h.parents.some(y => y.id === String(m.id)))
+    .sort((a, c) => (c.account === h.account) - (a.account === h.account) || a.iv - c.iv || c.quality - a.quality).slice(0, 5).map(m => ({ id: String(m.id), q: T(m.quality), iv: m.iv, account: m.account, name: nameOf(m.speciesId) }));
+}
+function isChild(p, id) {
+  const S = load(), h = lostEgg(p); if (!h || !guess(p).some(m => m.id === id)) return null; const was = p.main;
+  h.child = snap(roster.whereIs(id)); h.hatchedAt = Date.now(); delete h.gone; if (!S.bred.includes(id)) S.bred.push(id);
+  S.projects.forEach(q => { if (q.main === was) q.main = id; }); save(); return true;
 }
 
 // ---------- one project: the box as the engine wants it ----------
@@ -115,10 +138,11 @@ function boxOf(p) {
   return { box, b, inEgg, error: b.error };
 }
 const mainsBut = p => new Set(load().projects.filter(q => q.id !== p.id && q.main !== p.main).map(q => q.main));
+const SMALL = 100;                   // up to this many caught ones, each of them counts: other foods in the same number are another box
 const step10 = n => (n > 0 ? Math.round(Math.log(n) * 10) : 0);          // (about 10% steps: a plan is not worked out again for every capture)
 function signature(p, x) {
-  const b = x.b, L = b.pos.lines, raw = L.filter(l => !l.built).length, st = b.pos.stock || {};
-  return JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, p.min, foodOf(p), bare(b.pos.main.id), b.pos.main.q, b.pos.main.iv, L.filter(l => l.built).map(l => (isEgg(l.id) ? l.id : bare(l.id))).sort(), step10(raw), b.slots, b.incubators,
+  const b = x.b, L = b.pos.lines, caught = L.filter(l => !l.built), raw = caught.length, st = b.pos.stock || {};
+  return JSON.stringify([p.tq, p.avoid, p.all, p.limit, p.locked, p.trained, p.min, foodOf(p), bare(b.pos.main.id), b.pos.main.q, b.pos.main.iv, L.filter(l => l.built).map(l => (isEgg(l.id) ? l.id : bare(l.id))).sort(), raw <= SMALL ? caught.map(l => l.q + '/' + l.iv).sort().join() : step10(raw), b.slots, b.incubators,
     p.limit ? [step10(st.ad), step10(st.units)] : 0]);
 }
 
@@ -134,12 +158,13 @@ const kidsOf = (p, shiny, K = kinOf(p)) => load().history.filter(h => K.includes
 // what a plan was made from, to know later what changed
 function baseOf(p, x) {
   const b = x.b, L = b.pos.lines, st = b.pos.stock || {};
-  return { goal: goalOf(p), opts: optsOf(p), kids: kidsOf(p, b.shiny), built: L.filter(l => l.built && !isEgg(l.id)).map(l => bare(l.id)), raw: L.filter(l => !l.built).length, ad: st.ad, units: st.units, accounts: Object.keys(x.box.readyAt).filter(n => x.box.readyAt[n]).length, q: b.pos.main.q };
+  return { goal: goalOf(p), opts: optsOf(p), kids: kidsOf(p, b.shiny), built: L.filter(l => l.built && !isEgg(l.id)).map(l => bare(l.id)), raw: L.filter(l => !l.built).map(l => bare(l.id)), ad: st.ad, units: st.units, accounts: Object.keys(x.box.readyAt).filter(n => x.box.readyAt[n]).length, q: b.pos.main.q };
 }
-function stop() { if (!job || job.done) return; job.cancel(); if (plans[job.pid] === job) job.cut = true; job = null; }          // (cut: its steps are there, its chances are not: worked out again when it is looked at)
+function stop() { if (!job || job.done) return; job.cancel(); const old = plans[job.pid]; if (old === job) job.cut = true; else if (old) old.again = job.auto ? 'auto' : 'asked'; job = null; }          // (worked out again when it is looked at. cut: its steps are there, its chances are not; again: another plan is still shown)
 function start(p, x, auto) {
   stop();
-  const old = plans[p.id], me = job = { pid: p.id, auto: !!auto, base: baseOf(p, x), share: 0, steps: null, frozen: null, goals: null, why: null, done: false, error: null, stop: false, run: null };
+  const old = plans[p.id]; if (old) { old.cut = false; old.again = null; }          // (once: one that fails is not tried for ever)
+  const me = job = { pid: p.id, auto: !!auto, base: baseOf(p, x), share: 0, steps: null, frozen: null, goals: null, why: null, done: false, error: null, stop: false, run: null };
   me.cancel = () => { me.stop = true; if (me.run) me.run.cancel(); };
   const G = game().G, b = x.b, now = {}; b.pos.lines.concat(b.pos.main).forEach(l => { now[bare(l.id)] = l.id; if (isEgg(l.id)) l.wait = true; });
   const keep = old && old.frozen && old.base.goal === me.base.goal ? old.frozen.map(s => ({ a: now[s.a.id], b: now[s.b.id], option: s.o })).filter(s => s.a && s.b) : [];          // (the steps not started yet stay when they are still as good)
@@ -176,15 +201,15 @@ function follow(plan, p, x) {
     if (used.length) return Object.assign(z, { state: 'lost', gone: [s.a, s.b].filter(y => used.some(h => h.parents.some(q => q && q.id === y.id))) });
     if (!z.A || !z.C) return Object.assign(z, { state: 'missing', gone: [s.a, s.b].filter(y => !mons[y.id]) });
     return Object.assign(z, { state: 'open' }); });
-  const DEP = x.box.depot, inDep = m => !!DEP && m.account === DEP.account;
+  const DEP = x.box.depot, depOf = n => (DEP ? DEP.list.find(d => d.account === n) || null : null);
   const open = L.filter(z => z.state === 'open'), take = (z, n) => { z.s.to = n; z.slot = true; left[n]--; };
   open.forEach(z => { if (z.A.account === z.C.account && left[z.A.account] > 0) take(z, z.A.account); });          // (both already together where an incubator is free: there, whatever the plan said)
   open.forEach(z => { if (!z.slot && z.s.to !== null && left[z.s.to] > 0) take(z, z.s.to); });
   open.forEach(z => { if (z.slot) return; const n = [z.A.account, z.C.account].concat(accs).find(a => left[a] > 0); if (n !== undefined) take(z, n); });          // (the incubator of its account was taken by another breeding: any other that is free)
   open.forEach(z => {
-    const real = n => (DEP && n === DEP.account ? null : n), at = z.s.to === null ? real(z.A.account) || real(z.C.account) || (DEP ? DEP.reach[0] : 0) : z.s.to, all = B.needs({ a: 'a', b: 'b' }, { meta: { a: z.A, b: z.C } }, x.box).filter(n => n.what !== 'other-account'), key = { [B.keyOf(z.A)]: z.s.a, [B.keyOf(z.C)]: z.s.b };
+    const real = n => (depOf(n) ? null : n), at = z.s.to === null ? real(z.A.account) || real(z.C.account) || (DEP ? DEP.reach[0] : 0) : z.s.to, all = B.needs({ a: 'a', b: 'b' }, { meta: { a: z.A, b: z.C } }, x.box).filter(n => n.what !== 'other-account'), key = { [B.keyOf(z.A)]: z.s.a, [B.keyOf(z.C)]: z.s.b };
     const up = chain(z.A.speciesId, z.C.speciesId) ? [z.A, z.C] : [z.C, z.A]; if (z.A.speciesId !== z.C.speciesId) all.push({ what: 'evolve', id: B.keyOf(up[0]), name: nameOf(up[1].speciesId) });          // (the game only breeds two of the same species)
-    [z.A, z.C].forEach(m => { if (inDep(m)) all.push({ what: 'depot', id: B.keyOf(m), to: DEP.reach.includes(at) ? at : DEP.reach[0] }); else if (!m.made && m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), to: at }); });
+    [z.A, z.C].forEach(m => { const d = depOf(m.account); if (d) all.push({ what: 'depot', id: B.keyOf(m), to: d.reach.includes(at) ? at : d.reach[0] }); else if (!m.made && m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), to: at }); });
     const next = ORDER.find(w => all.some(n => n.what === w));          // one thing at a time: the next one to do
     z.next = next || null; z.at = at; z.needs = all.filter(n => n.what === next || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, to: n.to, name: n.name })); });
   return L;
@@ -197,7 +222,7 @@ function changed(plan, p, x, L) {
   if (L.some(z => z.state === 'lost')) return 'lost';
   if (now.kids.some(k => !was.kids.includes(k))) return 'hatched';
   if (b.slots - open > plan.leave) return 'free';
-  const raw = did.reduce((n, z) => n + [z.s.a, z.s.b].filter(y => !y.built && !y.main).length, 0); if (now.built.some(k => !was.built.includes(k)) || Math.abs(was.raw - raw - now.raw) > was.raw * 0.1) return 'food';
+  const eaten = new Set(did.flatMap(z => [z.s.a.id, z.s.b.id])), had = new Set(was.raw), has = new Set(now.raw), other = now.raw.filter(k => !had.has(k)).length + was.raw.filter(k => !has.has(k) && !eaten.has(k)).length; if (now.built.some(k => !was.built.includes(k)) || other > was.raw.length * 0.1) return 'food';          // (other: caught since, or gone in another way than the steps)
   if (p.limit) { const ad = did.filter(z => /A$/.test(z.s.o)).length, un = did.reduce((n, z) => n + (/^D/.test(z.s.o) ? 2 : 1), 0); if (num(now.ad) !== num(was.ad) || (num(now.ad) && far(was.ad, now.ad + ad)) || (num(now.units) && num(was.units) && far(was.units, now.units + un))) return 'items'; }
   return null;
 }
@@ -219,7 +244,7 @@ function assign(steps, b, box, all) {
         const partner = own.filter(y => y !== d && Math.abs(d.q - y.q) <= b.pos.gap && E.beats(d, y)).sort((x, y) => (x.sid !== d.sid) - (y.sid !== d.sid) || x.q - y.q)[0];
         A = d; C = partner; to = n; used.add(A.id); used.add(C.id); break; }
     }
-    if (to === null) { const have = accs.filter(n => free[n] > 0); to = have.find(n => n === A.account) || have.find(n => n === C.account) || (box.depot && have.find(n => box.depot.reach.includes(n))) || have[0] || null; }
+    if (to === null) { const have = accs.filter(n => free[n] > 0); to = have.find(n => n === A.account) || have.find(n => n === C.account) || (box.depot && have.find(n => box.depot.list.some(d => (d.account === A.account || d.account === C.account) && d.reach.includes(n)))) || have[0] || null; }
     if (to !== null) free[to]--;
     // two of different species: a caught one is swapped for one about as good of the other's species, so that nothing has to evolve for it
     if (A.sid !== C.sid) { const D0 = E.dominant(A, C), swap = (l, o, top) => (l.built || l === b.pos.main ? null : b.pos.lines.filter(y => !y.built && y.sid === o.sid && y.account === l.account && !used.has(y.id) && Math.abs(y.q - l.q) <= 100 && Math.abs(y.q - o.q) <= b.pos.gap && (top ? E.beats(y, o) : E.beats(o, y))).sort((x, y) => Math.abs(x.q - l.q) - Math.abs(y.q - l.q))[0]);
@@ -249,7 +274,7 @@ function mochila(p, x) {
 // best first, while there are some. Not where they can do nothing or harm: Força at IV 192; Qualidade on a food that could get too far above the main line.
 function potions(steps, b, box, all) {
   const left = {}, M = b.pos.main, accs = all ? Object.keys(box.stock || {}).map(Number) : [M.account]; accs.forEach(n => { left[n] = Object.assign({}, box.stock && box.stock[n]); });
-  if (all && box.depot) { accs.push(box.depot.account); left[box.depot.account] = Object.assign({}, box.depot.stock); }          // (last: only what no account has)
+  if (all && box.depot) box.depot.list.forEach(d => { accs.push(d.account); left[d.account] = Object.assign({}, d.stock); });          // (last: only what no account has)
   const by = {}; b.pos.lines.concat(M).forEach(l => { by[l.id] = l; }); const out = steps.map(() => []);
   steps.map((s, i) => { const A = by[s.a], C = by[s.b], D = E.dominant(A, C); return { s, i, D, main: D === M }; }).filter(z => z.main || z.D.q >= HIGH).sort((x, y) => y.main - x.main || y.D.q - x.D.q).forEach(({ s, i, D, main }) => {
     const d = E.describe(by[s.a], by[s.b], s.option), at = s.to || D.account, cap = E.RULES.cap;
@@ -287,12 +312,13 @@ function view(pid, opt) {
   const G = game().G, base = { project: Object.assign({}, p), name: nameOf(p.msid), cap: E.RULES.cap, history: historyOf(p).slice(-20).reverse().map(h => histRow(h)),
     depot: dep ? (dep.has ? { age: Math.floor(Math.max(0, Date.now() - dep.at) / 60000) * 60000, blocked: dep.blocked } : null) : S.depot === false ? null : { ask: true, sure: S.depot === true } };          // (the shared deposit: how long ago it was seen; ask: not opened since the start; sure: they have one. Nothing for a player the game said has none)
   if (!G) return Object.assign(base, { error: 'no-data' });
-  const x = boxOf(p); if (x.error) return Object.assign(base, { error: x.error });
+  const x = boxOf(p); if (x.error) return Object.assign(base, { error: x.error, lostEgg: x.error === 'main-gone' && !!lostEgg(p), guess: x.error === 'main-gone' ? guess(p) : [] });
   base.project = Object.assign({}, p, { off: undefined }); base.name = nameOf(p.msid); { const L = stagesOf(p), on = foodOf(p); base.foods = L.length > 1 ? stages(L).map(f => ({ sid: f.sid, name: f.name, n: p.shiny ? f.shiny : f.n, on: on.includes(f.sid) })) : null; }
   const b = x.b, M = b.meta[b.pos.main.id];
   if (job && job.pid === p.id && plans[p.id] !== job && (job.steps || (job.done && job.error && !plans[p.id]))) { if (job.steps) adopt(job, p, x); else plans[p.id] = job; }
   const running = () => !!job && job.pid === p.id && !job.done; let plan = plans[p.id], L = plan && plan.frozen ? follow(plan, p, x) : [];
   // by itself only with no plan to show, or when more accounts logged in after a plan that nobody asked for
+  if (!running() && plan && plan.again) start(p, x, plan.again === 'auto');
   if (!running() && (!plan || plan.cut || (plan.auto && p.all && baseOf(p, x).accounts > plan.base.accounts && !L.some(z => z.state === 'done')))) start(p, x, true);
   if (opt && opt.calc && !running()) start(p, x, false);
   const J = plan || job, busy = running(), out = Object.assign(base, { busy, share: busy ? job.share : 1, why: J.why, failed: !!J.error || (!busy && !!job && job.pid === p.id && !!job.error), free: b.slots, incubators: b.incubators, notes: b.notes, stones: Object.assign({}, G.stoneNames || {}), types: typesOf(p.msid).map(y => ({ type: String(y).toUpperCase(), stone: (G.typeStones || {})[String(y).toUpperCase()] || null })),
@@ -336,12 +362,12 @@ function view(pid, opt) {
 }
 function histRow(h) {
   let r = null; if (h.parents && h.o && h.parents.every(q => q && num(q.q) && num(q.iv))) { const [a, c] = h.parents.map(q => ({ q: cut(q.q), iv: q.iv })), d = E.describe(a, c, h.o); r = [d.lo, Math.min(E.RULES.cap, d.hi + (h.quality ? B.POTION.add : 0))]; }
-  return { parents: h.parents ? h.parents.map(q => (q ? { q: cut(q.q), iv: q.iv } : null)) : null, o: h.o, potions: ['strength', 'quality'].filter(k => h[k]), range: r, child: h.child ? { q: cut(h.child.q), iv: h.child.iv } : null, at: h.at };
+  return { parents: h.parents ? h.parents.map(q => (q ? { q: cut(q.q), iv: q.iv } : null)) : null, o: h.o, potions: ['strength', 'quality'].filter(k => h[k]), range: r, child: h.child ? { q: cut(h.child.q), iv: h.child.iv } : null, gone: !h.child && !!h.gone, at: h.at };
 }
 
 // ---------- what the screen can ask ----------
 const stages = L => { const l = roster.speciesList(); return L.map(k => ({ sid: k, name: nameOf(k), from: (game().species[k] || {}).f || null, n: l[k] ? l[k].n - l[k].shiny : 0, shiny: l[k] ? l[k].shiny : 0 })); };          // (n: the normal ones)
-const list = () => { const S = load(); let changed = false; S.projects.forEach(p => { const at = where(p); if (at && p.shiny !== !!at.shiny) { p.shiny = !!at.shiny; changed = true; } if (at && isInt(at.speciesId) && p.msid !== at.speciesId) { p.msid = at.speciesId; changed = true; } }); if (changed) save(); return { cur: S.cur, projects: S.projects.map(p => { const at = where(p); return Object.assign({}, p, { name: nameOf(p.msid), q: at && num(at.quality) ? T(at.quality) : null, iv: at ? at.iv : null, shiny: !!p.shiny }); }) }; };
+const list = () => { const S = load(); let changed = false; S.projects.forEach(p => { const at = where(p); if (at && p.shiny !== !!at.shiny) { p.shiny = !!at.shiny; changed = true; } if (at && isInt(at.speciesId) && p.msid !== at.speciesId) { p.msid = at.speciesId; changed = true; } }); if (changed) save(); return { held: !!S.held, cur: S.cur, projects: S.projects.map(p => { const at = where(p); return Object.assign({}, p, { name: nameOf(p.msid), q: at && num(at.quality) ? T(at.quality) : null, iv: at ? at.iv : null, shiny: !!p.shiny }); }) }; };
 function species() { const l = roster.speciesList(), G = game().G; return Object.keys(l).filter(k => !G || Number(k) !== G.ditto).map(k => ({ sid: Number(k), name: nameOf(k), n: l[k].n, best: T(l[k].best || 0), shiny: l[k].shiny })).sort((a, c) => c.n - a.n || a.sid - c.sid); }
 // the candidates for the main line: the 60 highest IVs of the normal ones and of the shiny ones (two lists on screen: a shiny only breeds with a shiny)
 // (60 of each evolution too: an evolved main line, raised with the food of this species)
@@ -354,7 +380,7 @@ function pickMain(a, sid) {
   const at = a.main != null ? roster.whereIs(String(a.main)) : null; return at ? { main: String(a.main), made: null, ...ofFood(at.speciesId), msid: at.speciesId, q: num(at.quality) ? T(at.quality) : 1000 } : null;
 }
 function add(a) {
-  const S = load(), n = pickMain(a, a && a.sid); if (!n || S.projects.length >= MAX_PROJECTS) return null;
+  const S = load(), n = pickMain(a, a && a.sid); if (!n || S.held || S.projects.length >= MAX_PROJECTS) return null;
   const q = n.q, p = cleanProject({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), sid: n.sid, msid: n.msid, main: n.main, made: n.made, food: n.food, tq: Math.min(E.RULES.cap, Math.ceil((q + 150) / 100) * 100), min: MIN_FOOD });          // (min: 1.50 at first, always, owner 2026-12-24 and 25; the screen says to lower it when the main line itself is below it and nothing can be bred)
   S.projects.push(p); S.cur = p.id; save(); return p.id;
 }
@@ -362,6 +388,7 @@ const forget = id => { if (job && job.pid === id) { stop(); job = null; } delete
 function set(a) {
   const S = load(), i = S.projects.findIndex(p => a && p.id === a.id); if (i < 0) return null;
   const c = a.change && typeof a.change === 'object' ? a.change : {}, next = Object.assign({}, S.projects[i]);
+  if (c.child !== undefined) return isChild(S.projects[i], String(c.child));
   ['tq', 'avoid', 'all', 'limit', 'locked', 'trained', 'min'].forEach(k => { if (c[k] !== undefined) next[k] = c[k]; });
   if (c.ignore && typeof c.ignore === 'object' && c.ignore.id != null) { const x = String(c.ignore.id); next.off = next.off.filter(y => y !== x); if (c.ignore.on) next.off.push(x); }
   if (c.main !== undefined || c.made !== undefined) { const n = pickMain(c.food ? c : Object.assign({}, c, { food: next.food || foodOf(next) }), next.sid); if (!n) return null; ['main', 'made', 'sid', 'msid', 'food'].forEach(k => { next[k] = n[k]; }); }          // (another main line: the plan was not for it)
@@ -394,4 +421,4 @@ function init() {
   roster.onBreed(collect);
   electron.ipcMain.handle('breeding:ask', (e, what, arg) => (S && S.fromOurWindow && S.fromOurWindow(e) ? ask(what, arg) : null));          // only the app's own window, never a game panel
 }
-module.exports = { init, ask, collect, assign, _job: () => job, _plan: id => plans[id] || null, potionEgg, _potions: potions, _setGame: d => { data = d; if (d && d.G) E.setRules(d.G); }, _reset: f => { if (job && job.cancel) job.cancel(); job = null; plans = {}; tables = []; store = null; fileName = f || null; }, _store: load };
+module.exports = { init, ask, collect, assign, _job: () => job, _plan: id => plans[id] || null, potionEgg, _potions: potions, _setGame: d => { data = d; if (d && d.G) E.setRules(d.G); }, _reset: f => { if (job && job.cancel) job.cancel(); job = null; plans = {}; tables = []; store = null; tried = false; fileName = f || null; }, _store: load };
