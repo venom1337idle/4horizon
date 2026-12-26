@@ -122,10 +122,13 @@ function rawIndex(lines) {
 // S = { main, built, raw, used, n, rnd, gap, cap, target, budget, ad, units, adFrom }
 function take(S, x) { if (!x.built) { S.used[x.k] = 1; return; } const i = S.built.indexOf(x); S.built[i] = S.built[S.built.length - 1]; S.built.pop(); }
 function give(S, x) { if (!x.built) S.used[x.k] = 0; else S.built.push(x); }
-function breed(S, d, o) {                         // d is already known to be dominant; both parents are already taken
+// Leftovers (2026-12-25): w is how much a line counts when it is never used. One MADE by this plan counts whole (it was a breeding for nothing), two of them bred together still count as two. A bred one that was
+// already in the box counts a little (it is used before a caught one, but never bred only to be rid of it: counted whole, each breeding for nothing looked like one leftover fewer)
+const OLD = 0.1, bredIn = x => (x.built ? x.w || OLD : 0);
+function breed(S, d, o, p) {                      // d is already known to be dominant (p: the other one); both parents are already taken
   S.n++; S.ad -= RULES.options[o].ad; S.units -= RULES.options[o].units;
   S.adUsed += RULES.options[o].ad; S.unitsUsed += RULES.options[o].units;
-  return { id: 'x', q: Math.min(S.cap, d.q + roll(o, S.rnd)), iv: d.iv, built: true };
+  return { id: 'x', q: Math.min(S.cap, d.q + roll(o, S.rnd)), iv: d.iv, built: true, w: Math.max(1, bredIn(d) + (p ? bredIn(p) : 0)) };
 }
 function partner(S, c, lo, hi) {                  // the lowest quality in the window that c dominates, then the lowest IV
   let best = null; const Q = S.raw.byQ;
@@ -159,7 +162,7 @@ function obtain(S, c, lo, hi, depth) {
       if (!p) break;
       const o = S.n < S.budget ? affordable(S, line.q >= S.adFrom ? 'DA' : 'D') : null;
       if (!o) { give(S, p); break; }              // (the stones ran out while its partner was being made)
-      line = breed(S, line, o);
+      line = breed(S, line, o, p);
     }
     if (line.q >= lo && line.q <= hi) return line;
     give(S, line); if (line !== x) tried.push(line);
@@ -196,7 +199,7 @@ function playOut(S) {
       const pick = y => { let r = null; for (const x of S.built) if (x.iv === y.iv && Math.floor(x.q / 10) === Math.floor(y.q / 10)) { r = x; break; } if (!r && S.raw.byQ.length < 20) r = S.raw.byQ.find(x => !S.used[x.k] && x.iv === y.iv && Math.floor(x.q / 10) === Math.floor(y.q / 10)) || null; if (r) take(S, r); return r; };
       const b = pick(m.b), a = !b || m.isMain ? null : pick(m.a);
       const d = m.isMain ? S.main : a && b ? dominant(a, b) : null, p = m.isMain ? b : d === a ? b : a;
-      if (d && p && gapOk(d, p, S.gap) && beats(d, p)) { const c = breed(S, d, m.option); if (m.isMain) S.main = c; else S.built.push(c); continue; }
+      if (d && p && gapOk(d, p, S.gap) && beats(d, p)) { const c = breed(S, d, m.option, p); if (m.isMain) S.main = c; else S.built.push(c); continue; }
       if (a) give(S, a); if (b) give(S, b);        // (a pair that is only just out of reach with every decimal: the policy below decides)
     }
     const f = obtain(S, S.main, S.main.q - S.gap, S.main.q + S.gap, 0);
@@ -205,7 +208,8 @@ function playOut(S) {
     if (!o) { give(S, f); break; }
     S.main = breed(S, S.main, o);
   }
-  return { q: S.main.q, n: S.n, left: S.built.length };
+  let left = 0; for (const x of S.built) left += bredIn(x);
+  return { q: S.main.q, n: S.n, left };
 }
 
 // ---------- 5. simulation of a position, optionally with forced moves first ----------
@@ -222,7 +226,7 @@ function simulate(pos, forced, runs, seed) {
       ad: st.ad, units: st.units, adFrom: pos.adFrom || 0, adUsed: 0, unitsUsed: 0, book, bookMin: many ? 0.6 : 0.02, bookMax: many ? 3 : 4 };
     for (const m of forced) {
       const byId = id => id === S.main.id ? S.main : raw.ids.get(id) || S.built.find(x => x.id === id);
-      const a = byId(m.a), b = byId(m.b), d = dominant(a, b), child = breed(S, d, m.option);
+      const a = byId(m.a), b = byId(m.b), d = dominant(a, b), child = breed(S, d, m.option, d === a ? b : a);
       if (a === S.main || b === S.main) { take(S, a === S.main ? b : a); child.id = S.main.id; S.main = child; }
       else { take(S, a); take(S, b); child.id = d.id + '+'; S.built.push(child); }
     }
@@ -285,10 +289,10 @@ function waste(a, b, lines, gap, free) {
   for (const x of lines) if (x !== a && x !== b && !x.wait && dear(x) < m && free(x) && gapOk(d, x, gap) && beats(d, x)) m = dear(x);
   return dear(p) - m;
 }
-// the pairs of bred foods that candidates() leaves out in a box with many of them (it offers the 14 best lines): each line with its cheapest partner, the most efficient first
+// the pairs that candidates() leaves out in a box with many bred foods (it offers the 14 best lines): each bred one with its cheapest partner, bred or caught, the most efficient first
 function lowPairs(pos, free, k) {
-  const L = pos.lines.filter(x => x.built && !x.wait && free(x)).sort((a, b) => dear(a) - dear(b)), out = [];
-  for (const c of L) { const p = L.find(x => x !== c && beats(c, x) && gapOk(c, x, pos.gap)); if (p) out.push({ a: c.id, b: p.id, option: 'DA', w: Math.max(0, p.q - c.q) * 3 + (pos.gap - (c.q - p.q)) + (c.q - L[0].q) / 5, q: c.q }); }
+  const L = pos.lines.filter(x => !x.wait && free(x)).sort((a, b) => dear(a) - dear(b)), C = L.filter(x => x.built), out = [];
+  for (const c of C) { const p = L.find(x => x !== c && beats(c, x) && gapOk(c, x, pos.gap)); if (p) out.push({ a: c.id, b: p.id, option: 'DA', w: Math.max(0, p.q - c.q) * 3 + (pos.gap - (c.q - p.q)) + (c.q - C[0].q) / 5, q: c.q }); }
   return out.sort((x, y) => x.w - y.w || x.q - y.q).slice(0, k).map(m => ({ a: m.a, b: m.b, option: m.option }));
 }
 
@@ -297,13 +301,13 @@ function solver(pos, maxStates) {
   const memo = new Map(), cap = RULES.cap; let states = 0;
   const order = (u, v) => u.q - v.q || u.iv - v.iv;
   const lam = pos.avoidLeftovers ? 0.05 : 0;      // one built line left over is worth 5 points of chance
-  const end = (p, L) => { let l = 0; for (const x of L) if (x.built) l++; return { p, e: 0, l, move: null }; };
+  const end = (p, L) => { let l = 0; for (const x of L) l += bredIn(x); return { p, e: 0, l, move: null }; };
   const better = (p, e, b) => p > b.p + 1e-9 || (p > b.p - 1e-9 && e < b.e - 1e-9);
   function V(m, L, ad, un) {
     if (m >= pos.target) return end(1, L);
     // every breeding uses one line up: more than one Adupoke breeding and two sets of stones a line can never be used
     ad = Math.min(ad, L.length); un = Math.min(un, 2 * L.length);
-    let k = m + '|'; for (const x of L) k += x.q + ',' + x.iv + (x.built ? 'b;' : ';'); if (ad < L.length || un < 2 * L.length) k += '|' + ad + '/' + un;
+    let k = m + '|'; for (const x of L) k += x.q + ',' + x.iv + (x.built ? 'b' + bredIn(x) + ';' : ';'); if (ad < L.length || un < 2 * L.length) k += '|' + ad + '/' + un;
     const hit = memo.get(k); if (hit) return hit;
     if (++states > maxStates) throw new Error('too big');
     if (breathe && !(states & 255)) breathe();
@@ -315,7 +319,7 @@ function solver(pos, maxStates) {
         let p = 0, e = 1, l = 0;
         for (const x of PMF[o]) {
           const q = Math.min(cap, d.q + x.r);
-          const r = isMain ? V(q, rest, ad - c.ad, un - c.units) : V(m, rest.concat({ q, iv: d.iv, built: true }).sort(order), ad - c.ad, un - c.units);
+          const r = isMain ? V(q, rest, ad - c.ad, un - c.units) : V(m, rest.concat({ q, iv: d.iv, built: true, w: Math.max(1, bredIn(a) + bredIn(b)) }).sort(order), ad - c.ad, un - c.units);
           p += x.p * r.p; e += x.p * r.e; l += x.p * r.l;
         }
         if (p > 1e-9 && better(p - lam * l, e, { p: best.p - lam * best.l, e: best.e })) { best.p = p; best.e = e; best.l = l; best.move = { a, b, isMain, option: o }; }
@@ -332,7 +336,7 @@ function solver(pos, maxStates) {
   // grid: every quality is a step of 0.01, so the solver's memory is shared by the runs
   const G = q => Math.floor(q / 10) * 10;
   return { states: () => states, best(m, lines, ad, un, exact) {
-    try { return V(exact ? m : Math.min(G(m), pos.target - 1), lines.map(x => ({ q: exact ? x.q : G(x.q), iv: x.iv, built: !!x.built })).sort(order), ad, un); } catch (err) { if (err.message !== 'too big') throw err; return none; }
+    try { return V(exact ? m : Math.min(G(m), pos.target - 1), lines.map(x => ({ q: exact ? x.q : G(x.q), iv: x.iv, built: !!x.built, w: bredIn(x) })).sort(order), ad, un); } catch (err) { if (err.message !== 'too big') throw err; return none; }
   } };
 }
 function solveExact(pos, maxStates) {
@@ -364,6 +368,9 @@ function adupokesFrom(pos, runs, seed) {
   return best;
 }
 const SURE = 4000;
+// how much longer the project gets with one more pair, in breedings: 0 = its child is always needed, 1 = never (a breeding for nothing). A lower chance counts too, unless luck alone can explain it
+const longer = (x, from) => { const dp = 400 * (from.p - x.p); return (Math.abs(dp) <= 2 * Math.hypot(x.se, from.se) ? 0 : dp) + x.breeds - from.breeds; };
+const NEED = 0.5, NEED_LOW = 0.85;          // up to here an incubator is better used than empty (played to the end, 3.60 with 6 incubators: 9 breedings in 3-4 turns; the version before bred 30 in 10). A low pair costs little: more is allowed
 function plan(pos, opt) {
   // a line with wait: true is still in its egg: it counts for the chances, but no step uses it yet. opt.keep: the steps shown before [{ a, b, option }]: they stay when they are as good
   opt = Object.assign({ slots: 1, keep: [], avoidLeftovers: false, probe: 300, runs: 1500, finalRuns: 6000, seed: 1, exactLines: 5, onProgress: null }, opt);
@@ -387,7 +394,7 @@ function plan(pos, opt) {
   cand = cand.filter(m => !byId(m.a).wait && !byId(m.b).wait);
   let current = base, waited = null;
   while (batch.length < opt.slots) {
-    let free = cand.filter(m => !used.has(m.a) && !used.has(m.b) && can(left, m.option)); if (!free.length) break;
+    let free = cand.filter(m => !used.has(m.a) && !used.has(m.b) && can(left, m.option)); const keeps = free.filter(kept), many = !far && batch.length ? Math.max(700, Math.round(opt.finalRuns / 2)) : opt.finalRuns;          // (many: the steps after the first are measured with half the runs: a plan for six incubators must not take three times as long)
     const at = f => tell(0.1 + 0.9 * (batch.length + f) / opt.slots);
     const cut = (list, runs, keep, from, to) => list.map((m, i) => { const s = score(simulate(pos, batch.concat(m), runs, opt.seed), base, opt.avoidLeftovers); at(from + (to - from) * (i + 1) / list.length); return { m, s }; })
       .sort((x, y) => x.s - y.s).slice(0, keep).map(x => x.m);
@@ -395,8 +402,9 @@ function plan(pos, opt) {
     if (far) {          // hundreds of breedings to go: one pair changes the result less than luck does, so what wastes least decides, not a ranking of noise
       const n = {}; quick = free.map(m => ({ m, t: tie(m) })).sort((x, y) => x.t - y.t).map(x => x.m).filter(m => { const k = m.a + '|' + m.b; n[k] = (n[k] || 0) + 1; return n[k] <= 2; }).slice(0, 12);
     } else { if (free.length > 14) free = cut(free, opt.probe, 14, 0, 0.25); quick = cut(free, opt.runs, 6, 0.25, 0.5); }
-    const fin = quick.map((m, i) => { const r = simulate(pos, batch.concat(m), opt.finalRuns, opt.seed + 1e6); at(far ? 0.4 * (i + 1) / quick.length : 0.5 + 0.5 * (i + 1) / quick.length); return { m, r, s: score(r, base, opt.avoidLeftovers) }; }).sort((x, y) => x.s - y.s);
-    const lim = fin[0].s + (far ? Math.max(0.5 * noise, fin[0].r.se) : Math.max(0.5, Math.min(2, fin[0].r.se)));                   // closer than this is simulation noise: use the tie-breaks
+    keeps.forEach(m => { if (!quick.includes(m)) quick.push(m); });          // (the steps on the screen are always looked at again: a quick look must not lose them)
+    const fin = quick.map((m, i) => { const r = simulate(pos, batch.concat(m), many, opt.seed + 1e6); at(far ? 0.4 * (i + 1) / quick.length : 0.5 + 0.5 * (i + 1) / quick.length); return { m, r, s: score(r, base, opt.avoidLeftovers) }; }).sort((x, y) => x.s - y.s);
+    const lim = !fin.length ? 0 : fin[0].s + (far ? Math.max(0.5 * noise, fin[0].r.se) : Math.max(0.5, Math.min(2, fin[0].r.se)));                   // closer than this is simulation noise: use the tie-breaks
     const near = fin.filter(c => c.s <= lim).sort((x, y) => tie(x.m) - tie(y.m) || x.s - y.s); let pick = null;
     // Owner's rules: an incubator is never left empty while a useful pair is ready (as good as waiting = useful: it saves six hours), and nothing is bred that lowers the chance or is wasted.
     // Several pairs are tried before one stays empty. The first one that is not worse is taken; else the best of them, if luck alone can explain that it looks worse.
@@ -404,7 +412,7 @@ function plan(pos, opt) {
     const tries = near.concat(fin.filter(c => c.s > lim)).filter(c => { const k = c.m.a + '|' + c.m.b, d = !seen.has(k); seen.add(k); return d; }).slice(0, 5);
     if (!far) {
       const room = c => 0.01 + Math.min(0.75, 2 * Math.hypot(c.r.se, current.se));          // (under one breeding: a wasted one is never let through)
-      pick = must ? near[0] : tries.find(c => c.s <= S(current) + room(c)) || null;
+      pick = must ? near[0] || null : tries.find(c => c.s <= S(current) + room(c)) || tries.find(c => longer(c.r, current) <= NEED) || null;
     } else {
       // a far goal hides the difference in luck: each pair and waiting are played many more times. A wrong pair (a food whose IV was needed for something else) can cost many points of chance
       const sure = moves => simulate(pos, moves, SURE, opt.seed + 2e6);
@@ -415,16 +423,24 @@ function plan(pos, opt) {
       }
       if (!pick && best && (must || S(best.r) <= S(waited) + 2 * Math.hypot(best.r.se, waited.se))) pick = best;
     }
+    // a step already on the screen stays unless it is clearly worse than the best one now (another run of luck must not change the plan under the player)
+    if (!far && keeps.length && !(pick && kept(pick.m))) { const k = fin.find(c => kept(c.m)); if (k && (!pick || k.s <= pick.s + 2 * Math.hypot(k.r.se, pick.r.se)) && (must || k.s <= S(current) + 2 * Math.hypot(k.r.se, current.se))) pick = k; }
     // the low foods, which are not among the pairs above in a box with many bred ones (owner, 2026-12-25): they are bred sooner or later, and their children are the cheap partners of the good lines.
     // The first incubator is for the pair that takes the project further. Near goals: they compete for the others. Far goals (each one played many more times): only before an incubator would stay empty.
     // A step already on the screen stays.
-    if (!pick ? !must : !far && batch.length && !kept(pick.m)) {
-      const tried = new Set(cand.map(m => m.a + '|' + m.b)), S0 = far ? waited : current, runs = far ? SURE : opt.finalRuns;
-      const low = lowPairs(pos, x => !used.has(x.id), 12).filter(m => !tried.has(m.a + '|' + m.b)).map(m => (can(left, m.option) ? m : can(left, 'D') ? Object.assign(m, { option: 'D' }) : null)).filter(Boolean).slice(0, 6);
+    if (!pick ? true : !far && batch.length && !kept(pick.m)) {
+      const tried = new Set(fin.map(c => c.m.a + '|' + c.m.b + c.m.option)), runs = far ? SURE : many, luckOf = opt.seed + (far ? 2e6 : 3e6), S0 = far && waited ? waited : simulate(pos, batch, runs, luckOf), isFree = x => !used.has(x.id);
+      // (S0: waiting, measured anew with the same luck as the pairs. The result of the step before was the luckiest of many: beside it every pair looked worse)
+      if (far) waited = S0;
+      let low = lowPairs(pos, isFree, far ? 4 : pick ? 6 : 12); if (!pick) low = low.concat(rawPairs(pos.lines.filter(x => !x.built && !x.wait && isFree(x)), pos.gap, 2));          // (two caught ones: only before it would stay empty)
+      // few Adupokes: the same pair without them too, or a low food would use up what a good one needs
+      low = low.flatMap(m => (byId(m.a).q < pos.adFrom ? ['D'] : left.ad < 60 ? ['DA', 'D'] : ['DA']).map(option => ({ a: m.a, b: m.b, option }))).filter(m => can(left, m.option) && !tried.has(m.a + '|' + m.b + m.option));
+      if (!far && low.length > 4) low = low.map(m => ({ m, s: S(simulate(pos, batch.concat(m), Math.max(100, opt.runs / 2), opt.seed)) })).sort((x, y) => x.s - y.s).slice(0, pick ? 3 : 5).map(x => x.m).sort((x, y) => low.indexOf(x) - low.indexOf(y));
       const fine = [];
       for (const m of low) {
-        const x = simulate(pos, batch.concat(m), runs, opt.seed + (far ? 2e6 : 1e6)), luck = Math.hypot(x.se, S0.se);
-        if (S(x) <= S(S0) + (far ? 0.5 * luck : 0.01 + Math.min(0.75, 2 * luck))) fine.push({ m, r: x });
+        // (a chance that only luck can explain as lower counts as the same: a tie is useful, an incubator is not left empty by a throw of the dice. A whole breeding for nothing is not let through)
+        const x = simulate(pos, batch.concat(m), runs, luckOf);
+        if (must || (far ? 400 * (S0.p - x.p) + x.breeds - S0.breeds <= 2 * Math.hypot(x.se, S0.se) : longer(x, S0) <= NEED_LOW)) fine.push({ m, r: x });
       }
       // of those as good as the best one, the pair that wastes least, then the lowest: its child is the cheap partner (2.45) that a good line (2.65) needs later
       if (fine.length) { const top = Math.min(...fine.map(c => S(c.r))), c = fine.filter(c => S(c.r) <= top + 1).sort((x, y) => low.indexOf(x.m) - low.indexOf(y.m))[0]; if (!pick || S(c.r) < S(pick.r)) pick = c; }

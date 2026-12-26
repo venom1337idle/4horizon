@@ -233,7 +233,7 @@ function assign(steps, b, box, all) {
   const free = {}, used = new Set(), by = {}; b.pos.lines.concat(b.pos.main).forEach(l => { by[l.id] = l; });
   const accs = all ? Object.keys(box.incubators).map(Number) : [b.pos.main.account]; accs.forEach(n => { const i = box.incubators[n]; free[n] = i && num(i.slots) ? Math.max(0, i.slots - (i.used || 0)) : 0; });
   steps.forEach(s => { used.add(s.a); used.add(s.b); });
-  const order = steps.map((s, i) => ({ s, i })).sort((x, y) => { const k = z => { const A = by[z.s.a], C = by[z.s.b]; return A.built || C.built || A === b.pos.main || C === b.pos.main ? (A.account === C.account ? 0 : 1) : 2; }; return k(x) - k(y) || x.i - y.i; });          // (the ones that cannot be swapped choose first)
+  const order = steps.map((s, i) => ({ s, i })).sort((x, y) => { const k = z => { const A = by[z.s.a], C = by[z.s.b]; if (box.depot && [A, C].every(l => box.depot.list.some(d => d.account === l.account))) return 3; return A.built || C.built || A === b.pos.main || C === b.pos.main ? (A.account === C.account ? 0 : 1) : 2; }; return k(x) - k(y) || x.i - y.i; });          // (the ones that cannot be swapped choose first; the ones in the family deposit last: they can go anywhere)
   const out = [], G = game() && game().G, stock = {}; accs.forEach(n => { stock[n] = Object.assign({}, box.stock && box.stock[n]); });
   const uses = (d, o) => { if (!G) return {}; const c = B.cost(o, typesOf(d.sid), !!b.shiny, G); return Object.assign({}, c.stones, c.adupokes ? { [G.adupokeItemId || 'adupoke']: c.adupokes } : {}); };
   const lacks = (n, u) => Object.keys(u).reduce((a, id) => a + Math.max(0, u[id] - (stock[n][id] || 0)) / u[id], 0);          // (0: it has everything; 1 for each kind it has none of)

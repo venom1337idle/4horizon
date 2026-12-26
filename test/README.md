@@ -26,6 +26,18 @@ node test/run-all.js window texts             only the checks of the texts
 node test/run-all.js window --keep            keep the work folder, to look at it
 ```
 
+## The Breeding benchmark
+
+`bench/breeding.js` plays whole breeding projects to the end on 11 kinds of made-up boxes, and compares two versions of `breeding-engine.js`: how often the goal is reached, in how many turns and with how many breeds.
+It is run by hand before a change of the pairing is accepted; `npm test` and GitHub do not run it.
+
+```
+node test/bench/breeding.js                                 against the last accepted version (bench/breeding-results.json)
+node test/bench/breeding.js --old <a breeding-engine.js>    against another copy of the engine
+node test/bench/breeding.js --only easy,far                 some boxes only
+node test/bench/breeding.js --save <name>                   keep the results: the next change is compared with them
+```
+
 ## The texts (English and Portuguese)
 
 The English texts are written in the code; the Portuguese ones are in `test/window/pt/*.py` (one file per part of the app).
