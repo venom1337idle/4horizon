@@ -227,13 +227,17 @@ function changed(plan, p, x, L) {
   return null;
 }
 
-// each step goes to an account that has a free incubator. Two caught ones on another account are replaced by two as good that are already there; else it is said which to trade.
+// each step goes to an account that has a free incubator. Taken out of the family deposit, it can be bred on any of its accounts: the one that has the most of what the breeding needs (2026-12-25).
+// Two caught ones on another account are replaced by two as good that are already there; else it is said which to trade.
 function assign(steps, b, box, all) {
   const free = {}, used = new Set(), by = {}; b.pos.lines.concat(b.pos.main).forEach(l => { by[l.id] = l; });
   const accs = all ? Object.keys(box.incubators).map(Number) : [b.pos.main.account]; accs.forEach(n => { const i = box.incubators[n]; free[n] = i && num(i.slots) ? Math.max(0, i.slots - (i.used || 0)) : 0; });
   steps.forEach(s => { used.add(s.a); used.add(s.b); });
   const order = steps.map((s, i) => ({ s, i })).sort((x, y) => { const k = z => { const A = by[z.s.a], C = by[z.s.b]; return A.built || C.built || A === b.pos.main || C === b.pos.main ? (A.account === C.account ? 0 : 1) : 2; }; return k(x) - k(y) || x.i - y.i; });          // (the ones that cannot be swapped choose first)
-  const out = [];
+  const out = [], G = game() && game().G, stock = {}; accs.forEach(n => { stock[n] = Object.assign({}, box.stock && box.stock[n]); });
+  const uses = (d, o) => { if (!G) return {}; const c = B.cost(o, typesOf(d.sid), !!b.shiny, G); return Object.assign({}, c.stones, c.adupokes ? { [G.adupokeItemId || 'adupoke']: c.adupokes } : {}); };
+  const lacks = (n, u) => Object.keys(u).reduce((a, id) => a + Math.max(0, u[id] - (stock[n][id] || 0)) / u[id], 0);          // (0: it has everything; 1 for each kind it has none of)
+  const inDepot = l => !!box.depot && box.depot.list.some(d => d.account === l.account), reach = l => box.depot.list.find(d => d.account === l.account).reach;
   order.forEach(({ s, i }) => {
     let A = by[s.a], C = by[s.b], to = null;
     if (A.account === C.account && free[A.account] > 0) to = A.account;
@@ -244,8 +248,10 @@ function assign(steps, b, box, all) {
         const partner = own.filter(y => y !== d && Math.abs(d.q - y.q) <= b.pos.gap && E.beats(d, y)).sort((x, y) => (x.sid !== d.sid) - (y.sid !== d.sid) || x.q - y.q)[0];
         A = d; C = partner; to = n; used.add(A.id); used.add(C.id); break; }
     }
+    if (to === null && inDepot(A) && inDepot(C)) {
+      const u = uses(E.dominant(A, C), s.option), at = accs.filter(n => free[n] > 0 && reach(A).includes(n) && reach(C).includes(n)).map(n => ({ n, k: lacks(n, u) - (n === b.pos.main.account ? 0.01 : 0) })).sort((x, y) => x.k - y.k)[0]; if (at) to = at.n; }          // (the same everywhere: the main line's account)
     if (to === null) { const have = accs.filter(n => free[n] > 0); to = have.find(n => n === A.account) || have.find(n => n === C.account) || (box.depot && have.find(n => box.depot.list.some(d => (d.account === A.account || d.account === C.account) && d.reach.includes(n)))) || have[0] || null; }
-    if (to !== null) free[to]--;
+    if (to !== null) { free[to]--; const u = uses(E.dominant(A, C), s.option); Object.keys(u).forEach(id => { stock[to][id] = Math.max(0, (stock[to][id] || 0) - u[id]); }); }
     // two of different species: a caught one is swapped for one about as good of the other's species, so that nothing has to evolve for it
     if (A.sid !== C.sid) { const D0 = E.dominant(A, C), swap = (l, o, top) => (l.built || l === b.pos.main ? null : b.pos.lines.filter(y => !y.built && y.sid === o.sid && y.account === l.account && !used.has(y.id) && Math.abs(y.q - l.q) <= 100 && Math.abs(y.q - o.q) <= b.pos.gap && (top ? E.beats(y, o) : E.beats(o, y))).sort((x, y) => Math.abs(x.q - l.q) - Math.abs(y.q - l.q))[0]);
       const low = D0 === A ? C : A, r = swap(low, D0, false), t = r ? null : swap(D0, low, true); if (r) { used.add(r.id); if (low === A) A = r; else C = r; } else if (t) { used.add(t.id); if (D0 === A) A = t; else C = t; } }

@@ -146,6 +146,7 @@
     "Stones are the limit: {n} in 100 runs use them all first.": "As pedras são o limite: em {n} de 100 simulações elas acabam antes.",
     "Strength": "Força",
     "Strength Potion": "Poção da Força",
+    "Take both out of the family deposit in {name}": "Retire os dois do Depósito família em {name}",
     "Take from the family deposit in {name}: {list}": "Retire do Depósito família em {name}: {list}",
     "Take {q} out of the family deposit in {name}": "Retire o {q} do Depósito família em {name}",
     "Take {q} out of the team": "Tire o {q} da equipe",

@@ -277,6 +277,21 @@ function rawPairs(raw, gap, k) {
   return out;
 }
 
+// Efficient pairs (owner, 2026-12-25): only the dominant parent's quality counts, so the other one should be the cheapest it can take (2.65 + 2.45, not 2.65 + 2.65). Cheap: a low quality, and a low IV
+// too (a food with a low IV can lead nothing else). waste: how much dearer the partner is than the cheapest one there is (thousandths, one IV point = 0.001), among the lines still free
+const dear = x => x.q + x.iv;
+function waste(a, b, lines, gap, free) {
+  const d = dominant(a, b), p = d === a ? b : a; let m = dear(p);
+  for (const x of lines) if (x !== a && x !== b && !x.wait && dear(x) < m && free(x) && gapOk(d, x, gap) && beats(d, x)) m = dear(x);
+  return dear(p) - m;
+}
+// the pairs of bred foods that candidates() leaves out in a box with many of them (it offers the 14 best lines): each line with its cheapest partner, the most efficient first
+function lowPairs(pos, free, k) {
+  const L = pos.lines.filter(x => x.built && !x.wait && free(x)).sort((a, b) => dear(a) - dear(b)), out = [];
+  for (const c of L) { const p = L.find(x => x !== c && beats(c, x) && gapOk(c, x, pos.gap)); if (p) out.push({ a: c.id, b: p.id, option: 'DA', w: Math.max(0, p.q - c.q) * 3 + (pos.gap - (c.q - p.q)) + (c.q - L[0].q) / 5, q: c.q }); }
+  return out.sort((x, y) => x.w - y.w || x.q - y.q).slice(0, k).map(m => ({ a: m.a, b: m.b, option: m.option }));
+}
+
 // ---------- 7. exact solver for small pools: P(target) first, then fewest breedings ----------
 function solver(pos, maxStates) {
   const memo = new Map(), cap = RULES.cap; let states = 0;
@@ -381,7 +396,7 @@ function plan(pos, opt) {
       const n = {}; quick = free.map(m => ({ m, t: tie(m) })).sort((x, y) => x.t - y.t).map(x => x.m).filter(m => { const k = m.a + '|' + m.b; n[k] = (n[k] || 0) + 1; return n[k] <= 2; }).slice(0, 12);
     } else { if (free.length > 14) free = cut(free, opt.probe, 14, 0, 0.25); quick = cut(free, opt.runs, 6, 0.25, 0.5); }
     const fin = quick.map((m, i) => { const r = simulate(pos, batch.concat(m), opt.finalRuns, opt.seed + 1e6); at(far ? 0.4 * (i + 1) / quick.length : 0.5 + 0.5 * (i + 1) / quick.length); return { m, r, s: score(r, base, opt.avoidLeftovers) }; }).sort((x, y) => x.s - y.s);
-    const lim = fin[0].s + (far ? Math.max(0.5 * noise, fin[0].r.se) : 0.5);                   // closer than this is simulation noise: use the tie-breaks
+    const lim = fin[0].s + (far ? Math.max(0.5 * noise, fin[0].r.se) : Math.max(0.5, Math.min(2, fin[0].r.se)));                   // closer than this is simulation noise: use the tie-breaks
     const near = fin.filter(c => c.s <= lim).sort((x, y) => tie(x.m) - tie(y.m) || x.s - y.s); let pick = null;
     // Owner's rules: an incubator is never left empty while a useful pair is ready (as good as waiting = useful: it saves six hours), and nothing is bred that lowers the chance or is wasted.
     // Several pairs are tried before one stays empty. The first one that is not worse is taken; else the best of them, if luck alone can explain that it looks worse.
@@ -399,14 +414,28 @@ function plan(pos, opt) {
         if (S(c.r) <= S(waited) + (kept(c.m) ? 2 : 0.5) * Math.hypot(c.r.se, waited.se)) pick = c;          // (a step already on the screen stays unless it is clearly worse)
       }
       if (!pick && best && (must || S(best.r) <= S(waited) + 2 * Math.hypot(best.r.se, waited.se))) pick = best;
-      if (pick) waited = pick.r;
+    }
+    // the low foods, which are not among the pairs above in a box with many bred ones (owner, 2026-12-25): they are bred sooner or later, and their children are the cheap partners of the good lines.
+    // The first incubator is for the pair that takes the project further. Near goals: they compete for the others. Far goals (each one played many more times): only before an incubator would stay empty.
+    // A step already on the screen stays.
+    if (!pick ? !must : !far && batch.length && !kept(pick.m)) {
+      const tried = new Set(cand.map(m => m.a + '|' + m.b)), S0 = far ? waited : current, runs = far ? SURE : opt.finalRuns;
+      const low = lowPairs(pos, x => !used.has(x.id), 12).filter(m => !tried.has(m.a + '|' + m.b)).map(m => (can(left, m.option) ? m : can(left, 'D') ? Object.assign(m, { option: 'D' }) : null)).filter(Boolean).slice(0, 6);
+      const fine = [];
+      for (const m of low) {
+        const x = simulate(pos, batch.concat(m), runs, opt.seed + (far ? 2e6 : 1e6)), luck = Math.hypot(x.se, S0.se);
+        if (S(x) <= S(S0) + (far ? 0.5 * luck : 0.01 + Math.min(0.75, 2 * luck))) fine.push({ m, r: x });
+      }
+      // of those as good as the best one, the pair that wastes least, then the lowest: its child is the cheap partner (2.45) that a good line (2.65) needs later
+      if (fine.length) { const top = Math.min(...fine.map(c => S(c.r))), c = fine.filter(c => S(c.r) <= top + 1).sort((x, y) => low.indexOf(x.m) - low.indexOf(y.m))[0]; if (!pick || S(c.r) < S(pick.r)) pick = c; }
     }
     if (!pick) break;
+    if (far) waited = pick.r;
     batch.push(pick.m); used.add(pick.m.a); used.add(pick.m.b); current = pick.r; left.ad -= RULES.options[pick.m.option].ad; left.units -= RULES.options[pick.m.option].units;
   }
-  function tie(m) {                               // lossless first, then built food, then a safe gap, then both on one account (no trade), then the ones already in the breeding box, then cost
+  function tie(m) {                               // lossless first, then the cheapest partner, then built food, then a safe gap, then both on one account (no trade), then the ones already in the breeding box, then cost
     const a = byId(m.a), b = byId(m.b), d = describe(a, b, m.option), g = Math.abs(a.q - b.q);
-    return Math.round(d.lost / 10) * 3 + (a.built && b.built ? 0 : a.built || b.built ? 2 : 4) + (g > pos.gap - 10 ? 5 : 0) + (a.account !== b.account ? 1.5 : 0) + (a.box === false ? 0.5 : 0) + (b.box === false ? 0.5 : 0) + (m.option === 'DA' ? 0 : 1) - (kept(m) ? 6 : 0);
+    return Math.round(d.lost / 10) * 3 + (a.built && b.built ? 0 : a.built || b.built ? 2 : 4) + (g > pos.gap - 10 ? 5 : 0) + (a.account !== b.account ? 1.5 : 0) + (a.box === false ? 0.5 : 0) + (b.box === false ? 0.5 : 0) + (m.option === 'DA' ? 0 : 1) - (kept(m) ? 6 : 0) + Math.min(6, waste(a, b, pos.lines, pos.gap, x => !used.has(x.id)) / 25);
   }
   tell(1);
   return { method: 'simulation', outlook: base, batch, adFrom: pos.adFrom, why: batch.length ? null : eggs ? 'wait-egg' : 'no-pair' };
@@ -448,4 +477,4 @@ function goals(pos, opt) {
   return { table: out, recommended: top() || null };
 }
 
-module.exports = { setBreathe, RULES, PMF, MIN, MAX, AVG, setRules, beats, dominant, describe, cheapest, chance, costTable, costToTarget, simulate, candidates, rawPairs, solveExact, bands, plan, goals, makeRng };
+module.exports = { setBreathe, RULES, PMF, MIN, MAX, AVG, setRules, beats, dominant, describe, cheapest, chance, costTable, costToTarget, simulate, candidates, rawPairs, lowPairs, waste, solveExact, bands, plan, goals, makeRng };

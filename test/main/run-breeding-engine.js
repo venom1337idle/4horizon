@@ -64,6 +64,14 @@ ok('small boxes too: no Adupokes lowers the exact chance, plenty of them is the 
 const b = E.bands(cases[0][1], { a: '2350/151', b: '2390/107', option: 'DA' });
 ok('"if it lands between X and Y, do Z": the bands cover every result once, without holes', b.length >= 2 && b[0].lo === 2500 && b[b.length - 1].hi === 2750 && b.every((x, i) => !i || x.lo === b[i - 1].hi + 1) && near(b.reduce((s, x) => s + x.chance, 0), 1, 1e-6), b);
 
+// ---------- efficient pairs (owner, 2026-12-25): a box like a real one, 32 bred foods and 6 free incubators ----------
+{ E.setRules(null, { cap: 5000 }); const F = '2.76/121 2.77/90 2.73/104 2.68/86 2.73/131 2.72/75 2.70/135 2.67/106 2.66/145 2.62/96 2.66/126 2.65/74 2.65/115 2.65/88 2.65/129 2.65/86 2.29/116 2.29/109 2.27/118 2.24/103 2.21/128 2.23/116 2.03/143 2.01/103 2.02/121 2.02/95 1.99/133 1.91/133 1.96/93 1.96/76 2.61/104 2.34/102 1.59/138 1.59/146 1.59/150'.split(' ');
+  const P = pos(L(3160, 189), F.map((s, i) => ({ id: s, q: Math.round(s.split('/')[0] * 1000), iv: +s.split('/')[1], built: i < 32 })), 3800), by = id => id === P.main.id ? P.main : P.lines.find(x => x.id === id), o = E.plan(P, { slots: 6, avoidLeftovers: true, runs: 600, finalRuns: 2500 });
+  const used = new Set(o.batch.flatMap(m => [m.a, m.b])), W = o.batch.map(m => E.waste(by(m.a), by(m.b), P.lines, P.gap, x => !used.has(x.id))), low = o.batch.filter(m => by(m.a).q < 2350 && by(m.b).q < 2350).length;
+  ok('no incubator is left empty while low foods can be bred', o.batch.length === 6 && low >= 1 && legal(P, o.batch), o.batch);
+  ok('the partner is a cheap one: never a good food where a cheaper one, still free, gives the same child (2.76 with 2.61, not with 2.77)', W.every(w => w <= 60) && E.waste(by('2.76/121'), by('2.77/90'), P.lines, 200, () => true) > 100, [o.batch, W]);
+  const lp = E.lowPairs(P, () => true, 12); ok('low pairs: each allowed, the most efficient first', lp.length > 5 && lp.every(m => legal(P, [m])) && by(lp[0].a).q < 2350, lp); }
+
 // ---------- random boxes: every suggestion is allowed ----------
 E.setRules(null, { cap: 5000 }); let bad = null;
 for (let k = 0; k < 25 && !bad; k++) { const g = E.makeRng(100 + k), ls = []; for (let i = 0; i < 12; i++) ls.push({ id: 'p' + i, q: 1600 + Math.floor(g() * 1200), iv: 60 + Math.floor(g() * 110), built: g() < .5 });

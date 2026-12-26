@@ -81,7 +81,8 @@
     if (s.state === 'lost') return '<span class="brw">' + t('{q} was used in another breeding: calculate again', { q: gone }) + '</span>';
     if (s.state === 'missing') return '<span class="brw">' + t('{q} is on no account now. If it was sold or released, calculate again.', { q: gone }) + (ui.v && ui.v.depot && ui.v.depot.age !== undefined && !ui.v.depot.blocked ? ' ' + t('If it is in the family deposit, open it in the game.') : '') + '</span>';
     s.needs.forEach(n => { n.twin = s.a.q === s.b.q; });
-    const box = s.needs.filter(n => n.what === 'to-breeding-box'), L = s.needs.filter(n => n.what !== 'to-breeding-box').map(need); if (box.length === 2) L.push(t('Move both to the breeding box')); else box.forEach(n => L.push(need(n)));
+    const box = s.needs.filter(n => n.what === 'to-breeding-box'), dep2 = s.needs.filter(n => n.what === 'depot'), both = dep2.length === 2 && dep2[0].to === dep2[1].to, L = both ? [t('Take both out of the family deposit in {name}', { name: who(dep2[0].to) })] : [];
+    s.needs.filter(n => n.what !== 'to-breeding-box' && !(both && n.what === 'depot')).forEach(n => L.push(need(n))); if (box.length === 2) L.push(t('Move both to the breeding box')); else box.forEach(n => L.push(need(n)));
     if (s.lack) { const items = f => s.lack.items.map(x => [f(x), x.id]).filter(x => x[0] > 0).map(x => n0(x[0]) + ' ' + (x[1] === 'adupoke' ? 'Adupoke' : esc(stone(x[1])))).join(', '), dep = items(x => x.depot || 0), miss = items(x => x.n - (x.depot || 0));
       if (dep) L.push(t('Take from the family deposit in {name}: {list}', { name: who(s.lack.account), list: dep })); if (miss) L.push(t('Missing in {name}: {list}', { name: who(s.lack.account), list: miss })); }
     if (L.length) return '<span class="brw">' + L.join(' \u00b7 ') + '</span>';
