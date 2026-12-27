@@ -173,8 +173,9 @@ function start(p, x, auto) {
   const quality = async () => {
     const r = await calc('plan', b.pos, { slots: Math.max(1, b.slots), avoidLeftovers: p.avoid, keep, exactLines: 4 }, 0, 0.6); if (me.stop || !r) return;
     me.why = r.why; me.steps = r.batch;
-    let g = me.goals; if (!g) { g = await calc('goals', b.pos, { step: E.RULES.cap - b.pos.main.q > 2000 ? 200 : 100 }, 0.6, 0.95); if (me.stop || !g) return; }
-    if (tq > b.pos.main.q && !g.table.some(r => r.target === tq)) { const o = await calc('goals', b.pos, { only: tq }, 0.95, 1); if (me.stop || !o) return; g = { table: g.table.concat(o.table).sort((r, s) => r.target - s.target), recommended: g.recommended }; }
+    const slots = Math.min(6, b.incubators);          // (the chances: the first steps of each goal. All the incubators, not only the free ones: a busy one must not lower a chance. Six at most: three, four or six first steps gave nearly the same chance, and each one takes time)
+    let g = me.goals; if (!g) { g = await calc('goals', b.pos, { slots, step: E.RULES.cap - b.pos.main.q > 2000 ? 200 : 100 }, 0.6, 0.95); if (me.stop || !g) return; }
+    if (tq > b.pos.main.q && !g.table.some(r => r.target === tq)) { const o = await calc('goals', b.pos, { slots, only: tq }, 0.95, 1); if (me.stop || !o) return; g = { table: g.table.concat(o.table).sort((r, s) => r.target - s.target), recommended: g.recommended }; }
     me.goals = g; tables = tables.filter(t => t.key !== key).concat({ key, goals: g }).slice(-6);
   }, tq = p.tq;          // (the goal may be changed while it is worked out)
   me.promise = quality().then(() => { me.done = true; me.share = 1; me.run = null; }, e => { me.error = String((e && e.message) || e).slice(0, 200); me.done = true; me.run = null; });

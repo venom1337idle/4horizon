@@ -81,6 +81,12 @@ ok('"if it lands between X and Y, do Z": the bands cover every result once, with
   const few = go({ target: 3600, stock: { ad: 4, units: 200 } }); ok('few Adupokes: a low food is bred without them', few.batch.length >= 2 && few.batch.every(m => Math.max(by(m.a).q, by(m.b).q) > 2350 || m.option === 'D') && few.batch.filter(m => m.option === 'DA').length <= 4, few.batch);
   const lp = E.lowPairs(P, () => true, 12); ok('low pairs: each allowed, the most efficient first', lp.length > 5 && lp.every(m => legal(P, [m])) && by(lp[0].a).q < 2350, lp); }
 
+// ---------- a far goal (more than 100 breedings): waiting is measured anew for each incubator (2026-12-26). 1.2.2 used the result of the step before, a lucky one, and gave 3 steps for 4 incubators here ----------
+{ E.setRules(null, { cap: 5000 }); const g = E.makeRng(38), ls = []; for (let i = 0; i < 8; i++) ls.push({ id: 'b' + i, q: 1900 + Math.floor(g() * 60) * 10, iv: 80 + Math.floor(g() * 70), built: true });
+  for (let i = 0; i < 220; i++) ls.push({ id: 'c' + i, q: 1550 + Math.floor(g() * 30) * 10, iv: 50 + Math.floor(g() * 120), built: false });
+  const p = pos(L(3000, 186), ls, 3800, { budget: 1000 }), o = E.plan(p, { slots: 4, avoidLeftovers: true, probe: 60, runs: 150, finalRuns: 600 });
+  ok('a far goal: no incubator is left empty while useful pairs are ready', o.outlook.breeds > 100 && o.batch.length === 4 && legal(p, o.batch), [o.outlook.breeds, o.batch]); }
+
 // ---------- random boxes: every suggestion is allowed ----------
 E.setRules(null, { cap: 5000 }); let bad = null;
 for (let k = 0; k < 25 && !bad; k++) { const g = E.makeRng(100 + k), ls = []; for (let i = 0; i < 12; i++) ls.push({ id: 'p' + i, q: 1600 + Math.floor(g() * 1200), iv: 60 + Math.floor(g() * 110), built: g() < .5 });
@@ -92,6 +98,13 @@ const g = E.goals(big, { runs: 300 });
 ok('goals: the chance goes down as the target goes up; the recommended one is the highest with 80% or more', g.table.length >= 5 && g.table.every((x, i) => !i || x.p <= g.table[i - 1].p + .06) && g.recommended === Math.max(...g.table.filter(x => x.p >= .8).map(x => x.target)) && g.recommended >= 4000, [g.recommended, g.table.map(x => [x.target, x.p])]);
 { const few = t => pos(L(2570, 161), [[2410, 154], [2340, 141], [2330, 132], [2380, 120]].map(([q, iv]) => Object.assign(L(q, iv), { built: false })), t), G = E.goals(few(3000), {}), H = E.goals(few(3200), {}), one = E.goals(few(3000), { only: 3000 }).table[0], ex = E.solveExact(few(3000), 300000).p;
   ok('a small box of caught ones (a shiny project): the chance is the best play\u2019s (it said 67% instead of 87%), and the same whatever goal is chosen', near(G.table.find(x => x.target === 3000).p, ex, .03) && ex > .8 && JSON.stringify(G) === JSON.stringify(H) && one.p === G.table.find(x => x.target === 3000).p, [ex, one.p, G, H]); }
+
+// The chance follows the plan (2026-12-26): a box like a real one, 17 bred foods and 3 caught. For 4.00 the simulated player alone said 21%; played to the end with the app's steps, about half of the projects got there
+{ const F = '3.12/121 3.08/135 3.01/115 3.00/145 2.97/131 2.97/126 2.92/104 2.87/129 2.61/104 2.60/128 2.54/119 2.53/116 2.34/102 2.28/122 2.28/93 2.26/143 2.22/133 1.59/138 1.59/146 1.59/150'.split(' '), box = t => pos(L(3160, 189), F.map((s, i) => ({ id: s, q: Math.round(s.split('/')[0] * 1000), iv: +s.split('/')[1], built: i < 17 })), t);
+  const T = E.goals(box(3600), { slots: 3, step: 200 }).table, at = t => T.find(x => x.target === t), one = E.goals(box(4000), { slots: 3, only: 4000 }).table[0], alone = E.simulate(box(4000), [], 1200, 5).p;
+  ok('a hard goal: its chance counts the steps the plan gives, not the simulated player alone', alone < .27 && at(4000).p > alone + .08 && at(4000).p < .55, [alone, T.map(x => [x.target, x.p])]);
+  ok('...and it is the same number whether the goal is chosen or not', JSON.stringify(one) === JSON.stringify(at(4000)), [one, at(4000)]);
+  ok('...a goal that is nearly sure or out of reach stays quick and as it was', at(3400).p >= .95 && at(3400).p === E.simulate(box(3400), [], 1200, 5).p, at(3400)); }
 
 // ---------- the rules come from the game's data ----------
 E.setRules({ qualityCap: 6, maxQualityDiff: .25, incubateMs: 4 * 3600e3, normalDelta: { min: .06, max: .1 }, doubledDelta: { min: .1, max: .2 }, adupokeDelta: { min: .05, max: .3 } });

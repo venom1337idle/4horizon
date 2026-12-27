@@ -415,13 +415,16 @@ function plan(pos, opt) {
       pick = must ? near[0] || null : tries.find(c => c.s <= S(current) + room(c)) || tries.find(c => longer(c.r, current) <= NEED) || null;
     } else {
       // a far goal hides the difference in luck: each pair and waiting are played many more times. A wrong pair (a food whose IV was needed for something else) can cost many points of chance
-      const sure = moves => simulate(pos, moves, SURE, opt.seed + 2e6);
-      if (!waited) waited = sure(batch); at(0.5); let best = null;
+      const sure = (moves, own) => simulate(pos, moves, SURE, opt.seed + 2e6 + (own || 0));
+      if (!waited) waited = sure(batch); at(0.5); let best = null; const good = () => best && (must || S(best.r) <= S(waited) + 2 * Math.hypot(best.r.se, waited.se));
       for (let i = 0; i < tries.length && !pick; i++) {
         const c = tries[i]; c.r = sure(batch.concat(c.m)); at(0.5 + 0.5 * (i + 1) / tries.length); if (!best || S(c.r) < S(best.r)) best = c;
         if (S(c.r) <= S(waited) + (kept(c.m) ? 2 : 0.5) * Math.hypot(c.r.se, waited.se)) pick = c;          // (a step already on the screen stays unless it is clearly worse)
       }
-      if (!pick && best && (must || S(best.r) <= S(waited) + 2 * Math.hypot(best.r.se, waited.se))) pick = best;
+      if (!pick && good()) pick = best;
+      // Before an incubator stays empty, waiting is measured anew, with other luck (2026-12-26). Until here it is the result of the step before, the luckiest of several: beside it pairs that were level
+      // looked 7 to 13 breedings worse. (Only here: measured anew for every incubator, many more steps changed and 40 far projects took 5% more breedings. Perhaps luck, but nothing was gained)
+      if (!pick && batch.length) { waited = sure(batch, 1e6); if (good()) pick = best; }
     }
     // a step already on the screen stays unless it is clearly worse than the best one now (another run of luck must not change the plan under the player)
     if (!far && keeps.length && !(pick && kept(pick.m))) { const k = fin.find(c => kept(c.m)); if (k && (!pick || k.s <= pick.s + 2 * Math.hypot(k.r.se, pick.r.se)) && (must || k.s <= S(current) + 2 * Math.hypot(k.r.se, current.se))) pick = k; }
@@ -429,9 +432,8 @@ function plan(pos, opt) {
     // The first incubator is for the pair that takes the project further. Near goals: they compete for the others. Far goals (each one played many more times): only before an incubator would stay empty.
     // A step already on the screen stays.
     if (!pick ? true : !far && batch.length && !kept(pick.m)) {
-      const tried = new Set(fin.map(c => c.m.a + '|' + c.m.b + c.m.option)), runs = far ? SURE : many, luckOf = opt.seed + (far ? 2e6 : 3e6), S0 = far && waited ? waited : simulate(pos, batch, runs, luckOf), isFree = x => !used.has(x.id);
-      // (S0: waiting, measured anew with the same luck as the pairs. The result of the step before was the luckiest of many: beside it every pair looked worse)
-      if (far) waited = S0;
+      const tried = new Set(fin.map(c => c.m.a + '|' + c.m.b + c.m.option)), runs = far ? SURE : many, luckOf = opt.seed + (far ? 2e6 : 3e6), S0 = far ? waited : simulate(pos, batch, runs, luckOf), isFree = x => !used.has(x.id);
+      // (S0: waiting, measured anew. The result of the step before was the luckiest of many: beside it every pair looked worse)
       let low = lowPairs(pos, isFree, far ? 4 : pick ? 6 : 12); if (!pick) low = low.concat(rawPairs(pos.lines.filter(x => !x.built && !x.wait && isFree(x)), pos.gap, 2));          // (two caught ones: only before it would stay empty)
       // few Adupokes: the same pair without them too, or a low food would use up what a good one needs
       low = low.flatMap(m => (byId(m.a).q < pos.adFrom ? ['D'] : left.ad < 60 ? ['DA', 'D'] : ['DA']).map(option => ({ a: m.a, b: m.b, option }))).filter(m => can(left, m.option) && !tried.has(m.a + '|' + m.b + m.option));
@@ -476,17 +478,21 @@ function bands(pos, move) {
 // ---------- 9. goals ----------
 // The ONE place the chances on the screen come from: a goal has the same numbers whether it is the chosen one or a row of the table.
 // recommended: the highest goal with a good chance (minChance) with the food there is. only: just this goal (one that is not a step of the table).
+// The simulated player alone plays worse than the plan: on a hard goal it said 21% where the plan's steps reach it about half of the time. So each goal that is neither nearly sure nor out of reach gets a quick
+// plan of its own (slots: the incubators), whose steps are played first (2026-12-26). Every goal the same way, never only the chosen one: that would give it two chances again. A far goal keeps the player alone.
+const QUICK = { probe: 40, runs: 120, finalRuns: 500, exactLines: 4, seed: 1, avoidLeftovers: true };
 function goals(pos, opt) {
-  opt = Object.assign({ step: 100, runs: 1200, seed: 5, minChance: 0.8, only: null, onProgress: null }, opt);
+  opt = Object.assign({ step: 100, runs: 1200, seed: 5, minChance: 0.8, only: null, slots: 1, onProgress: null }, opt);
   if (!pos.lines.length) return { table: [], recommended: null };
-  const raw = rawIndex(pos.lines), row = t => {
+  const raw = rawIndex(pos.lines), row = (t, tell) => {
     const P = Object.assign({ budget: 300 }, pos, { target: t, raw }); P.book = solver(P, 60000); const load = loadOf(P, opt.seed); P.adFrom = adupokesFrom(P, Math.max(100, Math.round(300 * load)), opt.seed);
-    const r = simulate(P, [], Math.min(opt.runs, Math.max(300, Math.round(opt.runs * load))), opt.seed);
+    const play = steps => simulate(P, steps, Math.min(opt.runs, Math.max(300, Math.round(opt.runs * load))), opt.seed); let r = play([]);
+    if (load === 1 && r.p >= 0.02 && r.p < 0.95) { const s = plan(Object.assign({}, pos, { target: t }), Object.assign({ slots: opt.slots, onProgress: tell }, QUICK)).batch, x = s.length ? play(s) : r; if (x.p > r.p) r = x; }
     return { target: t, p: r.p, breeds: r.breeds, n50: r.n50, n90: r.n90, ad: r.ad, units: r.units, outOfStones: r.outOfStones, outOfAdupokes: r.outOfAdupokes };
   };
-  if (opt.only) return { table: [row(opt.only)], recommended: null };
-  const out = [], from = Math.ceil((pos.main.q + 1) / opt.step) * opt.step;
-  for (let t = from; t <= RULES.cap; t += opt.step) { const r = row(t); out.push(r); if (opt.onProgress) opt.onProgress((t - from + opt.step) / (RULES.cap - from + opt.step)); if (r.p < 0.02) break; }
+  if (opt.only) return { table: [row(opt.only, opt.onProgress)], recommended: null };
+  const out = [], from = Math.ceil((pos.main.q + 1) / opt.step) * opt.step, tell = (t, f) => { if (opt.onProgress) opt.onProgress((t - from + f * opt.step) / (RULES.cap - from + opt.step)); };
+  for (let t = from; t <= RULES.cap; t += opt.step) { const r = row(t, f => tell(t, f)); out.push(r); tell(t, 1); if (r.p < 0.02) break; }
   const top = () => out.filter(g => g.p >= opt.minChance).reduce((m, g) => Math.max(m, g.target), 0);
   // (steps of 0.20: the 0.10 above the best one is looked at too)
   if (opt.step > 100) { const t = (top() || from - opt.step) + 100; if (t > pos.main.q && t <= RULES.cap && !out.some(g => g.target === t)) { out.push(row(t)); out.sort((a, b) => a.target - b.target); } }
