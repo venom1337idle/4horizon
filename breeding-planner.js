@@ -188,6 +188,9 @@ function adopt(me, p, x) {
   me.waiting = live.length - ready.length || (me.why === 'wait-egg' ? 1 : 0);
   me.frozen = assign(ready.slice(0, Math.max(1, b.slots)), b, x.box, p.all).map(s => { const A = byId[s.a], C = byId[s.b], D = E.dominant(A, C); return { a: keep(D), b: keep(D === A ? C : A), o: s.option, to: s.to }; });
   me.leave = Math.max(0, b.slots - me.frozen.length);          // (incubators left empty on purpose)
+  // The order on the screen (owner, 2026-12-27): the main line's breeding first, then account by account as in Saved accounts (the account where it is bred). It is set once: a trade does not make the steps jump.
+  // frozen itself keeps the order of the plan, the most useful pair first: that one gets a free incubator and the items of the family deposit before the others
+  follow(me, p, x); const place = s => (s.a.main || s.b.main ? 0 : s.to || 99); me.frozen.slice().sort((s, z) => place(s) - place(z)).forEach((s, i) => { s.show = i; });
   plans[p.id] = me;
 }
 // where each step of the plan is now: 'done' (the breeding of those two started), 'lost' (one was used in another breeding), 'missing' (one is on no account: in the middle of a trade, sold or released) or
@@ -335,7 +338,7 @@ function view(pid, opt) {
   open.forEach(z => { z.la = lineOf(z.A); z.lc = lineOf(z.C); });
   const drink = potions(open.map(z => ({ a: z.la.id, b: z.lc.id, option: z.s.o, to: z.s.to })), { pos: Object.assign({}, b.pos, { lines: open.flatMap(z => [z.la, z.lc]).filter(l => l !== b.pos.main) }) }, x.box, p.all); out.mochila = mochila(p, x);
   const lack = B.short(open.map(z => ({ option: z.s.o, at: z.at, types: typesOf(chain(z.A.speciesId, z.C.speciesId) ? z.C.speciesId : z.A.speciesId) })), typesOf(p.sid), b.shiny, G, x.box.stock, p.all ? x.box.depot : null);
-  open.forEach((z, i) => { z.potions = drink[i]; z.lack = lack[i]; });
+  open.forEach((z, i) => { z.potions = drink[i]; z.lack = lack[i]; }); L.sort((y, z) => y.s.show - z.s.show);
   out.waiting = J.waiting || 0; out.leave = J.leave || 0; out.reached = !x.inEgg && b.pos.main.q >= p.tq; out.changed = plan && plan.frozen ? changed(plan, p, x, L) : null;
   out.steps = plan && plan.frozen ? L.map(z => {
     const s = z.s, o = z.h && z.h.o || s.o, d = E.describe(s.a, s.b, o), pot = z.potions || (z.h ? ['strength', 'quality'].filter(k => z.h[k]).map(k => ({ id: k, from: null })) : []), qp = pot.some(y => y.id === 'quality');
