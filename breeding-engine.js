@@ -372,8 +372,8 @@ const SURE = 4000;
 const longer = (x, from) => { const dp = 400 * (from.p - x.p); return (Math.abs(dp) <= 2 * Math.hypot(x.se, from.se) ? 0 : dp) + x.breeds - from.breeds; };
 const NEED = 0.5, NEED_LOW = 0.85;          // up to here an incubator is better used than empty (played to the end, 3.60 with 6 incubators: 9 breedings in 3-4 turns; the version before bred 30 in 10). A low pair costs little: more is allowed
 function plan(pos, opt) {
-  // a line with wait: true is still in its egg: it counts for the chances, but no step uses it yet. opt.keep: the steps shown before [{ a, b, option }]: they stay when they are as good
-  opt = Object.assign({ slots: 1, keep: [], avoidLeftovers: false, probe: 300, runs: 1500, finalRuns: 6000, seed: 1, exactLines: 5, onProgress: null }, opt);
+  // a line with wait: true is still in its egg: it counts for the chances, but no step uses it yet. opt.keep: the steps shown before [{ a, b, option }]: they stay when they are as good (hold: nothing hatched since they were worked out)
+  opt = Object.assign({ slots: 1, keep: [], hold: false, avoidLeftovers: false, probe: 300, runs: 1500, finalRuns: 6000, seed: 1, exactLines: 5, onProgress: null }, opt);
   pos = Object.assign({ budget: 300 }, pos, { avoidLeftovers: !!opt.avoidLeftovers });
   const tell = x => { if (opt.onProgress) opt.onProgress(Math.min(1, x)); };
   if (!pos.lines.length || pos.main.q >= pos.target || stockOf(pos).units < 1) return { method: 'none', outlook: null, batch: [], why: pos.main.q >= pos.target ? 'reached' : !pos.lines.length ? 'no-food' : 'no-stones' };
@@ -393,6 +393,12 @@ function plan(pos, opt) {
   opt.keep.forEach(k => { const a = byId(k.a), b = byId(k.b); if (a && b && a !== b && RULES.options[k.option] && gapOk(a, b, pos.gap) && !cand.some(m => same(m, k))) cand.push({ a: k.a, b: k.b, option: k.option }); });
   cand = cand.filter(m => !byId(m.a).wait && !byId(m.b).wait);
   let current = base, waited = null;
+  // opt.hold (owner, 2026-12-28): nothing hatched since the steps on the screen were worked out, so they stay, and only the incubators that are left get new ones. Worked out again, many of them were swapped for
+  // others that were only as good (1 in 10 on a far goal, 1 in 2 on a near one), and the trades and moves already made were for nothing. After a hatch the box is another one: they stay only when they are as good
+  if (opt.hold) {
+    for (const k of opt.keep) { const m = batch.length < opt.slots && cand.find(x => same(x, k)); if (!m || used.has(m.a) || used.has(m.b) || !can(left, m.option)) continue; batch.push(m); used.add(m.a); used.add(m.b); left.ad -= RULES.options[m.option].ad; left.units -= RULES.options[m.option].units; }
+    if (batch.length) current = simulate(pos, batch, opt.finalRuns, opt.seed + 1e6);
+  }
   while (batch.length < opt.slots) {
     let free = cand.filter(m => !used.has(m.a) && !used.has(m.b) && can(left, m.option)); const keeps = free.filter(kept), many = !far && batch.length ? Math.max(700, Math.round(opt.finalRuns / 2)) : opt.finalRuns;          // (many: the steps after the first are measured with half the runs: a plan for six incubators must not take three times as long)
     const at = f => tell(0.1 + 0.9 * (batch.length + f) / opt.slots);

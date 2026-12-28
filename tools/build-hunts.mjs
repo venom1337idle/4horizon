@@ -158,11 +158,12 @@ if (!cfg.breeding || !cfg.evolution || !cfg.evolution.typeStones) throw new Erro
 const stoneNames = {}; for (const id of new Set(Object.values(cfg.evolution.typeStones))) stoneNames[id] = (G.I.find(x => x.id === id) || {}).name || id;
 const breeding = Object.assign({}, cfg.breeding, { typeStones: cfg.evolution.typeStones, stoneNames, ditto: (cfg.ditto || {}).speciesId });
 
-const wanted = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball', 'christmas-ball'];
+const wanted = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball', 'christmas-ball', 'golden-ball'];
 const balls = G.I.filter(x => wanted.includes(x.id)).map(x => ({
   id: x.id, name: x.name, captureValue: x.captureValue,
   price: x.buyPrice || 0, diamonds: x.id === 'luxury-ball', catchRate: x.catchRate || 1,
-  ...(x.id === 'christmas-ball' ? { unsold: true } : {})          // lang-86: the Bola de Natal: no price in $ (event, packs, players' market): $0 of gold
+  ...(x.id === 'christmas-ball' ? { unsold: true } : {}),          // lang-86: the Bola de Natal: no price in $ (event, packs, players' market): $0 of gold
+  ...(x.id === 'golden-ball' ? { endless: true } : {})          // the Golden Ball: unlimited while it is active (10 or 15 days): $0 of gold
 }));
 
 writeFileSync('hunt-data.js', 'window.HUNT_DATA = ' + JSON.stringify({

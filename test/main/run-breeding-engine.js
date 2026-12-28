@@ -72,6 +72,8 @@ ok('"if it lands between X and Y, do Z": the bands cover every result once, with
   ok('the partner is a cheap one: never a good food where a cheaper one, still free, gives the same child (2.76 with 2.61, not with 2.77)', W.every(w => w <= 60) && E.waste(by('2.76/121'), by('2.77/90'), P.lines, 200, () => true) > 100, [o.batch, W]);
   // pressed again with other luck: the steps on the screen stay
   const k = m => [m.a, m.b].sort().join('+') + m.option, again = new Set(go(null, { seed: 9, keep: o.batch }).batch.map(k)); ok('Calculate again, other luck: the steps on the screen stay (3 of 6 changed)', o.batch.filter(m => !again.has(k(m))).length <= 1, [o.batch, [...again]]);
+  // ...and all of them while nothing hatched since (owner, 2026-12-28)
+  const held = go(null, { seed: 9, keep: o.batch, hold: true }).batch; ok('...all of them, in the same order, while nothing hatched since', held.length >= o.batch.length && o.batch.every((m, i) => k(m) === k(held[i])) && legal(P, held), [o.batch, held]);
   // an easy goal: nothing is bred only to fill an incubator or to have fewer leftovers
   const easy = go({ target: 3500 }), n = b => E.simulate(Object.assign({}, P, { target: 3500, avoidLeftovers: true }), b, 1500, 77).breeds; ok('a goal that is sure anyway: no breeding for nothing (it bred 6 pairs, each one more than needed)', easy.batch.length >= 2 && n(easy.batch) < n([]) + 0.4 * easy.batch.length, [easy.batch, n(easy.batch), n([])]);
   // two bred foods whose IV is under every caught one: 1.2.1 gave no step at all here ("no pair"), with 120 foods left and a chance of about 90%. Found by test/bench/breeding.js
@@ -86,6 +88,14 @@ ok('"if it lands between X and Y, do Z": the bands cover every result once, with
   for (let i = 0; i < 220; i++) ls.push({ id: 'c' + i, q: 1550 + Math.floor(g() * 30) * 10, iv: 50 + Math.floor(g() * 120), built: false });
   const p = pos(L(3000, 186), ls, 3800, { budget: 1000 }), o = E.plan(p, { slots: 4, avoidLeftovers: true, probe: 60, runs: 150, finalRuns: 600 });
   ok('a far goal: no incubator is left empty while useful pairs are ready', o.outlook.breeds > 100 && o.batch.length === 4 && legal(p, o.batch), [o.outlook.breeds, o.batch]); }
+// Calculate pressed again before the steps are started (owner, 2026-12-28): the trades and moves already made must not be for nothing. 1.2.3 changed 3 of the 6 steps here, and 4 with other luck
+{ const g = E.makeRng(12), ls = []; for (let i = 0; i < 8; i++) ls.push({ id: 'b' + i, q: 1900 + Math.floor(g() * 60) * 10, iv: 80 + Math.floor(g() * 70), built: true });
+  for (let i = 0; i < 220; i++) ls.push({ id: 'c' + i, q: 1550 + Math.floor(g() * 30) * 10, iv: 50 + Math.floor(g() * 120), built: false });
+  const p = pos(L(3000, 186), ls, 3800, { budget: 1000 }), go = x => E.plan(Object.assign({}, p), Object.assign({ slots: 6, avoidLeftovers: true, probe: 60, runs: 150, finalRuns: 600 }, x)), k = m => [m.a, m.b].sort().join('+') + m.option;
+  const o = go(), gone = seed => { const x = new Set(go({ keep: o.batch, hold: true, seed }).batch.map(k)); return o.batch.filter(m => !x.has(k(m))).length; }, n = [gone(1), gone(9)];
+  ok('a far goal, Calculate again: the steps on the screen stay', o.outlook.breeds > 100 && o.batch.length === 6 && n[0] === 0 && n[1] === 0, [n, o.batch]);
+  const used = new Set(o.batch.slice(0, 4).flatMap(m => [m.a, m.b])), q = Object.assign({}, p, { lines: ls.filter(x => !used.has(x.id)) }), two = E.plan(q, { slots: 4, keep: o.batch, hold: true, avoidLeftovers: true, probe: 60, runs: 150, finalRuns: 600 }).batch;
+  ok('...also when only some were started: the ones not started yet stay, and the free incubators get new ones', o.batch.slice(4).every(m => two.some(x => k(x) === k(m))) && two.length === 4 && legal(q, two), [o.batch, two]); }
 
 // ---------- random boxes: every suggestion is allowed ----------
 E.setRules(null, { cap: 5000 }); let bad = null;

@@ -106,7 +106,13 @@ const done = async (id, auto) => { const was = P.ask('view', { id }); if (!auto 
     ok('the steps: the main line\u2019s breeding first, whatever its account; then account by account; the plan\u2019s own order is another one', to(v.steps) === 'main@3 1 2' && plan !== to(v.steps) && plan.split(' ').sort().join() === to(v.steps).split(' ').sort().join(), [plan, v.steps]);
     ok('...the numbers in the list are those of the steps', v.list.filter(m => m.step).length === 6 && v.list.filter(m => m.step).every(m => { const s = v.steps[m.step - 1]; return [s.a, s.b].some(y => y.q === m.q && y.iv === m.iv); }), v.list);
     const t = v.steps[2], id = ['o3', 'o4', 'o5', 'o6'].find(k => own[2].find(m => m.id === k).quality * 1000 === t.b.q), moved = own[2].find(m => m.id === id); own[2] = own[2].filter(m => m !== moved); own[1] = own[1].concat(moved); login(2); login(1); v = P.ask('view', { id: c });
-    ok('...a trade does not make them jump', !!moved && v.steps.map(s => s.a.q + '+' + s.b.q).join() === key && v.steps[2].b.account === 1, [id, key, v.steps]); }
+    ok('...a trade does not make them jump', !!moved && v.steps.map(s => s.a.q + '+' + s.b.q).join() === key && v.steps[2].b.account === 1, [id, key, v.steps]);
+    // Calculate again (owner, 2026-12-28): the engine is told to hold on to the steps on the screen while nothing hatched since, so that a trade already made is not for nothing
+    const W = require('./breeding-worker'), real = W.run, told = []; W.run = (j, f) => { if (j.kind === 'plan') told.push([j.opt.hold ? 'hold' : 'free', j.opt.keep.length, j.opt.slots].join()); return real(j, f); }, now = x => x.steps.map(s => s.a.q + '+' + s.b.q).join(); let same = '';
+    try { v = await done(c); same = now(v); own[1] = own[1].filter(m => m !== moved); login(1); await done(c); own[1] = own[1].concat(moved, mon('o8', 2.1, 85)); login(1); await done(c); } finally { W.run = real; }
+    ok('Calculate again after a trade, nothing new: exactly the same plan, and the incubators it left empty stay empty', told[0] === 'hold,3,3' && same === key, [told, key, same]);
+    ok('...one of a step on no account (in the middle of a trade): the other steps stay, the incubators are filled again', told[1] === 'hold,2,6', told);
+    ok('...a new bred food: the steps stay only when they are still as good', told.length === 3 && /^free,\d,6$/.test(told[2]), told); }
   world(700); const big = P.ask('add', { main: 'm' }), t0 = Date.now(); P.ask('view', { id: big }); const blocked = Date.now() - t0; v = await done(big);
   ok('730 Pok\u00e9mon: the app itself waits less than 150 ms, the plan comes from its own thread', blocked < 150 && v.steps.length > 0 && !v.failed, [blocked, Date.now() - t0]);
   P.ask('set', { id: big, change: { tq: 4200 } }); v = await done(big); ok('a far goal: the food is the limit, not 300 breedings', v.outlook.n90 > 300 && v.outlook.n90 <= v.food + 30, v.outlook);

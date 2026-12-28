@@ -180,7 +180,14 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   await p.evaluate(() => HUNT_DATA.balls.push({ id: 'christmas-ball', name: 'Bola de Natal', captureValue: 350, price: 0, diamonds: false, catchRate: 3.5, unsold: true }));
   await p.s(2, { autoBall: 'christmas-ball' }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); gv = await gl();
   ok('auto-catch on the Bola de Natal: the picker is on it, "not sold for $"', gv.ball === 'christmas-ball' && gv.balls.indexOf('Bola de Natal (not sold for $)') >= 0, gv);
-  await p.evaluate(() => { HUNT_DATA.balls.pop(); }); await p.s(2, { autoBall: 'great-ball' }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]');
+  await p.evaluate(() => { HUNT_DATA.balls.pop(); });
+  // the Golden Ball (owner, 2026-12-28): an account that throws it starts on it, with "∞" as in the game; the others always have it in the list, on their own ball
+  await p.evaluate(() => HUNT_DATA.balls.push({ id: 'golden-ball', name: 'Golden Ball', captureValue: 300, price: 0, diamonds: false, catchRate: 3, endless: true }));
+  await p.s(2, { autoBall: 'golden-ball' }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); gv = await gl();
+  ok('auto-catch on the Golden Ball: the picker is on it, "Golden Ball (\u221e)", and the gold counts it as $0', gv.ball === 'golden-ball' && gv.balls.indexOf('Golden Ball (\u221e)') >= 0 && await p.evaluate(() => /Golden Ball: \$0 each/.test(document.getElementById('levelBox').innerHTML)), gv);
+  await p.s(2, { autoBall: 'great-ball' }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); gv = await gl();
+  ok('...an account without it: on its own ball, the Golden Ball still in the list', gv.ball === 'great-ball' && gv.balls.indexOf('Golden Ball (\u221e)') >= 0, gv);
+  await p.evaluate(() => { HUNT_DATA.balls.pop(); }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]');
   await setIn(p, '#lvBall', 'luxury-ball', 'change'); gv = await gl(); v = await look(p);
   ok('...another ball picked: kept while the box is open on this account (the choice of Gold is kept for good)', gv.ball === 'luxury-ball' && await p.evaluate(() => localStorage.getItem('hg.lvGoal')) === '"gold"', gv);
   await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); gv = await gl();

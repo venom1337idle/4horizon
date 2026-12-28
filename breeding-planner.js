@@ -168,10 +168,12 @@ function start(p, x, auto) {
   me.cancel = () => { me.stop = true; if (me.run) me.run.cancel(); };
   const G = game().G, b = x.b, now = {}; b.pos.lines.concat(b.pos.main).forEach(l => { now[bare(l.id)] = l.id; if (isEgg(l.id)) l.wait = true; });
   const keep = old && old.frozen && old.base.goal === me.base.goal ? old.frozen.map(s => ({ a: now[s.a.id], b: now[s.b.id], option: s.o })).filter(s => s.a && s.b) : [];          // (the steps not started yet stay when they are still as good)
+  const hold = keep.length > 0 && old.base.q === me.base.q && !me.base.kids.some(k => !old.base.kids.includes(k)) && !me.base.built.some(k => !old.base.built.includes(k));          // (nothing hatched since: the trades and moves already made for them are not for nothing)
+  const quiet = hold && (L => L.every(z => z.state === 'open' || z.state === 'done') && changed(old, p, x, L) === null)(follow(old, p, x));          // (nothing new at all: the same plan. An incubator it left empty on purpose is not filled because the button was pressed again)
   const calc = (kind, pos, opt, from, to) => { me.run = W.run({ kind, pos, opt, rules: G, rest: lightOn() }, s => { me.share = from + (to - from) * s; }); return me.run.promise; };
   const key = tableKey(p, x), known = tables.find(t => t.key === key); if (known) me.goals = known.goals;
   const quality = async () => {
-    const r = await calc('plan', b.pos, { slots: Math.max(1, b.slots), avoidLeftovers: p.avoid, keep, exactLines: 4 }, 0, 0.6); if (me.stop || !r) return;
+    const r = await calc('plan', b.pos, { slots: quiet ? keep.length : Math.max(1, b.slots), avoidLeftovers: p.avoid, keep, hold, exactLines: 4 }, 0, 0.6); if (me.stop || !r) return;
     me.why = r.why; me.steps = r.batch;
     const slots = Math.min(6, b.incubators);          // (the chances: the first steps of each goal. All the incubators, not only the free ones: a busy one must not lower a chance. Six at most: three, four or six first steps gave nearly the same chance, and each one takes time)
     let g = me.goals; if (!g) { g = await calc('goals', b.pos, { slots, step: E.RULES.cap - b.pos.main.q > 2000 ? 200 : 100 }, 0.6, 0.95); if (me.stop || !g) return; }
