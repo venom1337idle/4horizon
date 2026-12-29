@@ -66,10 +66,12 @@ function save() { if (!store) return; try { const f = file(); fs.writeFileSync(f
 
 // where the main line is: on an account, or typed in (account 0)
 const where = p => (p.made ? { id: p.main, made: true, account: 0, speciesId: p.made.sid, quality: p.made.q / 1000, iv: p.made.iv, shiny: p.made.shiny, level: 1, slot: null, box: true, locked: false } : roster.whereIs(p.main));
+// Two Pokémon with the same quality and the same IV are the same food (owner, 2026-12-29): the player cannot tell which of them a step means, so any of them will do
+const like = (s, m) => !!m && m.q === s.q && m.iv === s.iv && (typeof m.shiny !== 'boolean' || typeof s.shiny !== 'boolean' || m.shiny === s.shiny);
 // a typed-in main line that was bred for real: the same IV, with the food of its step (or of exactly its quality). From here on it is followed like any other, into its egg and its child
 function found(p, h) {
   if (!p.made || !h.parents || !kinOf(p).includes(h.sid)) return;
-  const st = ((plans[p.id] || {}).frozen || []).find(s => (s.a.main || s.b.main) && h.parents.some(y => y && y.id === (s.a.main ? s.b : s.a).id)), food = st && (st.a.main ? st.b : st.a).id;
+  const eaten = s => { const f = s.a.main ? s.b : s.a; return h.parents.find(y => y && y.id === f.id) || h.parents.find(y => like(f, y)); }, st = ((plans[p.id] || {}).frozen || []).find(s => (s.a.main || s.b.main) && eaten(s)), food = st && eaten(st).id;
   const real = h.parents.find(y => y && y.id !== food && y.iv === p.made.iv && (y.shiny === null || y.shiny === p.made.shiny) && (food || y.q === p.made.q)); if (!real) return;
   if (st) (st.a.main ? st.a : st.b).id = real.id;
   p.main = real.id; p.made = null;
@@ -189,11 +191,25 @@ function adopt(me, p, x) {
   const keep = l => ({ id: bare(l.id), q: l.q, iv: l.iv, account: l.account, shiny: b.shiny, built: l.built, main: l === b.pos.main, sid: l.sid });
   me.waiting = live.length - ready.length || (me.why === 'wait-egg' ? 1 : 0);
   me.frozen = assign(ready.slice(0, Math.max(1, b.slots)), b, x.box, p.all).map(s => { const A = byId[s.a], C = byId[s.b], D = E.dominant(A, C); return { a: keep(D), b: keep(D === A ? C : A), o: s.option, to: s.to }; });
+  me.seen = new Set(load().history.map(h => h.eggId));          // (the breedings made before this plan are none of its steps)
   me.leave = Math.max(0, b.slots - me.frozen.length);          // (incubators left empty on purpose)
   // The order on the screen (owner, 2026-12-27): the main line's breeding first, then account by account as in Saved accounts (the account where it is bred). It is set once: a trade does not make the steps jump.
   // frozen itself keeps the order of the plan, the most useful pair first: that one gets a free incubator and the items of the family deposit before the others
   follow(me, p, x); const place = s => (s.a.main || s.b.main ? 0 : s.to || 99); me.frozen.slice().sort((s, z) => place(s) - place(z)).forEach((s, i) => { s.show = i; });
   plans[p.id] = me;
+}
+// The steps of a plan with the ones that are just like theirs: a step whose pair was bred with one like it is done; one that is gone, or has more left to do before it can be bred, gives its place to a free one like it.
+// Two steps can trade places in this way, so that none is lost while there are enough of them. The main line is always itself.
+function twins(plan, p, x, mons) {
+  const S = plan.frozen, all = S.flatMap(s => [s.a, s.b]), K = kinOf(p), H = load().history.filter(h => K.includes(h.sid) && h.parents && h.parents.every(Boolean) && !(plan.seen && plan.seen.has(h.eggId))), give = (y, id) => { if (y.id === id) return; const o = all.find(z => z.id === id); if (o) o.id = y.id; y.id = id; };
+  const done = s => H.some(h => [s.a, s.b].every(y => h.parents.some(q => q.id === y.id))), is = (y, m) => y.id === m.id || (!y.main && like(y, m));
+  H.forEach(h => { const [u, w] = h.parents; if (S.some(s => [s.a, s.b].every(y => y.id === u.id || y.id === w.id))) return;
+    const k = S.filter(s => !done(s)).flatMap(s => [[s.a, u, s.b, w], [s.a, w, s.b, u]]).filter(z => is(z[0], z[1]) && is(z[2], z[3])).map(z => ({ z, n: (z[0].id === z[1].id) + (z[2].id === z[3].id) })).sort((a, c) => c.n - a.n)[0]; if (k) { give(k.z[0], k.z[1].id); give(k.z[2], k.z[3].id); } });
+  const eaten = new Set(H.flatMap(h => h.parents.map(q => q.id)));
+  S.filter(s => !done(s)).forEach(s => [[s.a, s.b], [s.b, s.a]].forEach(([y, other]) => {
+    if (y.main) return; const o = mons[other.id], at = s.to === null ? o && o.account : s.to;
+    const work = m => (!m || eaten.has(String(m.id)) ? 99 : (at !== undefined && m.account !== at ? 10 : 0) + (o && o.speciesId !== m.speciesId ? 1 : 0) + B.needs({ a: 'a' }, { meta: { a: m } }, x.box).length), now = work(mons[y.id]); if (!now) return;
+    const t = x.b.pos.lines.filter(l => like(y, l) && !isEgg(l.id) && l.built === y.built && l.sid === y.sid && !all.some(z => z.id === bare(l.id))).map(l => ({ id: bare(l.id), n: work(mons[bare(l.id)]) })).sort((a, c) => a.n - c.n)[0]; if (t && t.n < now) give(y, t.id); }));
 }
 // where each step of the plan is now: 'done' (the breeding of those two started), 'lost' (one was used in another breeding), 'missing' (one is on no account: in the middle of a trade, sold or released) or
 // 'open', with its two Pokémon (A, C), the account it goes to and whether that one has an incubator for it. Only read, nothing is worked out.
@@ -201,6 +217,7 @@ const ORDER = ['depot', 'evolve', 'not-active', 'leave-team', 'unlock', 'trade',
 function follow(plan, p, x) {
   const H = load().history, mons = {}, left = {}, inc = x.box.incubators; x.box.pokemon.forEach(m => { mons[String(m.id)] = m; });
   const accs = p.all ? Object.keys(inc).map(Number) : [x.b.pos.main.account]; accs.forEach(n => { left[n] = inc[n] && num(inc[n].slots) ? Math.max(0, inc[n].slots - (inc[n].used || 0)) : 0; });
+  twins(plan, p, x, mons);
   const L = plan.frozen.map(s => {
     const ids = [s.a.id, s.b.id], used = H.filter(h => h.parents && h.parents.some(y => y && ids.includes(y.id))), both = used.find(h => ids.every(k => h.parents.some(y => y && y.id === k))), z = { s, slot: false, A: mons[s.a.id], C: mons[s.b.id] };
     if (both) return Object.assign(z, { state: 'done', h: both });
