@@ -29,6 +29,7 @@ const ENGAGE_MAX_MS = 15000, SAMPLES = 400;
 const BREEDS_KEPT = 60;              // lang-86: the latest breedings of an account (its parents, options, egg and child), for the Breeding planner
 const state = a => accounts[a] || (accounts[a] = { mons: {}, activeId: null, readyAt: 0, kill: null, killAt: 0, killShape: null, kills: 0, dexShape: null, dex: {}, bestiary: {}, gym: {}, session: null, party: 1,
   breeds: [], eggs: [], breedSlots: null, stock: null, removed: 0, qualityDecimals: 0,          // (lang-86: breeding)
+  safari: {}, safariSeen: false, safariListed: 0, safariLeft: 0, safariBack: 0,          // (the Pokémon training in the Safari, by id; seen: that list came since the login; the three counts are for the Diagnostics report)
   slots: {}, fights: [], lastOwnKill: 0, lastOwnHit: null, hitShape: null });
 
 // every record that looks like a Pokémon (an id, a speciesId and a teamSlot field) anywhere inside a message
@@ -107,6 +108,18 @@ function stockOf(items) {
   if (!items || typeof items !== 'object') return undefined;
   const o = {}; Object.keys(items).forEach(id => { const n = Number(items[id]); if (BREED_ITEM.test(id) && isFinite(n) && n > 0) o[id] = Math.floor(n); }); return o;
 }
+// the Pokémon that are in the Safari (owner, 2026-12-28: the main line of a Breeding project may train there). The game leaves them out of the roster of the login, and sends them whole in
+// "safari" (at the login and when the Safari is used): the list of that message is the whole truth. One of them is back on the account when its "pokemon-update" comes
+function safariMessage(st, msg, t) {
+  const now = msOf(msg.now), shift = now && Math.abs(now - t) < 6 * 3600000 ? now - t : 0, was = st.safari; st.safari = {};          // (the game's clock minus the PC's, as in safari.js)
+  (Array.isArray(msg.runs) ? msg.runs : []).slice(0, 12).forEach(r => {
+    const p = r && r.pokemon; if (!p || p.id == null || num(p.speciesId) === undefined) return;
+    const id = String(p.id), from = msOf(r.startedAt), h = num(r.hours); if (!was[id] && st.mons[id]) st.safariListed++;
+    st.safari[id] = Object.assign(take({ id: id }, p), { slot: null, box: false, safari: { until: from && h > 0 ? from - shift + h * 3600000 : null } }); });
+  // one that left the list went back to its account: known there as it was until its own "pokemon-update" comes. Not for a list from before this login: the new roster is the truth then
+  if (st.safariSeen) Object.keys(was).forEach(id => { if (!st.safari[id] && !st.mons[id]) { const m = Object.assign({}, was[id]); delete m.safari; st.mons[id] = m; st.safariLeft++; } });
+  st.safariSeen = true;
+}
 // the shared deposit: its Pokémon and its items (the "items" list only: the "usableItems" are for the professions and the talents). Kept in memory, never on disk; no names are kept.
 const DEPOT = 9;                     // the number it has as an "account" for the planner (the panels are 1 to 4); a second one, of other accounts, is 10...
 const depots = {};
@@ -134,6 +147,7 @@ function startOf(st, e, t) {
 // true: the message was one of breeding's own
 function breedMessage(st, type, msg, t) {
   if (type === 'family-depot') { depotMessage(st, msg, t); return true; }
+  if (type === 'safari') { safariMessage(st, msg, t); return true; }
   if (type === 'pokemon-removed') { (Array.isArray(msg.pokemonIds) ? msg.pokemonIds : []).slice(0, 5000).forEach(id => { if (st.mons[String(id)]) { delete st.mons[String(id)]; st.removed++; } }); return true; }
   if (type === 'breeding') { if (num(msg.slots) !== undefined) st.breedSlots = msg.slots; st.eggs = (Array.isArray(msg.eggs) ? msg.eggs : []).slice(0, 12).map(eggOf).filter(Boolean); return true; }
   if (type === 'breed-slot-bought') { if (num(msg.slots) !== undefined) st.breedSlots = msg.slots; return true; }
@@ -164,7 +178,8 @@ function species(sid) {
   if (!Number.isInteger(sid) || sid <= 0) return out;
   Object.keys(accounts).forEach(n => {
     const st = accounts[n];
-    Object.keys(st.mons).forEach(k => { const m = st.mons[k]; if (m.speciesId === sid) out.pokemon.push(Object.assign({ account: Number(n), iv: ivOf(m) }, m, { growth: m.growth ? Object.assign({}, m.growth) : undefined })); });
+    const add = m => { if (m.speciesId === sid) out.pokemon.push(Object.assign({ account: Number(n), iv: ivOf(m) }, m, { growth: m.growth ? Object.assign({}, m.growth) : undefined })); };
+    Object.keys(st.mons).forEach(k => { if (!st.safari[k]) add(st.mons[k]); }); Object.keys(st.safari).forEach(k => add(st.safari[k]));
     out.active[n] = st.activeId; out.readyAt[n] = st.readyAt;
     out.breeds[n] = st.breeds.filter(b => b.speciesId === sid || (b.parents && b.parents.some(p => p && p.speciesId === sid))).map(b => JSON.parse(JSON.stringify(b)));
     out.eggs[n] = st.eggs.filter(e => e.speciesId === sid).map(e => Object.assign({}, e));
@@ -182,14 +197,14 @@ function species(sid) {
 // every species the accounts have: how many, how many in the breeding box, the best quality, the shinies (the New project list)
 function speciesList() {
   const r = {};
-  Object.keys(accounts).map(n => accounts[n].mons).concat([inDepot()]).forEach(L => {
+  Object.keys(accounts).flatMap(n => { const st = accounts[n]; return [st.mons, Object.keys(st.safari).filter(k => !st.mons[k]).map(k => st.safari[k])]; }).concat([inDepot()]).forEach(L => {
     Object.keys(L).forEach(k => { const m = L[k]; if (m.speciesId === undefined) return; const e = r[m.speciesId] || (r[m.speciesId] = { n: 0, box: 0, best: 0, shiny: 0 });
       e.n++; if (m.box) e.box++; if (m.shiny) e.shiny++; if ((m.quality || 0) > e.best) e.best = m.quality; });
   });
   return r;
 }
 // for breeding-planner.js: where a Pokémon is now, every breeding seen (with its child, once hatched), and a call when an egg is made or hatches
-function whereIs(id) { for (const n of Object.keys(accounts)) { const m = accounts[n].mons[String(id)]; if (m) return Object.assign({ account: Number(n), iv: ivOf(m) }, m); } const d = inDepot().find(m => m.id === String(id)); return d ? Object.assign({ iv: ivOf(d) }, d) : null; }
+function whereIs(id) { for (const n of Object.keys(accounts)) { const m = accounts[n].safari[String(id)] || accounts[n].mons[String(id)]; if (m) return Object.assign({ account: Number(n), iv: ivOf(m) }, m); } const d = inDepot().find(m => m.id === String(id)); return d ? Object.assign({ iv: ivOf(d) }, d) : null; }
 // the eggs in the incubators now, and the trainer on each panel (known: the game has sent that account's incubators)
 function eggsNow() { const r = {}; Object.keys(accounts).forEach(n => { const st = accounts[n]; r[n] = { known: st.breedSlots !== null, char: st.charId === undefined ? null : st.charId, ids: st.eggs.map(e => e.id) }; }); return r; }
 function breeds() { const out = []; Object.keys(accounts).forEach(n => accounts[n].breeds.forEach(b => { const c = b.childId ? accounts[n].mons[b.childId] : null; out.push({ account: Number(n), b, child: c ? Object.assign({ iv: ivOf(c) }, c) : null }); })); return out; }
@@ -198,7 +213,7 @@ let breedCall = null;
 function breedInfo(st, list) {
   const S = st.stock;
   return { box: list.filter(m => m.box).length, boxKnown: list.some(m => m.box !== undefined), locked: list.filter(m => m.locked).length, qualityDecimals: st.qualityDecimals, removed: st.removed,
-    slots: st.breedSlots, eggs: st.eggs.length, started: st.breeds.filter(b => b.parents).length, withEgg: st.breeds.filter(b => b.parents && b.eggId).length, hatched: st.breeds.filter(b => b.childId).length,
+    slots: st.breedSlots, eggs: st.eggs.length, started: st.breeds.filter(b => b.parents).length, withEgg: st.breeds.filter(b => b.parents && b.eggId).length, hatched: st.breeds.filter(b => b.childId).length, safari: { now: Object.keys(st.safari).length, listed: st.safariListed, left: st.safariLeft, back: st.safariBack },
     stock: S ? { adupoke: !!S.adupoke, shiny: !!S['shiny-stone'], stones: Object.keys(S).filter(k => /-stone$/.test(k) && k !== 'shiny-stone').length, potions: Object.keys(S).filter(k => /^sci-/.test(k)).length } : null };
 }
 
@@ -244,7 +259,7 @@ function saveTalents(id, T) {
 function charSeen(st, c) {
   if (!c || c.id === undefined || c.id === null) return;
   const id = String(c.id).slice(0, 40); if (id === st.charId) return;
-  if (st.charId !== undefined) { st.breeds = []; st.eggs = []; st.breedSlots = null; st.stock = null; st.depotId = undefined; st.depotSeen = undefined; }          // (lang-86: another trainer on this panel: the breeding of the one before is not theirs)
+  if (st.charId !== undefined) { st.breeds = []; st.eggs = []; st.breedSlots = null; st.stock = null; st.safari = {}; st.safariSeen = false; st.depotId = undefined; st.depotSeen = undefined; }          // (lang-86: another trainer on this panel: the breeding of the one before is not theirs)
   st.charId = id;
   if (st.talents && !st.talents.saved && st.talents.forChar === undefined) { st.talents.forChar = id; saveTalents(id, st.talents); return; }          // (read before the character was known)
   const s = savedTalents()[id];
@@ -299,6 +314,7 @@ function handle(account, type, msg, now) {
     const inTeam = p => p && (p.teamSlot !== null && p.teamSlot !== undefined || (st.activeId && String(p.id) === st.activeId));
     const keep = all.length > MAX_POKEMON ? all.filter(inTeam).concat(all.filter(p => !inTeam(p)).slice(0, MAX_POKEMON)) : all;          // (over the cap: the team and the active one first)
     for (const p of keep) if (p && p.id != null && num(p.speciesId) !== undefined) { st.mons[String(p.id)] = take({ id: String(p.id) }, p); if (st.qualityDecimals < 3) st.qualityDecimals = Math.max(st.qualityDecimals, decimalsOf(p.quality)); }
+    st.safariSeen = false; Object.keys(st.safari).forEach(k => { if (st.mons[k]) delete st.safari[k]; });          // (in the roster again: it left the Safari meanwhile)
     // the Pokédex of the account (a map of species): how many, and the KINDS of the fields of one entry, for the report (its stars give +2% XP a star on that species)
     if (msg.dex && typeof msg.dex === 'object') {
       const ks = Object.keys(msg.dex); st.dexShape = { entries: ks.length, entry: ks.length ? shapeOf(msg.dex[ks[0]], 0) : null };
@@ -312,6 +328,7 @@ function handle(account, type, msg, now) {
     if (!p || p.id == null) return;
     const id = String(p.id), m = st.mons[id];
     if (!m) Object.keys(depots).forEach(k => { delete depots[k].mons[id]; });          // (taken out of the shared deposit)
+    if (st.safari[id]) { delete st.safari[id]; st.safariBack++; }          // (out of the Safari)
     if (m) take(m, p);
     else if (num(p.speciesId) !== undefined && (Object.keys(st.mons).length < MAX_POKEMON || (p.teamSlot !== null && p.teamSlot !== undefined))) st.mons[id] = take({ id: id }, p);
   }

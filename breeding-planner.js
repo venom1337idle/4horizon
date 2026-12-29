@@ -1,7 +1,7 @@
 'use strict';
 // breeding-planner.js: the Breeding planner of the main process, between the accounts (roster.js), the calculation (breeding-box.js, breeding-engine.js through
 // breeding-worker.js) and the screen (breeding-ui.js in the dashboard, which asks with 'breeding:ask').
-//   - keeps the projects, the history of breedings and which Pokémon came from one in breeding.json (the user-data folder)
+//   - keeps the projects, the history of breedings and which Pokémon came from one in breeding.json (the user-data folder). The history has no limit: no breeding ever leaves it (owner, 2026-12-28)
 //   - follows the main line: when the egg of the main line hatches, its child is the new main line
 //   - works a plan out when the player presses Calculate (owner, 2026-12-24), and by itself only when a project has no plan yet; one at a time, and only while the screen is open
 //   - follows the steps of that plan live (where the two are, what to do next, started or not) without working anything out again
@@ -11,7 +11,7 @@ const B = require('./breeding-box'), E = require('./breeding-engine');
 let W = require('./breeding-worker'), roster = require('./roster');
 let electron = null; try { electron = require('electron'); } catch (e) { electron = null; }
 
-const MAX_PROJECTS = 30, MAX_HISTORY = 300, MAX_BRED = 5000, MAX_OFF = 5000, ROWS = 7, NEAR = 30, MIN_FOOD = 1500;          // (NEAR: two foods this close, 0.03, are about as good)
+const MAX_PROJECTS = 30, MAX_BRED = 5000, MAX_OFF = 5000, ROWS = 7, NEAR = 30, MIN_FOOD = 1500;          // (NEAR: two foods this close, 0.03, are about as good)
 const isInt = Number.isInteger, num = v => typeof v === 'number' && isFinite(v), T = B.cut, cut = n => (num(n) ? T(n / 1000) : n);          // (qualities in thousandths, cut to 2 decimals like the game; cut: one saved with 3)
 
 // ---------- the game data (hunt-data.js): the names and types of the species and the breeding rules ----------
@@ -59,7 +59,7 @@ function load() {
   if (held) { if (!tried) console.log('[breeding] not read: ' + (held.code || held.message)); tried = true; return { projects: [], cur: null, history: [], bred: [], depot: null, held: true }; }
   tried = false; o = o || {};
   store = { projects: (Array.isArray(o.projects) ? o.projects : []).map(cleanProject).filter(Boolean).slice(0, MAX_PROJECTS), cur: typeof o.cur === 'string' ? o.cur : null,
-    history: (Array.isArray(o.history) ? o.history : []).filter(h => h && typeof h === 'object' && h.eggId != null && isInt(h.sid)).slice(-MAX_HISTORY), bred: (Array.isArray(o.bred) ? o.bred : []).map(String).slice(-MAX_BRED), depot: typeof o.depot === 'boolean' ? o.depot : null };          // (depot: does the player have a Depósito família, as the game said the last time; null: not known yet)
+    history: (Array.isArray(o.history) ? o.history : []).filter(h => h && typeof h === 'object' && h.eggId != null && isInt(h.sid)), bred: (Array.isArray(o.bred) ? o.bred : []).map(String).slice(-MAX_BRED), depot: typeof o.depot === 'boolean' ? o.depot : null };          // (depot: does the player have a Depósito família, as the game said the last time; null: not known yet)
   return store;
 }
 function save() { if (!store) return; try { const f = file(); fs.writeFileSync(f + '.tmp', JSON.stringify(store)); fs.renameSync(f + '.tmp', f); } catch (e) { console.log('[breeding] not saved: ' + e.message); } }
@@ -95,7 +95,7 @@ function collect() {
   S.history.forEach(h => { if (h.child) { if (h.gone) { delete h.gone; changed = true; } return; }
     if (inc.has(h.eggId)) { if (h.gone) { delete h.gone; changed = true; } return; }
     const at = h.char ? E1.find(x => x.char === h.char) : num(h.at) && Date.now() - h.at > E.RULES.eggHours * 3600e3 ? eggs[h.account] : null; if (!h.gone && at && at.known) { h.gone = true; changed = true; } });
-  if (changed) { S.history = S.history.slice(-MAX_HISTORY); S.bred = S.bred.slice(-MAX_BRED); save(); }
+  if (changed) { S.bred = S.bred.slice(-MAX_BRED); save(); }
   return changed;
 }
 
@@ -216,8 +216,10 @@ function follow(plan, p, x) {
     const real = n => (depOf(n) ? null : n), at = z.s.to === null ? real(z.A.account) || real(z.C.account) || (DEP ? DEP.reach[0] : 0) : z.s.to, all = B.needs({ a: 'a', b: 'b' }, { meta: { a: z.A, b: z.C } }, x.box).filter(n => n.what !== 'other-account'), key = { [B.keyOf(z.A)]: z.s.a, [B.keyOf(z.C)]: z.s.b };
     const up = chain(z.A.speciesId, z.C.speciesId) ? [z.A, z.C] : [z.C, z.A]; if (z.A.speciesId !== z.C.speciesId) all.push({ what: 'evolve', id: B.keyOf(up[0]), name: nameOf(up[1].speciesId) });          // (the game only breeds two of the same species)
     [z.A, z.C].forEach(m => { const d = depOf(m.account); if (d) all.push({ what: 'depot', id: B.keyOf(m), to: d.reach.includes(at) ? at : d.reach[0] }); else if (!m.made && m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), to: at }); });
-    const next = ORDER.find(w => all.some(n => n.what === w));          // one thing at a time: the next one to do
-    z.next = next || null; z.at = at; z.needs = all.filter(n => n.what === next || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, to: n.to, name: n.name })); });
+    // one that trains in the Safari (owner, 2026-12-28): it has to come out first, whatever comes next for the other one. From the team the game's own button takes it straight to the breeding box: only one that goes to another account leaves the team before
+    const away = new Set([z.A, z.C].filter(m => m.safari).map(B.keyOf)), trades = new Set(all.filter(n => n.what === 'trade').map(n => n.id)), todo = all.filter(n => (n.what === 'safari' || n.what === 'level-lost' || !away.has(n.id)) && (n.what !== 'leave-team' || trades.has(n.id)));
+    const next = ORDER.find(w => todo.some(n => n.what === w));          // one thing at a time: the next one to do
+    z.next = next || (away.size ? 'safari' : null); z.at = at; z.needs = todo.filter(n => n.what === next || n.what === 'safari' || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, to: n.to, name: n.name, team: n.team, until: n.until })); });
   return L;
 }
 // what changed since the plan that is worth a new calculation, or null. What its own steps used up does not count.
@@ -321,7 +323,7 @@ function view(pid, opt) {
   const S = load(), p = S.projects.find(x => x.id === pid); if (!p) return null;
   const dep = roster.depotInfo(); if (dep && S.depot !== dep.has) { S.depot = dep.has; save(); }
   if (S.cur !== p.id) { S.cur = p.id; save(); }
-  const G = game().G, base = { project: Object.assign({}, p), name: nameOf(p.msid), cap: E.RULES.cap, history: historyOf(p).slice(-20).reverse().map(h => histRow(h)),
+  const G = game().G, base = { project: Object.assign({}, p), name: nameOf(p.msid), cap: E.RULES.cap, history: historyOf(p).reverse().map(h => histRow(h)),
     depot: dep ? (dep.has ? { age: Math.floor(Math.max(0, Date.now() - dep.at) / 60000) * 60000, blocked: dep.blocked } : null) : S.depot === false ? null : { ask: true, sure: S.depot === true } };          // (the shared deposit: how long ago it was seen; ask: not opened since the start; sure: they have one. Nothing for a player the game said has none)
   if (!G) return Object.assign(base, { error: 'no-data' });
   const x = boxOf(p); if (x.error) return Object.assign(base, { error: x.error, lostEgg: x.error === 'main-gone' && !!lostEgg(p), guess: x.error === 'main-gone' ? guess(p) : [] });
@@ -334,7 +336,7 @@ function view(pid, opt) {
   if (!running() && (!plan || plan.cut || (plan.auto && p.all && baseOf(p, x).accounts > plan.base.accounts && !L.some(z => z.state === 'done')))) start(p, x, true);
   if (opt && opt.calc && !running()) start(p, x, false);
   const J = plan || job, busy = running(), out = Object.assign(base, { busy, share: busy ? job.share : 1, why: J.why, failed: !!J.error || (!busy && !!job && job.pid === p.id && !!job.error), free: b.slots, incubators: b.incubators, notes: b.notes, stones: Object.assign({}, G.stoneNames || {}), types: typesOf(p.msid).map(y => ({ type: String(y).toUpperCase(), stone: (G.typeStones || {})[String(y).toUpperCase()] || null })),
-    main: { id: p.main, q: b.pos.main.q, iv: b.pos.main.iv, account: b.pos.main.account, shiny: !!M.shiny, made: !!p.made, level: M.level || 1, egg: x.inEgg ? { readyAt: x.inEgg.readyAt, lo: M.lo, hi: M.hi } : null } });
+    main: { id: p.main, q: b.pos.main.q, iv: b.pos.main.iv, account: b.pos.main.account, shiny: !!M.shiny, made: !!p.made, safari: M.safari || null, level: M.level || 1, egg: x.inEgg ? { readyAt: x.inEgg.readyAt, lo: M.lo, hi: M.hi } : null } });
   // the steps, as they are now
   const open = L.filter(z => z.state === 'open'), lineOf = m => (B.keyOf(m) === b.pos.main.id ? b.pos.main : { id: B.keyOf(m), q: T(m.quality), iv: m.iv, account: m.account, sid: m.speciesId }), side = (s, m) => ({ q: s.q, iv: s.iv, account: m ? m.account : s.account, locked: !!(m && m.locked), main: s.main, shiny: s.shiny });
   open.forEach(z => { z.la = lineOf(z.A); z.lc = lineOf(z.C); });
@@ -359,11 +361,11 @@ function view(pid, opt) {
   // the Pokémon of the species
   const other1 = m => (m.speciesId && m.speciesId !== p.sid ? nameOf(m.speciesId) : null);          // (an evolved one: its name is shown)
   const stepOf = {}; L.forEach((z, i) => { if (z.state === 'open') { stepOf[z.la.id] = i + 1; stepOf[z.lc.id] = i + 1; } });
-  const row = (l, use) => { const m = b.meta[l.id] || {}; return { id: m.egg ? null : String(m.id), box: !!m.box && !m.egg && !m.made, q: l.q, iv: l.iv, account: l.account, use, step: stepOf[l.id] || 0, locked: !!m.locked, shiny: !!m.shiny, name: other1(m), range: m.egg ? [m.lo, m.hi] : null }; };
+  const row = (l, use) => { const m = b.meta[l.id] || {}; return { id: m.egg ? null : String(m.id), box: !!m.box && !m.egg && !m.made, safari: !!m.safari, q: l.q, iv: l.iv, account: l.account, use, step: stepOf[l.id] || 0, locked: !!m.locked, shiny: !!m.shiny, name: other1(m), range: m.egg ? [m.lo, m.hi] : null }; };
   const sorted = b.pos.lines.slice().sort((a, c) => c.q - a.q || c.iv - a.iv), raw = sorted.filter(l => !l.built);
   const mons = {}; x.box.pokemon.forEach(m => { mons[B.keyOf(m)] = m; });
   out.low = b.excluded.filter(e => e.why === 'min').length;          // (below the lowest quality the player wants: only their number is shown)
-  const no = b.excluded.filter(e => !['account', 'shiny', 'unknown', 'min'].includes(e.why) && mons[e.id]).map(e => { const m = mons[e.id]; return { id: String(m.id), box: !!m.box, q: T(m.quality), iv: m.iv, account: m.account, use: e.why, step: 0, locked: !!m.locked, shiny: !!m.shiny, name: other1(m) }; }).sort((a, c) => c.q - a.q);
+  const no = b.excluded.filter(e => !['account', 'shiny', 'unknown', 'min'].includes(e.why) && mons[e.id]).map(e => { const m = mons[e.id]; return { id: String(m.id), box: !!m.box, safari: !!m.safari, q: T(m.quality), iv: m.iv, account: m.account, use: e.why, step: 0, locked: !!m.locked, shiny: !!m.shiny, name: other1(m) }; }).sort((a, c) => c.q - a.q);
   const all = !!(opt && opt.all);
   const ignored = no.filter(m => m.use === 'off'), other = no.filter(m => m.use !== 'off'), inStep = sorted.filter(l => !l.built && stepOf[l.id]);          // an ignored one stays at its place in the list, to be taken back
   const foods = (all ? sorted : sorted.filter(l => l.built).slice(0, 12).concat(inStep)).map(l => row(l, isEgg(l.id) ? 'egg' : 'food')).concat(all ? ignored : ignored.slice(0, 20)).sort((x, y) => y.q - x.q || y.iv - x.iv);
@@ -383,7 +385,7 @@ const list = () => { const S = load(); let changed = false; S.projects.forEach(p
 function species() { const l = roster.speciesList(), G = game().G; return Object.keys(l).filter(k => !G || Number(k) !== G.ditto).map(k => ({ sid: Number(k), name: nameOf(k), n: l[k].n, best: T(l[k].best || 0), shiny: l[k].shiny })).sort((a, c) => c.n - a.n || a.sid - c.sid); }
 // the candidates for the main line: the 60 highest IVs of the normal ones and of the shiny ones (two lists on screen: a shiny only breeds with a shiny)
 // (60 of each evolution too: an evolved main line, raised with the food of this species)
-function mons(sid) { const G = game().G, seen = {}; return kin(sid).flatMap(k => roster.species(k).pokemon).filter(m => num(m.quality) && num(m.iv) && !(G && m.base === G.ditto)).sort((a, c) => c.iv - a.iv || c.quality - a.quality).filter(m => { const k = m.speciesId + ':' + !!m.shiny; seen[k] = (seen[k] || 0) + 1; return seen[k] <= 60; }).map(m => ({ id: String(m.id), sid: m.speciesId, name: nameOf(m.speciesId), q: T(m.quality), iv: m.iv, account: m.account, shiny: !!m.shiny, level: m.level || 1, locked: !!m.locked })); }
+function mons(sid) { const G = game().G, seen = {}; return kin(sid).flatMap(k => roster.species(k).pokemon).filter(m => num(m.quality) && num(m.iv) && !(G && m.base === G.ditto)).sort((a, c) => c.iv - a.iv || c.quality - a.quality).filter(m => { const k = m.speciesId + ':' + !!m.shiny; seen[k] = (seen[k] || 0) + 1; return seen[k] <= 60; }).map(m => ({ id: String(m.id), sid: m.speciesId, name: nameOf(m.speciesId), q: T(m.quality), iv: m.iv, account: m.account, shiny: !!m.shiny, level: m.level || 1, locked: !!m.locked, safari: !!m.safari })); }
 // the main line asked for: one of the accounts (main) or typed in (made), and the stages that are its food (food; none said: sid, the species that was chosen)
 let madeN = 0;
 function pickMain(a, sid) {

@@ -251,5 +251,21 @@ ok('...the tool’s numbers for another Pokémon than the one hunting are not sh
   ok('the reader: the page\u2019s own breed-start is read (a chat line that quotes it is not); the parents leave; the egg is linked', b1.breeds[1].length === 1 && b1.breeds[1][0].adupoke === true && b1.breeds[1][0].parents[1].id === 'y' && b1.breeds[1][0].eggId === 'e9' && !b1.pokemon.some(m => m.account === 1 && m.id !== 'z'), b1.breeds[1]);
   feed({ type: 'breed-hatched', eggId: 'e9', pokemon: mon('n', 260, 1, null, { breedingBox: true, quality: 1.7 }) });
   ok('...and the hatch reaches the roster through the reader', R.species(260).pokemon.some(m => m.account === 1 && m.id === 'n' && m.quality === 1.7));
+  // the Safari (owner, 2026-12-28): the roster of the login leaves out a Pokémon that trains there; "safari" brings it whole, with its training
+  R._reset(); const g = { hp: 30, atk: 30, def: 30, spa: 30, spd: 30, spe: 30 }, sf = x => mon('sf', 328, 300, null, Object.assign({ quality: 1.9, breedingBox: false, growth: g }, x)), T = Date.now(), H1 = 3600000;
+  const saf = (...m) => feed({ type: 'safari', now: Date.now() - 5000, unlocked: 2, runs: m.map((x, i) => ({ slot: i, pokemon: x, huntId: 'h', mode: 'gold', hours: 6, startedAt: Date.now() - 5000 - 2 * H1 })) }), log = l => feed({ type: 'ready', character: { id: 'c1', activePokemonId: 'z' }, pokemon: [mon('z', 260, 600, 1)].concat(l || []) }), n = () => R.info().find(x => x.n === 1).breeding.safari, here = () => R.whereIs('sf');
+  log(); const before = here(); saf(sf()); const w = here(), l = R.species(328).pokemon;
+  ok('in the Safari at the login: known from the "safari" message (through the reader), with its account, IVs and when its training ends on the PC’s clock', before === null && w.account === 1 && w.iv === 180 && w.quality === 1.9 && Math.abs(w.safari.until - (T + 4 * H1)) < 5000 && w.box === false && l.length === 1 && l[0].id === 'sf' && !!l[0].safari && R.speciesList()[328].n === 1, [before, w, l]);
+  ok('...it is not one of the account’s own list meanwhile (the Leveling tool, the team)', !R._state[1].mons.sf);
+  saf(); const gap = here(); feed({ type: 'pokemon-update', pokemon: sf({ level: 330 }) });
+  ok('it leaves the Safari: on its account at once, then as its own message says', gap && !gap.safari && gap.level === 300 && here().level === 330 && !here().safari && R.species(328).pokemon.length === 1, [gap, here()]);
+  saf(sf({ level: 330 })); const both = R.species(328).pokemon; feed({ type: 'pokemon-removed', pokemonIds: ['sf'] });
+  ok('put in while the app is open: counted once, before and after the game takes it off the account', both.length === 1 && !!both[0].safari && !!here().safari && R.species(328).pokemon.length === 1, both);
+  feed({ type: 'pokemon-update', pokemon: sf({ level: 340 }) }); const own = here(); saf();
+  ok('...its own message first, then the list: the same; the report counts which one came first', !own.safari && own.level === 340 && here().level === 340 && JSON.stringify(n()) === '{"now":0,"listed":1,"left":1,"back":1}', [own, n()]);
+  saf(sf()); feed({ type: 'pokemon-removed', pokemonIds: ['sf'] }); log([sf({ level: 350 })]); const again = here(); feed({ type: 'pokemon-removed', pokemonIds: ['sf'] }); saf(sf()); log(); const still = here(); saf(); const sold = here();
+  ok('a new login: the roster is the truth (back there, or sold meanwhile)', again && !again.safari && again.level === 350 && !!still.safari && sold === null, [again, still, sold]);
+  saf(sf()); feed({ type: 'character', character: { id: 'c9' } }); ok('another trainer on this panel: the Safari of the one before is not theirs', here() === null);
+  feed({ type: 'safari', now: 'x', unlocked: 1, runs: [{ slot: 0, pokemon: null }, null, { pokemon: sf(), hours: 'x', startedAt: null }] }); ok('odd values: no crash; an end that is not known is said to be unknown', here().safari.until === null, here());
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

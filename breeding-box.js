@@ -62,7 +62,7 @@ function build(box, types, G, opt) {
   const lines = [];
   all.forEach(m => {
     if (m === main) return;
-    const why = !known(m) ? 'unknown' : isDitto(m) ? 'ditto' : !inAccounts(m) ? 'account' : !!m.shiny !== !!main.shiny ? 'shiny' : active(m) ? 'active' : m.locked && !opt.locked ? 'locked' : m.gym ? 'gym' :
+    const why = !known(m) ? 'unknown' : isDitto(m) ? 'ditto' : !inAccounts(m) ? 'account' : !!m.shiny !== !!main.shiny ? 'shiny' : active(m) ? 'active' : m.safari ? 'safari' : m.locked && !opt.locked ? 'locked' : m.gym ? 'gym' :
       m.slot !== null && m.slot !== undefined ? 'team' : opt.theirs && opt.theirs[keyOf(m)] ? 'project' : opt.off && opt.off[keyOf(m)] ? 'off' : opt.min && T(m.quality) < opt.min ? 'min' : (m.level || 1) >= TRAINED && !opt.trained ? 'trained' : !beats(main, m) ? 'iv' : null;
     if (why) { excluded.push({ id: keyOf(m), why }); return; }
     lines.push(line(m)); meta[keyOf(m)] = m;
@@ -95,13 +95,13 @@ function short(steps, types, shiny, G, stock, depot) {
     Object.keys(use).forEach(id => { const n = use[id] - (h[id] || 0); if (n > 0) { let d = 0; deps.forEach(y => { if (!y.reach.includes(s.at)) return; const k = Math.min(n - d, y.stock[id] || 0); if (k > 0) { y.stock[id] -= k; d += k; } }); items.push({ id, n, depot: d }); } h[id] = Math.max(0, -n); });
     return items.length ? { account: s.at, items } : null; });
 }
-// before a step can be done in the game: which parent is not in the breeding box, is locked, active, in the team, or on another account
+// before a step can be done in the game: which parent is not in the breeding box, is locked, active, in the team, in the Safari (until: when its training ends), or on another account
 function needs(step, b, box) {
   const out = [], A = b.meta[step.a], B = b.meta[step.b];
   [A, B].forEach(m => { if (!m) return; if (m.egg) { out.push({ id: keyOf(m), what: 'wait-egg' }); return; }
     const act = box && box.active && box.active[m.account] != null && String(box.active[m.account]) === String(m.id);
-    if (m.locked) out.push({ id: keyOf(m), what: 'unlock' }); if (act) out.push({ id: keyOf(m), what: 'not-active' }); else if (m.slot !== null && m.slot !== undefined) out.push({ id: keyOf(m), what: 'leave-team' });
-    if (!m.box) out.push({ id: keyOf(m), what: 'to-breeding-box' }); if ((m.level || 1) > 1) out.push({ id: keyOf(m), what: 'level-lost', level: m.level }); });
+    if (m.safari) out.push({ id: keyOf(m), what: 'safari', until: m.safari.until }); if (m.locked) out.push({ id: keyOf(m), what: 'unlock' }); if (act) out.push({ id: keyOf(m), what: 'not-active' }); else if (m.slot !== null && m.slot !== undefined) out.push({ id: keyOf(m), what: 'leave-team' });
+    if (!m.box) out.push({ id: keyOf(m), what: 'to-breeding-box', team: m.slot !== null && m.slot !== undefined }); if ((m.level || 1) > 1) out.push({ id: keyOf(m), what: 'level-lost', level: m.level }); });
   if (A && B && A.account !== B.account) out.push({ id: keyOf(B), what: 'other-account', from: B.account, to: A.account });
   return out;
 }

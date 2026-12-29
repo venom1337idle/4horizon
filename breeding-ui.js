@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), view = $('view-breed');
-  const ui = { open: false, list: null, v: null, pick: null, picks: null, find: '', all: false, del: null, timer: null, seq: 0, none: false };
+  const ui = { open: false, list: null, v: null, pick: null, picks: null, find: '', all: false, hist: 0, del: null, timer: null, seq: 0, none: false };
 
   function ask(what, arg) {
     return new Promise(res => {
@@ -56,10 +56,11 @@
       (ui.del === p.id ? '<button type="button" class="brb del" data-br="delyes:' + esc(p.id) + '">' + t('Delete?') + '</button>' : '<button type="button" class="brx" data-br="del:' + esc(p.id) + '" title="' + t('Delete this project') + '" aria-label="' + t('Delete this project') + '">\u00d7</button>') + '</div>').join('') +
       '<button type="button" class="brb new' + (ui.pick ? ' on' : '') + '" data-br="new">+ ' + t('New project') + '</button></div>';
   }
+  const left = until => (until && until > Date.now() ? until - Date.now() : 0);          // (of a training in the Safari; 0: it ended, or its end is not known)
   function head(v) {
     const p = v.project, m = v.main, mine = m ? who(m.account) : '';
     return '<div class="card">' + '<div class="brh">' + monPic(p.msid || p.sid, m && m.shiny, v.name) + '<div><b class="big">' + esc(v.name) + (m && m.shiny ? ' ' + star : '') + '</b>' +
-      (m ? '<div><span class="brd">' + t('Main line') + '</span> <b>' + (m.egg ? rangeT([m.egg.lo, m.egg.hi]) : qT(m.q)) + '</b> \u00b7 ' + ivT(m.iv) + ' \u00b7 ' + dot(m.account) + ' ' + mine + '</div>' + (m.egg ? '<div class="brw">' + t('In an egg now: the plan uses the average of its projection.') + '</div>' : '') : '') + '</div><span class="grow"></span>' + (m && m.made ? btn(false, 'edit', t('Edit'), t('Type its new IV or quality')) : '') + btn(false, 'change', t('Change'), t('Choose another main line')) + types(v) + '</div>' +
+      (m ? '<div><span class="brd">' + t('Main line') + '</span> <b>' + (m.egg ? rangeT([m.egg.lo, m.egg.hi]) : qT(m.q)) + '</b> \u00b7 ' + ivT(m.iv) + ' \u00b7 ' + dot(m.account) + ' ' + mine + '</div>' + (m.egg ? '<div class="brw">' + t('In an egg now: the plan uses the average of its projection.') + '</div>' : m.safari ? '<div class="brd">' + (left(m.safari.until) ? t('in Safari, ends in {time}', { time: dur(left(m.safari.until)) }) : t('in Safari')) + '</div>' : '') : '') + '</div><span class="grow"></span>' + (m && m.made ? btn(false, 'edit', t('Edit'), t('Type its new IV or quality')) : '') + btn(false, 'change', t('Change'), t('Choose another main line')) + types(v) + '</div>' +
       '<div class="bro"><span class="brd">' + t('Goal') + '</span><div class="nw">' + best(v) + ' <input type="number" data-bri="tq" min="1" max="5" step="0.05" value="' + q2(p.tq) + '" style="' + qCss(p.tq / 1000) + '" title="' + t('Quality wanted') + '" aria-label="' + t('Quality wanted') + '"></div>' +
       '<span class="brd">' + t('Leftovers') + '</span><div>' + btn(p.avoid, 'set:avoid:1', t('Avoid'), t('Prefer plans that do not leave a bred Pok\u00e9mon unused')) + ' ' + btn(!p.avoid, 'set:avoid:0', t('Allow')) + '</div>' +
       '<span class="brd">' + t('Food from') + '</span><div>' + btn(p.all, 'set:all:1', t('All accounts')) + (p.made ? '' : ' ' + btn(!p.all, 'set:all:0', mine ? t('Only {name}', { name: mine }) : t('One account'))) + '</div>' +
@@ -70,7 +71,8 @@
       '<div class="brmin"><span class="brd">' + t('Minimum food quality') + '</span> <input type="number" data-bri="min" min="0" max="5" step="0.05" value="' + (p.min ? q2(p.min) : '') + '"' + (p.min ? ' style="' + qCss(p.min / 1000) + '"' : '') + ' placeholder="\u2014" title="' + t('Food below this quality is ignored. Empty: every food counts.') + '" aria-label="' + t('Minimum food quality') + '">' + (p.min && v.low !== undefined ? '<span class="brd">' + t('{n} below {q} left out', { n: n0(v.low), q: qT(p.min) }) + '</span>' : '') + '</div></div></div>';
   }
   const nm = n => qT(n.q) + (n.twin ? ' ' + ivT(n.iv) : '');          // (two of the same quality in one step: the IV tells them apart)
-  const need = n => ({ 'to-breeding-box': () => t('Move {q} to the breeding box', { q: nm(n) }), unlock: () => t('Unlock {q}', { q: nm(n) }), 'not-active': () => t('{q} is the active one: change it', { q: nm(n) }), 'leave-team': () => t('Take {q} out of the team', { q: nm(n) }),
+  const need = n => ({ 'to-breeding-box': () => (n.team ? t('Move {q} from the team to the breeding box', { q: nm(n) }) : t('Move {q} to the breeding box', { q: nm(n) })),
+    safari: () => (left(n.until) ? t('Take {q} out of Safari (ends in {time})', { q: nm(n), time: dur(left(n.until)) }) : t('Take {q} out of Safari', { q: nm(n) })), unlock: () => t('Unlock {q}', { q: nm(n) }), 'not-active': () => t('{q} is the active one: change it', { q: nm(n) }), 'leave-team': () => t('Take {q} out of the team', { q: nm(n) }),
     evolve: () => t('Evolve {q} to {name} first: both parents must be the same species', { q: nm(n), name: esc(n.name || '') }),
     depot: () => t('Take {q} out of the family deposit in {name}', { q: nm(n), name: who(n.to) }),
     trade: () => (ui.v && ui.v.depot && ui.v.depot.age !== undefined && !ui.v.depot.blocked ? t('Move {q} to {name} (trade or family deposit)', { q: nm(n), name: who(n.to) }) : t('Trade {q} to {name}', { q: nm(n), name: who(n.to) })), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
@@ -82,7 +84,7 @@
     if (s.state === 'missing') return '<span class="brw">' + t('{q} is on no account now. If it was sold or released, calculate again.', { q: gone }) + (ui.v && ui.v.depot && ui.v.depot.age !== undefined && !ui.v.depot.blocked ? ' ' + t('If it is in the family deposit, open it in the game.') : '') + '</span>';
     s.needs.forEach(n => { n.twin = s.a.q === s.b.q; });
     const box = s.needs.filter(n => n.what === 'to-breeding-box'), dep2 = s.needs.filter(n => n.what === 'depot'), both = dep2.length === 2 && dep2[0].to === dep2[1].to, L = both ? [t('Take both out of the family deposit in {name}', { name: who(dep2[0].to) })] : [];
-    s.needs.filter(n => n.what !== 'to-breeding-box' && !(both && n.what === 'depot')).forEach(n => L.push(need(n))); if (box.length === 2) L.push(t('Move both to the breeding box')); else box.forEach(n => L.push(need(n)));
+    s.needs.filter(n => n.what !== 'to-breeding-box' && !(both && n.what === 'depot')).forEach(n => L.push(need(n))); if (box.length === 2 && !box.some(n => n.team)) L.push(t('Move both to the breeding box')); else box.forEach(n => L.push(need(n)));
     if (s.lack) { const items = f => s.lack.items.map(x => [f(x), x.id]).filter(x => x[0] > 0).map(x => n0(x[0]) + ' ' + (x[1] === 'adupoke' ? 'Adupoke' : esc(stone(x[1])))).join(', '), dep = items(x => x.depot || 0), miss = items(x => x.n - (x.depot || 0));
       if (dep) L.push(t('Take from the family deposit in {name}: {list}', { name: who(s.lack.account), list: dep })); if (miss) L.push(t('Missing in {name}: {list}', { name: who(s.lack.account), list: miss })); }
     if (L.length) return '<span class="brw">' + L.join(' \u00b7 ') + '</span>';
@@ -167,14 +169,16 @@
       (g.goal ? '<span class="gold">' + t('your goal') + '</span>' : g.target === v.recommended ? t('best for your food') : g.p < 0.2 ? (g.stones ? t('not enough stones') : t('not enough food')) : '') + '</td></tr>').join('') + '</table>';
     return '<div class="card' + (old(v) ? ' old' : '') + '">' + title(t('How far can it go?'), old(v) ? '<span class="gold">' + t('From the last calculation') + '</span>' : '') + h + '</div>';
   }
+  // every breeding there was, the newest first, in a box of the size of eight rows that scrolls (owner, 2026-12-28). The rows come MORE at a time, as the player scrolls down: a thousand at once are slow to draw
+  const MORE = 200, bredRow = h => '<tr><td>' + (h.parents ? h.parents.map(p => (p && p.q !== null ? '<b>' + qT(p.q) + '</b>' : '?')).join(' + ') : '<span class="brd">' + t('not seen') + '</span>') + '</td><td>' + (h.o ? opt(h.o) + (h.potions || []).map(k => potionT({ id: k })).join('') : '\u2014') + '</td><td>' +
+      (h.range ? t('{lo} to {hi}', { lo: qT(h.range[0]), hi: qT(h.range[1]) }) : '\u2014') + '</td><td>' + (h.child ? (h.child.q === null ? '?' : '<b>' + qT(h.child.q) + '</b> ' + ivT(h.child.iv)) : '<span class="brd">' + (h.gone ? t('hatched while 4horizon was closed') : t('in the incubator')) + '</span>') + '</td></tr>';
   function history(v) {
     const H = v.history || [];
-    return '<div class="card">' + title(t('History')) + (H.length ? '<table><tr><th>' + t('Parents') + '</th><th>' + t('Option') + '</th><th>' + t('Expected') + '</th><th>' + t('Result') + '</th></tr>' + H.slice(0, 8).map(h => '<tr><td>' + (h.parents ? h.parents.map(p => (p && p.q !== null ? '<b>' + qT(p.q) + '</b>' : '?')).join(' + ') : '<span class="brd">' + t('not seen') + '</span>') + '</td><td>' + (h.o ? opt(h.o) + (h.potions || []).map(k => potionT({ id: k })).join('') : '\u2014') + '</td><td>' +
-      (h.range ? t('{lo} to {hi}', { lo: qT(h.range[0]), hi: qT(h.range[1]) }) : '\u2014') + '</td><td>' + (h.child ? (h.child.q === null ? '?' : '<b>' + qT(h.child.q) + '</b> ' + ivT(h.child.iv)) : '<span class="brd">' + (h.gone ? t('hatched while 4horizon was closed') : t('in the incubator')) + '</span>') + '</td></tr>').join('') + '</table>' : '<div class="brd">' + t('The breedings of this species appear here, from now on.') + '</div>') + '</div>';
+    return '<div class="card">' + title(t('History')) + (H.length ? '<div class="brhi"><table><tr><th>' + t('Parents') + '</th><th>' + t('Option') + '</th><th>' + t('Expected') + '</th><th>' + t('Result') + '</th></tr>' + H.slice(0, ui.hist || MORE).map(bredRow).join('') + '</table></div>' : '<div class="brd">' + t('The breedings of this species appear here, from now on.') + '</div>') + '</div>';
   }
-  const USE = { active: () => t('not used: the active one'), team: () => t('not used: in the team'), locked: () => t('not used: locked'), gym: () => t('not used: at a gym'), trained: () => t('not used: level 100+'), iv: () => t('not used: higher IV than the main line'), ditto: () => t('not used: Ditto'), project: () => t('not used: main line of another project'), off: () => t('ignored') };
+  const USE = { active: () => t('not used: the active one'), safari: () => t('not used: in Safari'), team: () => t('not used: in the team'), locked: () => t('not used: locked'), gym: () => t('not used: at a gym'), trained: () => t('not used: level 100+'), iv: () => t('not used: higher IV than the main line'), ditto: () => t('not used: Ditto'), project: () => t('not used: main line of another project'), off: () => t('ignored') };
   function pool(v) {
-    const rows = (v.list || []).map(m => '<tr class="' + (m.use === 'main' ? 'sel' : USE[m.use] ? 'off' : '') + '"><td><b>' + (m.range ? rangeT(m.range) : qT(m.q)) + '</b>' + (m.shiny ? ' ' + star : '') + (m.name ? ' <small class="brd">' + esc(m.name) + '</small>' : '') + '</td><td>' + ivT(m.iv) + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + (m.box ? '<span class="brk" title="' + t('In the breeding box') + '">\u2713 ' + t('in box') + '</span>' : '') + '</td><td>' +
+    const rows = (v.list || []).map(m => '<tr class="' + (m.use === 'main' ? 'sel' : USE[m.use] ? 'off' : '') + '"><td><b>' + (m.range ? rangeT(m.range) : qT(m.q)) + '</b>' + (m.shiny ? ' ' + star : '') + (m.name ? ' <small class="brd">' + esc(m.name) + '</small>' : '') + '</td><td>' + ivT(m.iv) + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + (m.box ? '<span class="brk" title="' + t('In the breeding box') + '">\u2713 ' + t('in box') + '</span>' : m.safari ? '<span class="brd">' + t('in Safari') + '</span>' : '') + '</td><td>' +
       (m.use === 'main' ? '<span class="gold">' + t('main line') + '</span>' : USE[m.use] ? USE[m.use]() : m.use === 'egg' ? '<span class="brd">' + t('in an egg') + '</span>' : '\u2713') + (m.step ? ' ' + t('step {n}', { n: m.step }) : '') + (m.locked && !USE[m.use] && m.use !== 'main' ? ' <span class="brw">' + t('locked') + '</span>' : '') + '</td><td>' + (m.id && (m.use === 'food' || m.use === 'off') ? '<label class="brig"><input type="checkbox" data-brig="' + esc(m.id) + '"' + (m.use === 'off' ? ' checked' : '') + ' title="' + t('Ignore: never use this one as food in this project') + '" aria-label="' + t('Ignore') + ' ' + q2(m.q) + '"></label>' : '') + '</td></tr>').join('');
     return '<div class="card">' + title(t('Pok\u00e9mon of this species'), t('{n} can be food', { n: n0(v.food || 0) }) + (v.inBox ? ' \u00b7 ' + t('{n} in the box', { n: n0(v.inBox) }) : '') + (v.ignored ? ' \u00b7 ' + t('{n} ignored', { n: n0(v.ignored) }) : '')) + '<div class="brl' + (v.all ? ' all' : '') + '"><table><tr><th>' + t('Quality') + '</th><th>IV</th><th>' + t('Account') + '</th><th>' + t('Box') + '</th><th>' + t('Use') + '</th><th>' + t('Ignore') + '</th></tr>' + rows + '</table></div><div class="brd ln">' +
       (v.raw ? t('{n} caught, never bred ({lo} to {hi})', { n: n0(v.raw.n), lo: qT(v.raw.lo), hi: qT(v.raw.hi) }) + ' ' : '') + btn(ui.all, 'all', ui.all ? t('Show fewer') : t('Show all')) + '</div></div>';
@@ -208,7 +212,7 @@
     } else if (ui.pick.make) h = maker();
     else { const sh = !!ui.pick.shiny, evo = P.some(m => m.sid !== ui.pick.sid), L = P.filter(m => !!m.shiny === sh);          // normal and shiny ones never in one list (owner 2026-12-24)
       h = '<div class="brd" style="margin-bottom:8px">' + t('The child always takes the IVs of the parent with the higher IV: choose the one whose IVs you want to keep.') + '</div>' + (!L.length ? '<div class="brd">' + (sh ? t('No shiny one of this species in your accounts.') : t('No normal one of this species in your accounts.')) + '</div>' : '<div class="brl all"><table><tr>' + (evo ? '<th>Pok\u00e9mon</th>' : '') + '<th>IV</th><th>' + t('Quality') + '</th><th>' + t('Level') + '</th><th>' + t('Account') + '</th><th></th></tr>' +
-      L.map(m => '<tr class="pick" data-br="main:' + esc(m.id) + '">' + (evo ? '<td>' + esc(m.name) + '</td>' : '') + '<td>' + ivT(m.iv) + '</td><td><b>' + qT(m.q) + '</b>' + (m.shiny ? ' ' + star : '') + '</td><td>' + m.level + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + btn(false, 'main:' + esc(m.id), t('Choose')) + '</td></tr>').join('') + '</table></div>'); }
+      L.map(m => '<tr class="pick" data-br="main:' + esc(m.id) + '">' + (evo ? '<td>' + esc(m.name) + '</td>' : '') + '<td>' + ivT(m.iv) + '</td><td><b>' + qT(m.q) + '</b>' + (m.shiny ? ' ' + star : '') + (m.safari ? ' <small class="brd">' + t('in Safari') + '</small>' : '') + '</td><td>' + m.level + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + btn(false, 'main:' + esc(m.id), t('Choose')) + '</td></tr>').join('') + '</table></div>'); }
     const K = ui.pick, base = (K.fam || []).find(x => x.sid === K.sid), kind = K.step === 'species' ? '' : btn(!K.make && !K.shiny, 'kind:0', t('Normal')) + ' ' + btn(!K.make && !!K.shiny, 'kind:1', t('Shiny')) + ' ' + btn(!!K.make, 'make', t('Create'), t('Type in one that is on none of your accounts')) + ' ';
     if (base && K.step !== 'species') { const f = K.make ? K.fam.find(x => x.sid === K.make.sid) || base : base; h = '<div class="brh brwho">' + monPic(f.sid, K.make ? K.make.shiny : K.shiny, f.name) + '<b class="big">' + esc(f.name) + ((K.make ? K.make.shiny : K.shiny) ? ' ' + star : '') + '</b></div>' + (L => (L.length > 1 ? '<div class="brmin brfl">' + foodRow(L, 'pf:') + '</div><div class="brd ln brfl">' + t('The plan says when a food has to evolve before it meets the main line.') + '</div>' : ''))(foods()) + h; }
     return '<div class="card">' + title(ui.pick.step === 'species' ? t('New project: choose a species') : t('Choose the main line'), kind + btn(false, 'cancel', t('Cancel'))) + h + '</div>';
@@ -235,10 +239,11 @@
     if (!ui.open) return;
     if (ui.down && !force) { ui.late = true; return; }          // (never between the press and the release of the mouse: the button under it would be another one, and the click lost)
     const f = document.activeElement, typing = f && view.contains(f) && f.tagName === 'INPUT' && f.type !== 'checkbox'; if (typing && !force) return;          // (never while the player is typing)
+    const top = view.querySelector('.brhi'); if (top && !top.scrollTop) ui.hist = 0;          // (the History is at its top: its first rows are enough again)
     let h; try { h = html(); } catch (e) { if (typeof diagNote === 'function') diagNote('breeding: ' + e.message); return; }
     if (view.dataset.html === h) return; view.dataset.html = h;
-    const key = typing ? f.dataset.bri : null, at = typing && key === 'find' ? f.selectionStart : null, sc = Array.from(view.querySelectorAll('.brl')).map(x => x.scrollTop);
-    view.innerHTML = h; view.querySelectorAll('.brl').forEach((x, i) => { x.scrollTop = sc[i] || 0; });
+    const key = typing ? f.dataset.bri : null, at = typing && key === 'find' ? f.selectionStart : null, LISTS = ['.brl', '.brhi'], sc = LISTS.map(s => Array.from(view.querySelectorAll(s)).map(x => x.scrollTop));
+    view.innerHTML = h; LISTS.forEach((s, k) => view.querySelectorAll(s).forEach((x, i) => { x.scrollTop = sc[k][i] || 0; }));
     if (key) { const n = view.querySelector('[data-bri="' + key + '"]'); if (n) { n.focus(); if (at !== null) n.setSelectionRange(at, at); } }
     const m = view.querySelector('.brmo'); if (m && m.firstElementChild && m.querySelector('table').offsetWidth > m.clientWidth - 23) m.classList.add('tight');          // (large numbers of four accounts, or a wide font: smaller, the item's name is what gets cut)
     const g = view.querySelector('.brg'); if (g && typeof fitEggLines === 'function') fitEggLines(g);
@@ -274,7 +279,7 @@
     if (k === 'mkok') { const K = ui.pick; if (!K || !K.make) return; const g = madeOf(K.make); if (!g.made) { K.bad = true; return draw(true); } return choose({ made: g.made }); }
     if (k === 'main') return choose({ main: x });
     if (k === 'child') return change({ child: x });
-    if (k === 'open') { ui.pick = null; if (ui.list && ui.list.cur !== x) { ui.list.cur = x; ui.v = null; ui.all = false; draw(true); await ask('view', { id: x }); } return refresh(); }
+    if (k === 'open') { ui.pick = null; if (ui.list && ui.list.cur !== x) { ui.list.cur = x; ui.v = null; ui.all = false; ui.hist = 0; draw(true); await ask('view', { id: x }); } return refresh(); }
     if (k === 'del') { ui.del = x; return draw(true); }
     if (k === 'delyes') { await ask('del', x); ui.v = null; return refresh(); }
     if (k === 'best') return ui.v && ui.v.recommended && change({ tq: ui.v.recommended });
@@ -282,6 +287,9 @@
     if (k === 'all') { ui.all = !ui.all; return refresh(); }
     if (k === 'set') { const j = x.indexOf(':'), f = x.slice(0, j), val = x.slice(j + 1), o = {}; o[f] = f === 'tq' ? Number(val) : val === '1'; return change(o); }
   }
+  view.addEventListener('scroll', e => { const x = e.target, H = (ui.v && ui.v.history) || []; if (!x.classList || !x.classList.contains('brhi')) return;          // (near the end of the History's rows: the next ones)
+    const n = ui.hist = x.querySelectorAll('tr').length - 1; if (n >= H.length || x.scrollTop + x.clientHeight < x.scrollHeight - 400) return;
+    ui.hist = n + MORE; x.querySelector('tbody').insertAdjacentHTML('beforeend', H.slice(n, ui.hist).map(bredRow).join('')); }, true);
   view.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-br]'); if (b) act(b.dataset.br); });
   view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.brj')) act(e.target.dataset.br); if (e.key === 'Enter' && e.target.dataset && /^(miv|mq)$/.test(e.target.dataset.bri || '')) act('mkok'); if (e.key === 'Enter' && e.target.dataset && /^(tq|min)$/.test(e.target.dataset.bri || '')) e.target.blur(); });
   view.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bri === 'find') { ui.find = e.target.value; draw(true); } const m = ui.pick && ui.pick.make, k = e.target.dataset && e.target.dataset.bri; if (m && k === 'miv') m.iv = e.target.value; if (m && k === 'mq') m.q = e.target.value; });
@@ -311,7 +319,7 @@
       '<li>' + t('When the eggs hatch, press \u201cCalculate\u201d for the next steps. The button turns gold when a new calculation is worth it.') + '</li>' +
       '</ol><h3>' + t('Good to know') + '</h3><ul>' +
       '<li>' + t('Both parents are used up in every breeding. Two Pok\u00e9mon can only breed when their qualities are 0.20 apart or less, so the plan often breeds food together first to bring it closer to the main line.') + '</li>' +
-      '<li>' + t('The food is every Pok\u00e9mon of the species on your accounts, not only the ones in the breeding box. The active one, the team and the ones at a gym are never used; locked ones and level 100+ only if you allow it.') + '</li>' +
+      '<li>' + t('The food is every Pok\u00e9mon of the species on your accounts, not only the ones in the breeding box. The active one and those in the team, in Safari or at a gym are never used; locked ones and level 100+ only if you allow it. The main line can stay in the team or in Safari until its turn.') + '</li>' +
       '<li>' + t('To keep a Pok\u00e9mon, tick \u201cIgnore\u201d in the list. \u201cMinimum food quality\u201d leaves out everything below it; empty it to use all your food.') + '</li>' +
       '<li>' + t('\u201cFood only\u201d plans as if you buy the items that are missing. \u201cFood + mochila\u201d never uses more than your accounts have.') + '</li>' +
       '<li>' + t('What is in your family deposit counts too, once you open its tab in the game (on any account). Open it again after a change: the game only sends it then.') + '</li>' +
