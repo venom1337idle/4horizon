@@ -215,11 +215,11 @@ function follow(plan, p, x) {
   open.forEach(z => {
     const real = n => (depOf(n) ? null : n), at = z.s.to === null ? real(z.A.account) || real(z.C.account) || (DEP ? DEP.reach[0] : 0) : z.s.to, all = B.needs({ a: 'a', b: 'b' }, { meta: { a: z.A, b: z.C } }, x.box).filter(n => n.what !== 'other-account'), key = { [B.keyOf(z.A)]: z.s.a, [B.keyOf(z.C)]: z.s.b };
     const up = chain(z.A.speciesId, z.C.speciesId) ? [z.A, z.C] : [z.C, z.A]; if (z.A.speciesId !== z.C.speciesId) all.push({ what: 'evolve', id: B.keyOf(up[0]), name: nameOf(up[1].speciesId) });          // (the game only breeds two of the same species)
-    [z.A, z.C].forEach(m => { const d = depOf(m.account); if (d) all.push({ what: 'depot', id: B.keyOf(m), to: d.reach.includes(at) ? at : d.reach[0] }); else if (!m.made && m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), to: at }); });
+    [z.A, z.C].forEach(m => { const d = depOf(m.account); if (d) all.push({ what: 'depot', id: B.keyOf(m), to: d.reach.includes(at) ? at : d.reach[0] }); else if (!m.made && m.account !== at) all.push({ what: 'trade', id: B.keyOf(m), from: m.account, to: at }); });
     // one that trains in the Safari (owner, 2026-12-28): it has to come out first, whatever comes next for the other one. From the team the game's own button takes it straight to the breeding box: only one that goes to another account leaves the team before
     const away = new Set([z.A, z.C].filter(m => m.safari).map(B.keyOf)), trades = new Set(all.filter(n => n.what === 'trade').map(n => n.id)), todo = all.filter(n => (n.what === 'safari' || n.what === 'level-lost' || !away.has(n.id)) && (n.what !== 'leave-team' || trades.has(n.id)));
     const next = ORDER.find(w => todo.some(n => n.what === w));          // one thing at a time: the next one to do
-    z.next = next || (away.size ? 'safari' : null); z.at = at; z.needs = todo.filter(n => n.what === next || n.what === 'safari' || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, to: n.to, name: n.name, team: n.team, until: n.until })); });
+    z.next = next || (away.size ? 'safari' : null); z.at = at; z.needs = todo.filter(n => n.what === next || n.what === 'safari' || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, from: n.from, to: n.to, name: n.name, team: n.team, until: n.until })); });
   return L;
 }
 // what changed since the plan that is worth a new calculation, or null. What its own steps used up does not count.

@@ -75,7 +75,7 @@
     safari: () => (left(n.until) ? t('Take {q} out of Safari (ends in {time})', { q: nm(n), time: dur(left(n.until)) }) : t('Take {q} out of Safari', { q: nm(n) })), unlock: () => t('Unlock {q}', { q: nm(n) }), 'not-active': () => t('{q} is the active one: change it', { q: nm(n) }), 'leave-team': () => t('Take {q} out of the team', { q: nm(n) }),
     evolve: () => t('Evolve {q} to {name} first: both parents must be the same species', { q: nm(n), name: esc(n.name || '') }),
     depot: () => t('Take {q} out of the family deposit in {name}', { q: nm(n), name: who(n.to) }),
-    trade: () => (ui.v && ui.v.depot && ui.v.depot.age !== undefined && !ui.v.depot.blocked ? t('Move {q} to {name} (trade or family deposit)', { q: nm(n), name: who(n.to) }) : t('Trade {q} to {name}', { q: nm(n), name: who(n.to) })), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
+    trade: () => t('Move {q} from {from} to {name}', { q: nm(n), from: who(n.from), name: who(n.to) }), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
   // one step: only the next thing to do, then "ready", then "started" (the planner follows the two Pok\u00e9mon live)
   function needs(s) {
     if (s.state === 'done') return '<span class="brk">\u2713 ' + t('Breeding started') + '</span>';
