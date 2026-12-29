@@ -51,7 +51,7 @@
   // ---------- the cards ----------
   function projects() {
     const L = (ui.list && ui.list.projects) || [];
-    return '<div class="card brp">' + title(t('Projects'), '') + L.map(p => '<div class="brj' + (ui.list.cur === p.id && !ui.pick ? ' on' : '') + '" data-br="open:' + esc(p.id) + '" role="button" tabindex="0">' + monPic(p.msid || p.sid, p.shiny, p.name) + '<div class="nm"><b>' + esc(p.name) + (p.shiny ? ' ' + star : '') + '</b><small>' +
+    return '<div class="card brp">' + title(t('Projects'), '') + L.map(p => '<div class="brj' + (ui.list.cur === p.id && !ui.pick ? ' on' : '') + '" data-br="open:' + esc(p.id) + '" role="button" tabindex="0">' + monPic(p.msid || p.sid, p.shiny, p.name) + '<div class="nm"><div class="n1"><b>' + esc(p.name) + (p.shiny ? ' ' + star : '') + '</b>' + (p.iv ? ivT(p.iv) : '') + '</div><small>' +
       (p.q === null ? '?' : qT(p.q)) + ' \u2192 ' + qT(p.tq) + '</small></div>' +
       (ui.del === p.id ? '<button type="button" class="brb del" data-br="delyes:' + esc(p.id) + '">' + t('Delete?') + '</button>' : '<button type="button" class="brx" data-br="del:' + esc(p.id) + '" title="' + t('Delete this project') + '" aria-label="' + t('Delete this project') + '">\u00d7</button>') + '</div>').join('') +
       '<button type="button" class="brb new' + (ui.pick ? ' on' : '') + '" data-br="new">+ ' + t('New project') + '</button></div>';

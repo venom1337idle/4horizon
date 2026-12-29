@@ -68,6 +68,7 @@ const done = async (id, auto) => { const was = P.ask('view', { id }); if (!auto 
   R.handle(1, 'breed-started', { egg: EGG }, 1200); R.handle(1, 'breeding', { slots: 1, eggs: [EGG] }, 1300);
   v = await done(p2); const all = JSON.stringify([v, P.ask('list'), JSON.parse(fs.readFileSync(file, 'utf8'))]);
   ok('the main line is in an egg: the plan goes on with the average of its projection (1.90 + 0.275 + 10% of the Qualidade\u2019s 0.10, cut to 2.18), and says so', !v.error && v.main.egg && v.main.egg.lo === 2050 && v.main.egg.hi === 2400 && v.main.q === 2180 && v.main.iv === 180, v.error || v.main);
+  ok('...the project list keeps its IV while it is in the egg', (x => x.iv === 180 && x.q === null)(P.ask('list').projects.find(x => x.id === v.project.id)), P.ask('list').projects);
   ok('the history keeps the potion used', v.history[0].potions.join() === 'strength,quality', v.history[0]);
   { const sent = []; let h; require('./ws-reader').attachReader({ debugger: { attach() {}, sendCommand: async () => {}, on(e, f) { h = f; } }, isDestroyed: () => false, once() {}, on() {}, executeJavaScript: async () => '' }, 9, (a, o) => sent.push(o));
     h({}, 'Network.webSocketFrameReceived', { response: { payloadData: JSON.stringify({ type: 'breeding', slots: 2, eggs: [EGG, Object.assign({}, EGG, { id: 'e9' })] }) } }); const E9 = (sent.find(o => o.eggs) || {}).eggs || [];
