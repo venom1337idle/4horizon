@@ -266,6 +266,7 @@
   const onOf = v => (v.foods ? v.foods.filter(f => f.on).map(f => f.sid) : null);
   async function act(a) {
     const i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i), x = i < 0 ? '' : a.slice(i + 1);
+    if (k === 'delyes' && ui.hold) return;          // (the second click of a double-click on the delete button: "Delete?" is under the mouse by then)
     if (k !== 'del' && ui.del) ui.del = null;
     if (k === 'new') { ui.find = ''; return pick('species'); }
     if (k === 'cancel') { ui.pick = null; draw(true); return refresh(); }
@@ -281,7 +282,7 @@
     if (k === 'main') return choose({ main: x });
     if (k === 'child') return change({ child: x });
     if (k === 'open') { ui.pick = null; if (ui.list && ui.list.cur !== x) { ui.list.cur = x; ui.v = null; ui.all = false; ui.hist = 0; draw(true); await ask('view', { id: x }); } return refresh(); }
-    if (k === 'del') { ui.del = x; return draw(true); }
+    if (k === 'del') { ui.del = x; clearTimeout(ui.hold); ui.hold = setTimeout(() => { ui.hold = 0; }, 500); return draw(true); }
     if (k === 'delyes') { await ask('del', x); ui.v = null; return refresh(); }
     if (k === 'best') return ui.v && ui.v.recommended && change({ tq: ui.v.recommended });
     if (k === 'calc') { if (!ui.list) return; await ask('view', { id: ui.list.cur, calc: true }); return refresh(); }
