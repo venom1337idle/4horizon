@@ -111,6 +111,8 @@
       if (v.failed && !v.busy) h += line(t('The plan could not be worked out.'), 'brw');
       if (v.busy) { /* the button shows how far it is */ }
       else if (!open && v.reached) { h += line(WHY.reached()); lit = false; }
+      else if (!v.free && !deep && (v.later || (!S.length && v.waiting))) {          // (every incubator busy: nothing to do until an egg hatches)
+        h += line((v.incubators === 1 ? t('The incubator is busy.') : t('All incubators are busy.')) + (E.ready ? ' ' + t('Hatch the ready egg, then press Calculate.') : E.next === null ? '' : ' ' + t('Next egg ready in {time}: press Calculate after it hatches.', { time: dur(E.next) })), E.ready ? 'gold' : ''); lit = false; }
       else if (!open && S.length && !deep && E.ready) { h += line(t('All steps are done. Hatch the ready egg first, then calculate.'), 'gold'); lit = false; }
       else if (!open && S.length && !deep && !v.free) { h += line(t('All steps are done.') + (E.next === null ? '' : ' ' + t('Next egg ready in {time}.', { time: dur(E.next) }))); lit = false; }
       else {
@@ -119,7 +121,6 @@
         else if (!S.length && !deep) h += line(WHY[v.why] ? WHY[v.why]() : v.waiting ? t('Wait for the eggs: every pair ready now would lower the chance or be wasted.') : WHY['no-pair']());
         if (v.changed) h += line((!open && S.length && !deep ? t('All steps are done.') + ' ' : '') + CHANGED[v.changed](), 'gold');
         else if (!open && S.length) h += line(t('All steps are done.'));
-        if (open && !v.free) h += line(t('No incubator is free: this is the next one to do.'));
         const rest = Math.min(v.free - open, v.leave || 0); if (S.length && !v.changed && rest > 0) h += line(rest === 1 ? t('Leave the other incubator empty for now: waiting for these results saves breedings.') : t('Leave the other {n} incubators empty for now: waiting for these results saves breedings.', { n: rest }));
       }
       const O = v.outlook; if (O && O.outOfStones > 0.2) h += '<div class="brw ln">\u26a0 ' + t('Stones are the limit: {n} in 100 runs use them all first.', { n: Math.round(O.outOfStones * 100) }) + '</div>';

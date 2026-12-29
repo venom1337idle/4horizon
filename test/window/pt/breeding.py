@@ -54,7 +54,7 @@ EXACT = {
   'Take {q} out of Safari (ends in {time})': 'Tire o {q} do Safari (termina em {time})', 'Take {q} out of Safari': 'Tire o {q} do Safari', 'in Safari, ends in {time}': 'no Safari, termina em {time}', 'in Safari': 'no Safari', 'not used: in Safari': 'não usado: no Safari',
   'Move {q} to the breeding box': 'Mova o {q} para a breeding box', 'Move both to the breeding box': 'Mova os dois para a breeding box', 'both in the breeding box': 'os dois na breeding box',
   'Unlock {q}': 'Desbloqueie o {q}', '{q} is the active one: change it': 'O {q} é o ativo: troque', 'Take {q} out of the team': 'Tire o {q} da equipe', 'Trade {q} to {name}': 'Passe o {q} para {name}', '{q} is level {n}': 'O {q} é nível {n}',
-  'No incubator is free: this is the next one to do.': 'Nenhuma incubadora livre: este é o próximo a fazer.',
+  'All incubators are busy.': 'Todas as incubadoras estão ocupadas.', 'The incubator is busy.': 'A incubadora está ocupada.', 'Hatch the ready egg, then press Calculate.': 'Choque o ovo pronto e aperte Calcular.', 'Next egg ready in {time}: press Calculate after it hatches.': 'Próximo ovo pronto em {time}: aperte Calcular depois que ele chocar.',
   'Leave the other incubator empty for now: waiting for these results saves breedings.': 'Deixe a outra incubadora vazia por enquanto: esperar estes resultados economiza breeds.',
   'Leave the other {n} incubators empty for now: waiting for these results saves breedings.': 'Deixe as outras {n} incubadoras vazias por enquanto: esperar estes resultados economiza breeds.',
   'Stones are the limit: {n} in 100 runs use them all first.': 'As pedras são o limite: em {n} de 100 simulações elas acabam antes.', 'The mochila was not read yet.': 'A mochila ainda não foi lida.',

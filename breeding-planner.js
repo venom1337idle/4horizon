@@ -337,13 +337,16 @@ function view(pid, opt) {
   if (opt && opt.calc && !running()) start(p, x, false);
   const J = plan || job, busy = running(), out = Object.assign(base, { busy, share: busy ? job.share : 1, why: J.why, failed: !!J.error || (!busy && !!job && job.pid === p.id && !!job.error), free: b.slots, incubators: b.incubators, notes: b.notes, stones: Object.assign({}, G.stoneNames || {}), types: typesOf(p.msid).map(y => ({ type: String(y).toUpperCase(), stone: (G.typeStones || {})[String(y).toUpperCase()] || null })),
     main: { id: p.main, q: b.pos.main.q, iv: b.pos.main.iv, account: b.pos.main.account, shiny: !!M.shiny, made: !!p.made, safari: M.safari || null, level: M.level || 1, egg: x.inEgg ? { readyAt: x.inEgg.readyAt, lo: M.lo, hi: M.hi } : null } });
+  // every incubator busy: a step cannot be started, and the eggs may change it. It is kept, but not shown (owner, 2026-12-29); later: how many are kept back
+  out.changed = plan && plan.frozen ? changed(plan, p, x, L) : null; out.later = 0;
+  if (!b.slots) { const n = L.length; L = L.filter(z => z.state === 'done' || z.state === 'lost'); out.later = n - L.length; }
   // the steps, as they are now
   const open = L.filter(z => z.state === 'open'), lineOf = m => (B.keyOf(m) === b.pos.main.id ? b.pos.main : { id: B.keyOf(m), q: T(m.quality), iv: m.iv, account: m.account, sid: m.speciesId }), side = (s, m) => ({ q: s.q, iv: s.iv, account: m ? m.account : s.account, locked: !!(m && m.locked), main: s.main, shiny: s.shiny });
   open.forEach(z => { z.la = lineOf(z.A); z.lc = lineOf(z.C); });
   const drink = potions(open.map(z => ({ a: z.la.id, b: z.lc.id, option: z.s.o, to: z.s.to })), { pos: Object.assign({}, b.pos, { lines: open.flatMap(z => [z.la, z.lc]).filter(l => l !== b.pos.main) }) }, x.box, p.all); out.mochila = mochila(p, x);
   const lack = B.short(open.map(z => ({ option: z.s.o, at: z.at, types: typesOf(chain(z.A.speciesId, z.C.speciesId) ? z.C.speciesId : z.A.speciesId) })), typesOf(p.sid), b.shiny, G, x.box.stock, p.all ? x.box.depot : null);
   open.forEach((z, i) => { z.potions = drink[i]; z.lack = lack[i]; }); L.sort((y, z) => y.s.show - z.s.show);
-  out.waiting = J.waiting || 0; out.leave = J.leave || 0; out.reached = !x.inEgg && b.pos.main.q >= p.tq; out.changed = plan && plan.frozen ? changed(plan, p, x, L) : null;
+  out.waiting = J.waiting || 0; out.leave = J.leave || 0; out.reached = !x.inEgg && b.pos.main.q >= p.tq;
   out.steps = plan && plan.frozen ? L.map(z => {
     const s = z.s, o = z.h && z.h.o || s.o, d = E.describe(s.a, s.b, o), pot = z.potions || (z.h ? ['strength', 'quality'].filter(k => z.h[k]).map(k => ({ id: k, from: null })) : []), qp = pot.some(y => y.id === 'quality');
     return { state: z.state, a: side(s.a, z.A), b: side(s.b, z.C), o, lo: d.lo, hi: Math.min(E.RULES.cap, d.hi + (qp ? B.POTION.add : 0)), avg: Math.min(E.RULES.cap, Math.round(d.avg + (qp ? B.POTION.add * B.POTION.chance : 0))), iv: d.iv, ivMaybe: d.ivMaybe, potions: pot, needs: z.needs || [], ready: z.state === 'open' && !z.next && z.slot, slot: z.slot, gone: (z.gone || []).map(y => ({ q: y.q, iv: y.iv })), lack: z.lack || null, to: s.to, kind: s.a.main ? 'main' : !s.a.built && !s.b.built ? 'new' : 'raise' };
