@@ -46,6 +46,11 @@ EXACT = {
   '{q} was used in another breeding: calculate again': 'O {q} foi usado em outro breed: calcule de novo', '{q} is on no account now. If it was sold or released, calculate again.': 'O {q} não está em nenhuma conta agora. Se foi vendido ou solto, calcule de novo.',
   'The goal or an option changed: calculate again.': 'A meta ou uma opção mudou: calcule de novo.', 'A step cannot be done any more: calculate again.': 'Um passo não dá mais para fazer: calcule de novo.', 'An egg hatched since this plan: calculate again.': 'Um ovo chocou depois deste plano: calcule de novo.',
   'An incubator is free: calculate the next steps.': 'Há uma incubadora livre: calcule os próximos passos.', 'Your food changed since this plan: calculate again.': 'Sua comida mudou depois deste plano: calcule de novo.', 'Your items changed since this plan: calculate again.': 'Seus itens mudaram depois deste plano: calcule de novo.',
+  # a step that may waste a good food
+  'When the main line’s egg hatches ({time}), {q} may be enough as it is: {n}% chance. Not in a hurry? Wait for it.': 'Quando o ovo da linha principal chocar ({time}), o {q} pode bastar como está: {n}% de chance. Sem pressa? Espere por ele.',
+  'The main line’s egg is ready. Hatch it first: {q} may be enough as it is ({n}% chance).': 'O ovo da linha principal está pronto. Choque ele primeiro: o {q} pode bastar como está ({n}% de chance).',
+  'The main line hatched at {main} and can eat this {q} now. Press Calculate before breeding these two.': 'A linha principal chocou em {main} e já pode comer este {q}. Aperte Calcular antes de cruzar estes dois.',
+  'The main line can already eat this {q}.': 'A linha principal já pode comer este {q}.',
   'All steps are done.': 'Todos os passos foram feitos.', 'All steps are done. Hatch the ready egg first, then calculate.': 'Todos os passos foram feitos. Choque primeiro o ovo pronto, depois calcule.', 'Next egg ready in {time}.': 'Próximo ovo pronto em {time}.', 'From the last calculation': 'Do último cálculo',
   'Working the plan out…': 'Calculando o plano…', 'Working it out…': 'Calculando…', 'The plan could not be worked out.': 'Não foi possível calcular o plano.',
   'Doubled': 'Custo dobrado', '{lo} to {hi}': '{lo} a {hi}', 'avg {q}': 'média {q}',

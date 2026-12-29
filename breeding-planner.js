@@ -222,6 +222,26 @@ function follow(plan, p, x) {
     z.next = next || (away.size ? 'safari' : null); z.at = at; z.needs = todo.filter(n => n.what === next || n.what === 'safari' || (n.what === 'level-lost' && n.level >= B.TRAINED)).map(n => ({ what: n.what, id: n.id, q: key[n.id].q, iv: key[n.id].iv, level: n.level, from: n.from, to: n.to, name: n.name, team: n.team, until: n.until })); });
   return L;
 }
+// A step that breeds two bred foods together while the main line may be able to eat one of them as it is (owner, 2026-12-29). It is only said: the steps, their pairs and the chances stay as they are.
+//   egg: the main line is in its egg, and that food is enough in at least a third of the ways it can hatch;  hatched: the main line came out of its egg after this plan;
+//   now: it could eat it when the plan was made (with only a few foods left the plan breeds two good ones together, so that none is left over).
+// Nothing is said when another food that is left would do as well, or when the main line is in a step itself. At most one step says it: the main line can only eat one of them.
+const MAYBE = 1 / 3;
+function enough(main, egg, l, gap, goal) {          // the chance that the main line can eat l as it is
+  if (!E.beats(main, l)) return 0;
+  if (!egg) return Math.abs(main.q - l.q) <= gap ? 1 : 0;
+  const from = T(egg.from.start / 1000), ways = E.PMF[(egg.doubled ? 'D' : 'N') + (egg.adupoke ? 'A' : '')], pot = egg.qualityPotion ? B.POTION.chance : 0;
+  const at = add => ways.reduce((s, w) => { const q = Math.min(E.RULES.cap, T((from + w.r + add) / 1000)); return s + (q < goal && Math.abs(q - l.q) <= gap ? w.p : 0); }, 0);
+  return (1 - pot) * at(0) + (pot ? pot * at(B.POTION.add) : 0);
+}
+function noteOf(plan, p, x, L) {
+  const M = x.b.pos.main, open = L.filter(z => z.state === 'open'), used = new Set(L.flatMap(z => [z.s.a.id, z.s.b.id])), can = l => enough(M, x.inEgg, l, x.b.pos.gap, p.tq);
+  if ((!x.inEgg && M.q >= p.tq) || open.some(z => z.s.a.main || z.s.b.main)) return null;
+  const best = open.filter(z => z.s.a.built && z.s.b.built).flatMap(z => [z.s.a, z.s.b].map(l => ({ z, l, c: can(l) }))).filter(y => y.c >= MAYBE).sort((y, w) => w.c - y.c || y.l.q - w.l.q || y.l.iv - w.l.iv)[0];
+  if (!best || x.b.pos.lines.some(l => !isEgg(l.id) && !used.has(bare(l.id)) && can(l) >= MAYBE)) return null;
+  const late = load().history.some(h => h.child && h.child.id === p.main && !plan.base.kids.includes(h.eggId));
+  return { z: best.z, note: { kind: x.inEgg ? 'egg' : late ? 'hatched' : 'now', q: best.l.q, main: M.q, chance: best.c } };
+}
 // what changed since the plan that is worth a new calculation, or null. What its own steps used up does not count.
 function changed(plan, p, x, L) {
   const b = x.b, was = plan.base, now = baseOf(p, x), did = L.filter(z => z.state === 'done'), open = L.filter(z => z.state === 'open' || z.state === 'missing').length, far = (a, c) => Math.abs(a - c) > a * 0.1;
@@ -347,9 +367,10 @@ function view(pid, opt) {
   const lack = B.short(open.map(z => ({ option: z.s.o, at: z.at, types: typesOf(chain(z.A.speciesId, z.C.speciesId) ? z.C.speciesId : z.A.speciesId) })), typesOf(p.sid), b.shiny, G, x.box.stock, p.all ? x.box.depot : null);
   open.forEach((z, i) => { z.potions = drink[i]; z.lack = lack[i]; }); L.sort((y, z) => y.s.show - z.s.show);
   out.waiting = J.waiting || 0; out.leave = J.leave || 0; out.reached = !x.inEgg && b.pos.main.q >= p.tq;
+  const said = plan && plan.frozen ? noteOf(plan, p, x, L) : null;
   out.steps = plan && plan.frozen ? L.map(z => {
     const s = z.s, o = z.h && z.h.o || s.o, d = E.describe(s.a, s.b, o), pot = z.potions || (z.h ? ['strength', 'quality'].filter(k => z.h[k]).map(k => ({ id: k, from: null })) : []), qp = pot.some(y => y.id === 'quality');
-    return { state: z.state, a: side(s.a, z.A), b: side(s.b, z.C), o, lo: d.lo, hi: Math.min(E.RULES.cap, d.hi + (qp ? B.POTION.add : 0)), avg: Math.min(E.RULES.cap, Math.round(d.avg + (qp ? B.POTION.add * B.POTION.chance : 0))), iv: d.iv, ivMaybe: d.ivMaybe, potions: pot, needs: z.needs || [], ready: z.state === 'open' && !z.next && z.slot, slot: z.slot, gone: (z.gone || []).map(y => ({ q: y.q, iv: y.iv })), lack: z.lack || null, to: s.to, kind: s.a.main ? 'main' : !s.a.built && !s.b.built ? 'new' : 'raise' };
+    return { state: z.state, a: side(s.a, z.A), b: side(s.b, z.C), o, lo: d.lo, hi: Math.min(E.RULES.cap, d.hi + (qp ? B.POTION.add : 0)), avg: Math.min(E.RULES.cap, Math.round(d.avg + (qp ? B.POTION.add * B.POTION.chance : 0))), iv: d.iv, ivMaybe: d.ivMaybe, potions: pot, needs: z.needs || [], ready: z.state === 'open' && !z.next && z.slot, slot: z.slot, gone: (z.gone || []).map(y => ({ q: y.q, iv: y.iv })), lack: z.lack || null, note: said && said.z === z ? said.note : null, to: s.to, kind: s.a.main ? 'main' : !s.a.built && !s.b.built ? 'new' : 'raise' };
   }) : null;
   // the numbers
   // days: the incubators work side by side, but the main line's own breedings come one after another
@@ -439,4 +460,4 @@ function init() {
   roster.onBreed(collect);
   electron.ipcMain.handle('breeding:ask', (e, what, arg) => (S && S.fromOurWindow && S.fromOurWindow(e) ? ask(what, arg) : null));          // only the app's own window, never a game panel
 }
-module.exports = { init, ask, collect, assign, _job: () => job, _plan: id => plans[id] || null, potionEgg, _potions: potions, _setGame: d => { data = d; if (d && d.G) E.setRules(d.G); }, _reset: f => { if (job && job.cancel) job.cancel(); job = null; plans = {}; tables = []; store = null; tried = false; fileName = f || null; }, _store: load };
+module.exports = { init, ask, collect, assign, enough, _job: () => job, _plan: id => plans[id] || null, potionEgg, _potions: potions, _setGame: d => { data = d; if (d && d.G) E.setRules(d.G); }, _reset: f => { if (job && job.cancel) job.cancel(); job = null; plans = {}; tables = []; store = null; tried = false; fileName = f || null; }, _store: load };

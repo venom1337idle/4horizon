@@ -92,6 +92,13 @@
   }
   const WHY = { reached: () => t('The goal is reached. Choose a higher one to go on.'), 'no-food': () => t('No food for this main line. Catch more of this species, or change the switches above.'), 'no-stones': () => t('Not enough stones for one breeding. Choose \u201cFood only\u201d to plan anyway.'),
     'out-of-reach': () => t('This goal is out of reach with the Pok\u00e9mon you have.'), 'no-pair': () => t('No two Pok\u00e9mon are close enough in quality to breed (0.20 at most).') };
+  // a step that may waste a good food (s.note, owner 2026-12-29). When the main line hatched after the plan it stands in place of the to-do: the thing to do then is Calculate
+  const instead = s => !!s.note && s.note.kind === 'hatched';
+  function noteT(v, s) {
+    const n = s.note, at = v.main && v.main.egg && v.main.egg.readyAt; if (!n || (n.kind === 'egg' && !at)) return ''; const q = qT(n.q), pc = Math.round(n.chance * 100);
+    return '<div class="note">' + (n.kind === 'hatched' ? t('The main line hatched at {main} and can eat this {q} now. Press Calculate before breeding these two.', { main: qT(n.main), q }) : n.kind === 'now' ? t('The main line can already eat this {q}.', { q }) :
+      left(at) ? t('When the main line\u2019s egg hatches ({time}), {q} may be enough as it is: {n}% chance. Not in a hurry? Wait for it.', { time: dur(left(at)), q, n: pc }) : t('The main line\u2019s egg is ready. Hatch it first: {q} may be enough as it is ({n}% chance).', { q, n: pc })) + '</div>';
+  }
   // why a new calculation is worth it (v.changed), as said beside the button
   const CHANGED = { options: () => t('The goal or an option changed: calculate again.'), lost: () => t('A step cannot be done any more: calculate again.'), hatched: () => t('An egg hatched since this plan: calculate again.'), free: () => t('An incubator is free: calculate the next steps.'),
     food: () => t('Your food changed since this plan: calculate again.'), items: () => t('Your items changed since this plan: calculate again.') };
@@ -107,7 +114,7 @@
     else {
       const open = S.filter(isOpen).length, E = eggsOf(v), line = (x, c) => '<div class="' + (c || 'brd') + ' ln">' + x + '</div>', deep = v.changed === 'options' || v.changed === 'lost';
       h = S.map((s, i) => '<div class="brs ' + s.state + '"><span class="no">' + (s.state === 'done' ? '\u2713' : i + 1) + '</span><div class="pr">' + dotN(s.a.account) + ' <b>' + qT(s.a.q) + '</b> ' + ivT(s.a.iv) + '<span class="plus">+</span>' + dotN(s.b.account) + ' <b>' + qT(s.b.q) + '</b> ' + ivT(s.b.iv) + '</div><div class="r"><b>' + t('{lo} to {hi}', { lo: qT(s.lo), hi: qT(s.hi) }) + '</b> <small>' + t('avg {q}', { q: qT(s.avg) }) + ' \u00b7 IV ' + s.iv + '</small></div>' +
-        '<div class="co"><span class="op">' + opt(s.o) + (s.potions || []).map(potionT).join('') + '</span></div><div class="r nd">' + needs(s) + '</div></div>').join('');
+        '<div class="co"><span class="op">' + opt(s.o) + (s.potions || []).map(potionT).join('') + '</span></div><div class="r nd">' + (instead(s) ? '' : needs(s)) + '</div>' + noteT(v, s) + '</div>').join('');
       if (v.failed && !v.busy) h += line(t('The plan could not be worked out.'), 'brw');
       if (v.busy) { /* the button shows how far it is */ }
       else if (!open && v.reached) { h += line(WHY.reached()); lit = false; }
