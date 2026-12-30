@@ -116,6 +116,18 @@ ok('goals: the chance goes down as the target goes up; the recommended one is th
   ok('...and it is the same number whether the goal is chosen or not', JSON.stringify(one) === JSON.stringify(at(4000)), [one, at(4000)]);
   ok('...a goal that is nearly sure or out of reach stays quick and as it was', at(3400).p >= .95 && at(3400).p === E.simulate(box(3400), [], 1200, 5).p, at(3400)); }
 
+// ---------- the minimum gap (a player's idea, owner 2026-12-29): while the goal is far a bred food is not eaten by one that is hardly better ----------
+E.setRules(null, { cap: 5000 });
+{ const quick = { slots: 3, avoidLeftovers: true, probe: 60, runs: 150, finalRuns: 600, exactLines: 4 }, key = m => [m.a, m.b].sort().join('+'), egg = Object.assign(L(2050, 90), { id: 'egg', wait: true }), gapOf = (p, m) => { const a = byId(p, m.a), b = byId(p, m.b), d = E.dominant(a, b); return d.q - (d === a ? b : a).q; };
+  // 2.20 with a bred 2.19 and bred ones that are all about as good: with an egg on its way they wait, and with nothing on its way the close pair is bred
+  const same = [L(2190, 150), L(2180, 140), L(2200, 130), L(2180, 120), L(2190, 110)], wait = E.plan(pos(L(2200, 184), same.concat(egg), 3600), quick), go = E.plan(pos(L(2200, 184), same, 3600), quick);
+  ok('a far goal: 2.20 does not eat a bred 2.19 while an egg is on its way', !wait.batch.length && wait.why === 'wait-egg', [wait.batch, wait.why]);
+  ok('...with nothing on its way there is nothing to wait for: a close pair is bred, never stuck', go.batch.length >= 1 && legal(pos(L(2200, 184), same, 3600), go.batch), [go.batch, go.why]);
+  const cheap = pos(L(2200, 184), same.concat(L(2050, 100), egg), 3600), c = E.plan(cheap, quick); ok('...a cheaper one is there: it is the one that is eaten', c.batch.length >= 1 && c.batch.every(m => gapOf(cheap, m) >= 50) && c.batch.some(m => key(m).includes('2050/100')), c.batch);
+  const stay = E.plan(pos(L(2200, 184), same.concat(egg), 3600), Object.assign({}, quick, { keep: go.batch, hold: true })); ok('...a step already on the screen stays', go.batch.every(m => stay.batch.some(x => key(x) === key(m))), [go.batch, stay.batch]);
+  const T = (t, a, b) => E.tooClose({ main: L(2200, 184), target: t }, a, b); ok('...near the goal (0.55 or less) any pair will do, and a caught food is never held back', T(2760, L(2200, 184), L(2190, 150)) && !T(2750, L(2200, 184), L(2190, 150)) && !T(3600, L(2200, 184), L(2150, 150)) && T(3600, L(2200, 184), L(2300, 150)) && !T(3600, L(1800, 160), L(1790, 100, false)));
+  let bad = null; for (let k = 0; k < 6 && !bad; k++) { const g = E.makeRng(400 + k), ls = [egg]; for (let i = 0; i < 14; i++) ls.push({ id: 'p' + i, q: 1600 + Math.floor(g() * 60) * 10, iv: 60 + Math.floor(g() * 110), built: i < 8 }); const p = pos(L(2200, 184), ls, 3400), o = E.plan(p, quick); if (!legal(p, o.batch) || o.batch.some(m => E.tooClose(p, byId(p, m.a), byId(p, m.b)))) bad = [k, o.batch]; }
+  ok('...random boxes: no step under the minimum gap while something is incubating', !bad, bad); }
 // ---------- the rules come from the game's data ----------
 E.setRules({ qualityCap: 6, maxQualityDiff: .25, incubateMs: 4 * 3600e3, normalDelta: { min: .06, max: .1 }, doubledDelta: { min: .1, max: .2 }, adupokeDelta: { min: .05, max: .3 } });
 ok('a game update that changes the cap, the gap or a bonus is followed (hunt-data.js cfg.breeding)', E.RULES.cap === 6000 && E.RULES.maxGap === 250 && E.RULES.eggHours === 4 && E.MIN.N === 60 && E.MAX.DA === 500);

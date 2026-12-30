@@ -371,9 +371,14 @@ const SURE = 4000;
 // how much longer the project gets with one more pair, in breedings: 0 = its child is always needed, 1 = never (a breeding for nothing). A lower chance counts too, unless luck alone can explain it
 const longer = (x, from) => { const dp = 400 * (from.p - x.p); return (Math.abs(dp) <= 2 * Math.hypot(x.se, from.se) ? 0 : dp) + x.breeds - from.breeds; };
 const NEED = 0.5, NEED_LOW = 0.85;          // up to here an incubator is better used than empty (played to the end, 3.60 with 6 incubators: 9 breedings in 3-4 turns; the version before bred 30 in 10). A low pair costs little: more is allowed
+// The minimum gap (a player's idea, owner 2026-12-29): while the goal is far a bred food is only eaten by a leader at least GAP above it (2.20 + 2.19 waits, 2.20 + 2.10 goes ahead): only the leader's quality counts, so the
+// 2.19 is worth more to a better line. Near the goal (NEAR: about two breedings) any pair will do. A caught food costs one catch whatever its quality: it is free of this. An incubator may stay empty for it (15% > 19% of them).
+// Whole projects from little food, the player catching every turn, 2.20 to 3.60: 27.0 > 23.4 turns, 137 > 112 breedings; one who stopped catching after 10 turns: 0% > 50% reached the goal. A gap of 0.10 was not better.
+const GAP = 50, NEAR = 550;
+function tooClose(pos, a, b) { const d = dominant(a, b), p = d === a ? b : a; return pos.target - pos.main.q > NEAR && !!p.built && d.q - p.q < GAP; }
 function plan(pos, opt) {
   // a line with wait: true is still in its egg: it counts for the chances, but no step uses it yet. opt.keep: the steps shown before [{ a, b, option }]: they stay when they are as good (hold: nothing hatched since they were worked out)
-  opt = Object.assign({ slots: 1, keep: [], hold: false, avoidLeftovers: false, probe: 300, runs: 1500, finalRuns: 6000, seed: 1, exactLines: 5, onProgress: null }, opt);
+  opt = Object.assign({ slots: 1, keep: [], hold: false, avoidLeftovers: false, probe: 300, runs: 1500, finalRuns: 6000, seed: 1, exactLines: 5, close: false, onProgress: null }, opt);          // (close: true = pairs under the minimum gap are allowed too)
   pos = Object.assign({ budget: 300 }, pos, { avoidLeftovers: !!opt.avoidLeftovers });
   const tell = x => { if (opt.onProgress) opt.onProgress(Math.min(1, x)); };
   if (!pos.lines.length || pos.main.q >= pos.target || stockOf(pos).units < 1) return { method: 'none', outlook: null, batch: [], why: pos.main.q >= pos.target ? 'reached' : !pos.lines.length ? 'no-food' : 'no-stones' };
@@ -391,7 +396,8 @@ function plan(pos, opt) {
   const byId = id => id === pos.main.id ? pos.main : lines.get(id), same = (m, k) => m.option === k.option && ((m.a === k.a && m.b === k.b) || (m.a === k.b && m.b === k.a)), kept = m => opt.keep.some(k => same(m, k));
   let cand = candidates(pos, far ? opt.slots + 2 : 0);
   opt.keep.forEach(k => { const a = byId(k.a), b = byId(k.b); if (a && b && a !== b && RULES.options[k.option] && gapOk(a, b, pos.gap) && !cand.some(m => same(m, k))) cand.push({ a: k.a, b: k.b, option: k.option }); });
-  cand = cand.filter(m => !byId(m.a).wait && !byId(m.b).wait);
+  let held = 0; const wide = m => { if (opt.close || kept(m) || !tooClose(pos, byId(m.a), byId(m.b))) return true; held++; return false; };          // (a step already on the screen stays)
+  cand = cand.filter(m => !byId(m.a).wait && !byId(m.b).wait && wide(m));
   let current = base, waited = null;
   // opt.hold (owner, 2026-12-28): nothing hatched since the steps on the screen were worked out, so they stay, and only the incubators that are left get new ones. Worked out again, many of them were swapped for
   // others that were only as good (1 in 10 on a far goal, 1 in 2 on a near one), and the trades and moves already made were for nothing. After a hatch the box is another one: they stay only when they are as good
@@ -441,6 +447,7 @@ function plan(pos, opt) {
       const tried = new Set(fin.map(c => c.m.a + '|' + c.m.b + c.m.option)), runs = far ? SURE : many, luckOf = opt.seed + (far ? 2e6 : 3e6), S0 = far ? waited : simulate(pos, batch, runs, luckOf), isFree = x => !used.has(x.id);
       // (S0: waiting, measured anew. The result of the step before was the luckiest of many: beside it every pair looked worse)
       let low = lowPairs(pos, isFree, far ? 4 : pick ? 6 : 12); if (!pick) low = low.concat(rawPairs(pos.lines.filter(x => !x.built && !x.wait && isFree(x)), pos.gap, 2));          // (two caught ones: only before it would stay empty)
+      low = low.filter(wide);
       // few Adupokes: the same pair without them too, or a low food would use up what a good one needs
       low = low.flatMap(m => (byId(m.a).q < pos.adFrom ? ['D'] : left.ad < 60 ? ['DA', 'D'] : ['DA']).map(option => ({ a: m.a, b: m.b, option }))).filter(m => can(left, m.option) && !tried.has(m.a + '|' + m.b + m.option));
       if (!far && low.length > 4) low = low.map(m => ({ m, s: S(simulate(pos, batch.concat(m), Math.max(100, opt.runs / 2), opt.seed)) })).sort((x, y) => x.s - y.s).slice(0, pick ? 3 : 5).map(x => x.m).sort((x, y) => low.indexOf(x) - low.indexOf(y));
@@ -461,6 +468,7 @@ function plan(pos, opt) {
     const a = byId(m.a), b = byId(m.b), d = describe(a, b, m.option), g = Math.abs(a.q - b.q);
     return Math.round(d.lost / 10) * 3 + (a.built && b.built ? 0 : a.built || b.built ? 2 : 4) + (g > pos.gap - 10 ? 5 : 0) + (a.account !== b.account ? 1.5 : 0) + (a.box === false ? 0.5 : 0) + (b.box === false ? 0.5 : 0) + (m.option === 'DA' ? 0 : 1) - (kept(m) ? 6 : 0) + Math.min(6, waste(a, b, pos.lines, pos.gap, x => !used.has(x.id)) / 25);
   }
+  if (!batch.length && held && !eggs) return plan(pos, Object.assign({}, opt, { close: true, onProgress: null }));          // (nothing is incubating, so there is nothing to wait for: a close pair is better than none)
   tell(1);
   return { method: 'simulation', outlook: base, batch, adFrom: pos.adFrom, why: batch.length ? null : eggs ? 'wait-egg' : 'no-pair' };
 }
@@ -505,4 +513,4 @@ function goals(pos, opt) {
   return { table: out, recommended: top() || null };
 }
 
-module.exports = { setBreathe, RULES, PMF, MIN, MAX, AVG, setRules, beats, dominant, describe, cheapest, chance, costTable, costToTarget, simulate, candidates, rawPairs, lowPairs, waste, solveExact, bands, plan, goals, makeRng };
+module.exports = { setBreathe, RULES, PMF, MIN, MAX, AVG, setRules, beats, dominant, describe, cheapest, chance, costTable, costToTarget, simulate, candidates, rawPairs, lowPairs, waste, solveExact, bands, plan, goals, makeRng, tooClose };

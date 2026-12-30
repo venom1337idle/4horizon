@@ -25,7 +25,9 @@ const BOXES = {
   items:   { what: 'few Adupokes and stones',           games: 32, main: [2.8, 180], goal: 0.55, inc: 3, bred: [16, [1.9, 2.6], [80, 150]], caught: [20, [1.5, 1.8], [60, 150]], stock: { ad: 7, units: 50 } },
   lowiv:   { what: 'main line with a low IV',           games: 40, main: [2.7, 112], goal: 0.45, inc: 3, bred: [14, [1.9, 2.6], [70, 160]], caught: [30, [1.5, 1.8], [50, 170]] },
   apart:   { what: 'incubators free at different times', games: 20, main: [2.9, 184], goal: 0.55, inc: 4, bred: [18, [1.9, 2.6], [80, 150]], caught: [20, [1.5, 1.8], [60, 150]], apart: true },
-  far:     { what: 'far goal, big box',                 games: 8,  main: [3.0, 186], goal: 0.95, inc: 6, bred: [8, [1.9, 2.6], [80, 150]], caught: [350, [1.5, 1.85], [50, 170]] }
+  far:     { what: 'far goal, big box',                 games: 8,  main: [3.0, 186], goal: 0.95, inc: 6, bred: [8, [1.9, 2.6], [80, 150]], caught: [350, [1.5, 1.85], [50, 170]] },
+  start:   { what: 'little food, keeps catching',       games: 20, main: [2.2, 184], goal: 1.4,  inc: 6, caught: [30, [1.5, 1.85], [50, 170]], more: { per: 6 } },          // (more: new caught ones every turn, until: the last turn that brings some. Added 2026-12-29: no box here showed what a minimum gap does)
+  stop:    { what: 'little food, stops catching',       games: 20, main: [2.2, 184], goal: 1.4,  inc: 6, caught: [30, [1.5, 1.85], [50, 170]], more: { per: 6, until: 10 } }
 };
 // (fewer simulations than the app uses, or a game would take minutes: both versions get the same)
 const RUNS = { probe: 100, runs: 400, finalRuns: 2400, exactLines: 4 };
@@ -41,16 +43,17 @@ const asked = pos => Object.assign({}, pos, { main: Object.assign({}, pos.main),
 // one project, played like a player who starts every step at once and presses Calculate when an incubator is free. An egg is known only by its average until it hatches, as in the app
 function play(E, B, game) {
   const pos = boxOf(E, B, game), rnd = E.makeRng(90001 + game * 104729), R = E.RULES, slots = [], roll = o => { let s = 0; for (const [a, b] of R.options[o].rolls) s += a * 10 + Math.floor(rnd() * ((b - a) * 10 + 1)); return Math.floor(s / 10) * 10; };
-  let tick = 0, n = 0, ad = 0, units = 0, next = 0, last = 0, gaveUp = 0;
+  let tick = 0, n = 0, ad = 0, units = 0, next = 0, last = 0, gaveUp = 0, wild = 0; const field = E.makeRng(50021 + game * 6151), one = r => r[0] + field() * (r[1] - r[0]), brings = () => !!B.more && (B.more.until === undefined || tick / 2 <= B.more.until);
   for (; tick < 2000; tick++) {          // (a breeding takes two ticks)
     for (let i = slots.length - 1; i >= 0; i--) if (slots[i].ready <= tick) {          // hatch
       const { egg, q } = slots[i]; slots.splice(i, 1); last = tick; delete egg.wait; egg.q = q;
     }
     if (pos.main.q >= pos.target && !pos.main.wait) break;
+    if (tick && tick % 2 === 0 && brings()) for (let i = 0; i < B.more.per; i++) pos.lines.push({ id: 'w' + wild++, q: Math.round(one(B.caught[1]) * 100) * 10, iv: Math.round(one(B.caught[2])), built: false, account: 1 + wild % 4, box: false });
     const open = (B.apart && tick === 0 ? Math.ceil(B.inc / 2) : B.inc) - slots.length;
     if (open > 0) {
       const o = E.plan(asked(pos), Object.assign({ slots: open, avoidLeftovers: B.avoid !== false, seed: 1 + tick }, RUNS));
-      if (!o.batch.length && !slots.length) { gaveUp = o.outlook ? o.outlook.p : 0; break; }          // nothing to breed (gaveUp: the chance the plan itself still saw: high = it is stuck, a bug)
+      if (!o.batch.length && !slots.length && !brings()) { gaveUp = o.outlook ? o.outlook.p : 0; break; }          // nothing to breed (gaveUp: the chance the plan itself still saw: high = it is stuck, a bug)
       for (const m of o.batch) {
         const by = id => (id === 'main' ? pos.main : pos.lines.find(x => x.id === id)), a = by(m.a), b = by(m.b), c = R.options[m.option];
         if (!a || !b || a === b || a.wait || b.wait || Math.abs(a.q - b.q) > pos.gap) throw new Error('a step that the game refuses: ' + JSON.stringify(m));
@@ -91,7 +94,7 @@ async function main() {
   const sides = [['now', path.join(ROOT, 'breeding-engine.js')]].concat(old ? [['old', old]] : []), todo = [], got = { now: {}, old: {} }, t0 = Date.now();
   for (const b of only) for (let g = 0; g < Math.max(2, Math.round(BOXES[b].games * share)); g++) for (const [side, file] of sides) todo.push({ box: b, game: g, side, file });
   for (const b of only.filter(x => BOXES[x].perfect)) for (let g = 0; g < Math.max(2, Math.round(BOXES[b].perfect.games * share)); g++) for (const [side, file] of sides) todo.push({ box: b, game: g, side, file, perfect: true });
-  const slow = { far: 9, hard: 5, easy: 3, apart: 3, allow: 3 }; todo.sort((x, y) => (slow[y.box] || 1) - (slow[x.box] || 1) || x.game - y.game);          // (the long ones first: no thread is left alone at the end)
+  const slow = { start: 10, stop: 10, far: 9, hard: 5, easy: 3, apart: 3, allow: 3 }; todo.sort((x, y) => (slow[y.box] || 1) - (slow[x.box] || 1) || x.game - y.game);          // (the long ones first: no thread is left alone at the end)
   const total = todo.length; let done = 0, said = 0; const errors = [];
   console.log(`${total} games, ${jobs} at once: ${only.join(', ')}`);
   await Promise.all(Array.from({ length: Math.min(jobs, total) }, () => new Promise((ok, no) => {

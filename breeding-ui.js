@@ -62,7 +62,7 @@
       '<button type="button" class="brb new' + (ui.pick ? ' on' : '') + '" data-br="new">+ ' + t('New project') + '</button></div>';
   }
   const left = until => (until && until > Date.now() ? until - Date.now() : 0);          // (of a training in the Safari; 0: it ended, or its end is not known)
-  // the options of the project in one line (owner, 2026-12-29): closed at first, "Edit" opens the buttons under it. In gold what is not the normal choice; "locked" and "level 100+" are said only when they are on
+  // the options of the project in one line (owner, 2026-12-29): closed at first (open for a project just made: that is when they are chosen), "Edit" opens the buttons under it. In gold what is not the normal choice; "locked" and "level 100+" are said only when they are on
   const MIN_FOOD = 1500;          // (the minimum of a new project: breeding-planner.js)
   function optsLine(v, mine) {
     const p = v.project, open = ui.opts === p.id, L = [], add = (x, own, wraps) => L.push('<span class="' + (wraps ? '' : 'nw') + (own ? ' own' : '') + '">' + x + '</span>');
@@ -295,7 +295,7 @@
     ui.timer = setTimeout(refresh, ui.v && ui.v.busy && !ui.pick ? 700 : 5000);
   }
   async function pick(step, sid, pid, shiny, make, food) { ui.pick = { step: step, sid: sid, pid: pid || null, shiny: !!shiny, make: make || null, edit: !!make, fam: null, bad: false, food: food || [sid] }; ui.picks = null; draw(true); const me = ui.pick, r = await Promise.all([ask(step === 'species' ? 'species' : 'mons', sid), step === 'species' ? null : ask('family', sid)]); if (ui.pick !== me) return; ui.picks = r[0] || []; me.fam = r[1]; draw(true); }
-  async function choose(c) { const P = ui.pick; if (P && P.fam) c = Object.assign({ food: foods().filter(f => f.on).map(f => f.sid) }, c); const f = document.activeElement; if (f && view.contains(f)) f.blur(); ui.pick = null; ui.v = null; draw(true); if (P && P.pid) await ask('set', { id: P.pid, change: c }); else await ask('add', Object.assign({ sid: P && P.sid }, c)); return refresh(); }
+  async function choose(c) { const P = ui.pick; if (P && P.fam) c = Object.assign({ food: foods().filter(f => f.on).map(f => f.sid) }, c); const f = document.activeElement; if (f && view.contains(f)) f.blur(); ui.pick = null; ui.v = null; draw(true); if (P && P.pid) await ask('set', { id: P.pid, change: c }); else { const id = await ask('add', Object.assign({ sid: P && P.sid }, c)); if (id) ui.opts = id; } return refresh(); }          // (a new project starts with its options open)
   async function change(c) { if (!ui.list) return; await ask('set', { id: ui.list.cur, change: c }); refresh(); }
   const onOf = v => (v.foods ? v.foods.filter(f => f.on).map(f => f.sid) : null);
   async function act(a) {
