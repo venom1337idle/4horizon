@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), view = $('view-breed');
-  const ui = { open: false, list: null, v: null, pick: null, picks: null, find: '', all: false, hist: 0, del: null, timer: null, seq: 0, none: false };
+  const ui = { open: false, list: null, v: null, pick: null, picks: null, find: '', all: false, hist: 0, del: null, timer: null, seq: 0, none: false, opts: null };          // (opts: the id of the project whose options are open)
 
   function ask(what, arg) {
     return new Promise(res => {
@@ -62,18 +62,31 @@
       '<button type="button" class="brb new' + (ui.pick ? ' on' : '') + '" data-br="new">+ ' + t('New project') + '</button></div>';
   }
   const left = until => (until && until > Date.now() ? until - Date.now() : 0);          // (of a training in the Safari; 0: it ended, or its end is not known)
+  // the options of the project in one line (owner, 2026-12-29): closed at first, "Edit" opens the buttons under it. In gold what is not the normal choice; "locked" and "level 100+" are said only when they are on
+  const MIN_FOOD = 1500;          // (the minimum of a new project: breeding-planner.js)
+  function optsLine(v, mine) {
+    const p = v.project, open = ui.opts === p.id, L = [], add = (x, own, wraps) => L.push('<span class="' + (wraps ? '' : 'nw') + (own ? ' own' : '') + '">' + x + '</span>');
+    if (v.foods) add(t('food: {list}', { list: v.foods.filter(f => f.on).map(f => esc(f.name)).join(' + ') }), false, true);
+    add(p.all ? t('all accounts') : mine ? t('only {name}', { name: mine }) : t('one account'), !p.all, true);
+    add(p.limit ? t('food + mochila') : t('food only'), p.limit);
+    add(p.avoid ? t('avoid leftovers') : t('allow leftovers'), !p.avoid);
+    if (p.locked) add(t('use locked'), true);
+    if (p.trained) add(t('use level 100+'), true);
+    add(p.min ? t('min {q}', { q: qT(p.min) }) : t('no minimum'), p.min !== MIN_FOOD);
+    return '<div class="brfold"><span class="brd">' + t('Options') + '</span><div class="sum">' + L.join(' <i>\u00b7</i> ') + '</div><button type="button" class="brb" data-br="fold" title="' + t('Show or hide the options of this project') + '" aria-expanded="' + open + '">' + (open ? t('Close') + ' \u25b4' : t('Edit') + ' \u25be') + '</button></div>';
+  }
   function head(v) {
     const p = v.project, m = v.main, mine = m ? who(m.account) : '';
     return '<div class="card">' + '<div class="brh">' + monPic(p.msid || p.sid, m && m.shiny, v.name) + '<div><b class="big">' + esc(v.name) + (m && m.shiny ? ' ' + star : '') + '</b>' +
       (m ? '<div><span class="brd">' + t('Main line') + '</span> <b>' + (m.egg ? rangeT([m.egg.lo, m.egg.hi]) : qT(m.q)) + '</b> \u00b7 ' + ivT(m.iv) + ' \u00b7 ' + dot(m.account) + ' ' + mine + '</div>' + (m.egg ? '<div class="brw">' + t('In an egg now: the plan uses the average of its projection.') + '</div>' : m.safari ? '<div class="brd">' + (left(m.safari.until) ? t('in Safari, ends in {time}', { time: dur(left(m.safari.until)) }) : t('in Safari')) + '</div>' : '') : '') + '</div><span class="grow"></span>' + (m && m.made ? btn(false, 'edit', t('Edit'), t('Type its new IV or quality')) : '') + btn(false, 'change', t('Change'), t('Choose another main line')) + types(v) + '</div>' +
       '<div class="bro"><span class="brd">' + t('Goal') + '</span><div class="nw">' + best(v) + ' <input type="number" data-bri="tq" min="1" max="5" step="0.05" value="' + q2(p.tq) + '" style="' + qCss(p.tq / 1000) + '" title="' + t('Quality wanted') + '" aria-label="' + t('Quality wanted') + '"></div>' +
-      '<span class="brd">' + t('Leftovers') + '</span><div>' + btn(p.avoid, 'set:avoid:1', t('Avoid'), t('Prefer plans that do not leave a bred Pok\u00e9mon unused')) + ' ' + btn(!p.avoid, 'set:avoid:0', t('Allow')) + '</div>' +
+      optsLine(v, mine) + (ui.opts !== p.id ? '' : '<span class="brd">' + t('Leftovers') + '</span><div>' + btn(p.avoid, 'set:avoid:1', t('Avoid'), t('Prefer plans that do not leave a bred Pok\u00e9mon unused')) + ' ' + btn(!p.avoid, 'set:avoid:0', t('Allow')) + '</div>' +
       '<span class="brd">' + t('Food from') + '</span><div>' + btn(p.all, 'set:all:1', t('All accounts')) + (p.made ? '' : ' ' + btn(!p.all, 'set:all:0', mine ? t('Only {name}', { name: mine }) : t('One account'))) + '</div>' +
       '<span class="brd">' + t('Limit by') + '</span><div>' + btn(!p.limit, 'set:limit:0', t('Food only'), t('Only your Pok\u00e9mon limit the plan: what is missing of the rest is shown to buy')) + ' ' + btn(p.limit, 'set:limit:1', t('Food + mochila'), t('The plan never uses more Adupokes or stones than the accounts have')) + '</div>' +
       '<span class="brd">' + t('Locked') + '</span><div>' + btn(!p.locked, 'set:locked:0', t('Don\u2019t use')) + ' ' + btn(p.locked, 'set:locked:1', t('Use'), t('Locked Pok\u00e9mon count as food too: the plan says which one to unlock')) + '</div>' +
       '<span class="brd">' + t('Level 100+') + '</span><div>' + btn(!p.trained, 'set:trained:0', t('Don\u2019t use')) + ' ' + btn(p.trained, 'set:trained:1', t('Use'), t('Pok\u00e9mon of level 100 and up count as food too')) + '</div>' +
       (v.foods ? '<div class="brmin">' + foodRow(v.foods, 'food:') + '</div>' : '') +
-      '<div class="brmin"><span class="brd">' + t('Minimum food quality') + '</span> <input type="number" data-bri="min" min="0" max="5" step="0.05" value="' + (p.min ? q2(p.min) : '') + '"' + (p.min ? ' style="' + qCss(p.min / 1000) + '"' : '') + ' placeholder="\u2014" title="' + t('Food below this quality is ignored. Empty: every food counts.') + '" aria-label="' + t('Minimum food quality') + '">' + (p.min && v.low ? '<span class="brd">' + t('{n} below {q} left out', { n: n0(v.low), q: qT(p.min) }) + '</span>' : '') + '</div></div></div>';
+      '<div class="brmin"><span class="brd">' + t('Minimum food quality') + '</span> <input type="number" data-bri="min" min="0" max="5" step="0.05" value="' + (p.min ? q2(p.min) : '') + '"' + (p.min ? ' style="' + qCss(p.min / 1000) + '"' : '') + ' placeholder="\u2014" title="' + t('Food below this quality is ignored. Empty: every food counts.') + '" aria-label="' + t('Minimum food quality') + '">' + (p.min && v.low ? '<span class="brd">' + t('{n} below {q} left out', { n: n0(v.low), q: qT(p.min) }) + '</span>' : '') + '</div>') + '</div></div>';
   }
   const nm = n => qT(n.q) + (n.twin ? ' ' + ivT(n.iv) : '');          // (two of the same quality in one step: the IV tells them apart)
   const need = n => ({ 'to-breeding-box': () => (n.team ? t('Move {q} from the team to the breeding box', { q: nm(n) }) : t('Move {q} to the breeding box', { q: nm(n) })),
@@ -96,7 +109,7 @@
     if (L.length) return '<span class="brw">' + L.map(([n, x], i) => (i ? ' \u00b7 ' : '') + (n && (!i || n !== L[i - 1][0]) ? named(n) : '') + x).join('') + '</span>';
     const here = at(s.to || s.a.account); return (here ? named(here) : '') + (s.ready ? '<span class="brk">\u2713 ' + t('Ready: start the breeding') + '</span>' : '<span class="brk">\u2713 ' + t('both in the breeding box') + '</span>');
   }
-  const WHY = { reached: () => t('The goal is reached. Choose a higher one to go on.'), 'no-food': () => t('No food for this main line. Catch more of this species, or change the switches above.'), 'no-stones': () => t('Not enough stones for one breeding. Choose \u201cFood only\u201d to plan anyway.'),
+  const WHY = { reached: () => t('The goal is reached. Choose a higher one to go on.'), 'no-food': () => t('No food for this main line. Catch more of this species, or change the options above.'), 'no-stones': () => t('Not enough stones for one breeding. Choose \u201cFood only\u201d to plan anyway.'),
     'out-of-reach': () => t('This goal is out of reach with the Pok\u00e9mon you have.'), 'no-pair': () => t('No two Pok\u00e9mon are close enough in quality to breed (0.20 at most).') };
   // a step that may waste a good food (s.note, owner 2026-12-29). When the main line hatched after the plan it stands in place of the to-do: the thing to do then is Calculate
   const instead = s => !!s.note && s.note.kind === 'hatched';
@@ -287,6 +300,7 @@
     if (k === 'delyes' && ui.hold) return;          // (the second click of a double-click on the delete button: "Delete?" is under the mouse by then)
     if (k !== 'del' && ui.del) ui.del = null;
     if (k === 'new') { ui.find = ''; return pick('species'); }
+    if (k === 'fold') { const id = ui.v && ui.v.project && ui.v.project.id; ui.opts = ui.opts === id ? null : id; draw(true); const b = view.querySelector('[data-br="fold"]'); if (b) b.focus({ preventScroll: true }); return; }          // (the button is a new one after the drawing: the keyboard stays on it)
     if (k === 'cancel') { ui.pick = null; draw(true); return refresh(); }
     if (k === 'species') return pick('main', Number(x));
     if (k === 'change') return ui.v && pick('main', ui.v.project.msid, ui.v.project.id, ui.v.main && ui.v.main.shiny, null, onOf(ui.v));
@@ -299,7 +313,7 @@
     if (k === 'mkok') { const K = ui.pick; if (!K || !K.make) return; const g = madeOf(K.make); if (!g.made) { K.bad = true; return draw(true); } return choose({ made: g.made }); }
     if (k === 'main') return choose({ main: x });
     if (k === 'child') return change({ child: x });
-    if (k === 'open') { ui.pick = null; if (ui.list && ui.list.cur !== x) { ui.list.cur = x; ui.v = null; ui.all = false; ui.hist = 0; draw(true); await ask('view', { id: x }); } return refresh(); }
+    if (k === 'open') { ui.pick = null; if (ui.list && ui.list.cur !== x) { ui.list.cur = x; ui.v = null; ui.all = false; ui.hist = 0; ui.opts = null; draw(true); await ask('view', { id: x }); } return refresh(); }
     if (k === 'del') { ui.del = x; clearTimeout(ui.hold); ui.hold = setTimeout(() => { ui.hold = 0; }, 500); return draw(true); }
     if (k === 'delyes') { await ask('del', x); ui.v = null; return refresh(); }
     if (k === 'best') return ui.v && ui.v.recommended && change({ tq: ui.v.recommended });
@@ -324,7 +338,7 @@
   function show(on) {
     if (ui.open === !!on) return; ui.open = !!on;
     document.body.classList.toggle('breed', ui.open); const b = $('btnBreed'); b.classList.toggle('on', ui.open); b.setAttribute('aria-pressed', String(ui.open));
-    if (ui.open) { $('mainScroll').scrollTop = 0; draw(true); refresh(); } else { clearTimeout(ui.timer); ui.seq++; ask('close'); }
+    if (ui.open) { ui.opts = null; $('mainScroll').scrollTop = 0; draw(true); refresh(); } else { clearTimeout(ui.timer); ui.seq++; ask('close'); }
   }
   $('btnBreed').addEventListener('click', () => { if (typeof setOvOpen === 'function') setOvOpen(false); show(true); });
   // the Overview button: from here it only goes back to the Overview (in the capture phase: its own click, which folds the Overview, must not run too)
@@ -335,6 +349,7 @@
   const infoHtml = () => '<h3>' + t('How Breeding works') + '</h3><p>' + t('It plans how to raise one Pok\u00e9mon (the main line) to the quality you want, by breeding it with others of the same species you already have (the food). It only reads the game: you start every breeding yourself.') + '</p><h3>' + t('How to use it') + '</h3><ol>' +
       '<li>' + t('Press \u201cNew project\u201d, then choose the species and the main line. The child keeps the IVs of the parent with the higher IV, so choose one with a high IV.') + ' ' + t('\u201cCreate\u201d is for one that is on none of your accounts.') + '</li>' +
       '<li>' + t('Choose the goal. \u201cBest for my food\u201d picks the highest quality with a chance of 80% or more.') + '</li>' +
+      '<li>' + t('The \u201cOptions\u201d line under the goal says how the project is set. Press \u201cEdit\u201d to change it; what is in gold is not the normal choice.') + '</li>' +
       '<li>' + t('Follow the steps in \u201cBreed now\u201d. Each one says what to do next: unlock, move to another account, put in the breeding box, start the breeding.') + '</li>' +
       '<li>' + t('When the eggs hatch, press \u201cCalculate\u201d for the next steps. The button turns gold when a new calculation is worth it.') + '</li>' +
       '</ol><h3>' + t('Good to know') + '</h3><ul>' +

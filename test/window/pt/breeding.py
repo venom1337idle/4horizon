@@ -39,6 +39,11 @@ EXACT = {
   'Locked Pokémon count as food too: the plan says which one to unlock': 'Os Pokémon bloqueados também contam como comida: o plano diz qual desbloquear',
   'Pokémon of level 100 and up count as food too': 'Os Pokémon de nível 100 ou mais também contam como comida',
   'Minimum food quality': 'Qualidade mínima da comida', 'Food below this quality is ignored. Empty: every food counts.': 'A comida abaixo desta qualidade é ignorada. Vazio: toda comida conta.', '{n} below {q} left out': '{n} abaixo de {q} de fora',
+  # the options in one line
+  'Options': 'Opções', 'Show or hide the options of this project': 'Mostrar ou esconder as opções deste projeto', 'food: {list}': 'comida: {list}', 'all accounts': 'todas as contas', 'only {name}': 'só {name}', 'one account': 'uma conta',
+  'food only': 'só comida', 'food + mochila': 'comida + mochila', 'avoid leftovers': 'evitar sobras', 'allow leftovers': 'permitir sobras', 'use locked': 'usar bloqueados', 'use level 100+': 'usar nível 100+',
+  'min {q}': 'mín. {q}', 'no minimum': 'sem mínimo',
+  'The “Options” line under the goal says how the project is set. Press “Edit” to change it; what is in gold is not the normal choice.': 'A linha “Opções”, abaixo da meta, mostra como o projeto está configurado. Aperte “Editar” para mudar; o que está em dourado não é a escolha normal.',
   # breed now
   'Missing in {name}: {list}': 'Falta em {name}: {list}',
   'Breed now': 'Cruzar agora', '1 incubator free': '1 incubadora livre', '{n} incubators free': '{n} incubadoras livres', 'Calculate': 'Calcular', 'Calculating… {n}%': 'Calculando… {n}%', 'Work out the next steps with what you have now': 'Calcular os próximos passos com o que você tem agora',
@@ -66,7 +71,7 @@ EXACT = {
   'Leave the other {n} incubators empty for now: waiting for these results saves breedings.': 'Deixe as outras {n} incubadoras vazias por enquanto: esperar estes resultados economiza breeds.',
   'Stones are the limit: {n} in 100 runs use them all first.': 'As pedras são o limite: em {n} de 100 simulações elas acabam antes.', 'The mochila was not read yet.': 'A mochila ainda não foi lida.',
   'Wait for the eggs: every pair ready now would lower the chance or be wasted.': 'Espere os ovos: todo par pronto agora baixaria a chance ou seria desperdiçado.', 'The goal is reached. Choose a higher one to go on.': 'Meta alcançada. Escolha uma maior para continuar.',
-  'No food for this main line. Catch more of this species, or change the switches above.': 'Sem comida para esta linha principal. Capture mais desta espécie ou mude as opções acima.',
+  'No food for this main line. Catch more of this species, or change the options above.': 'Sem comida para esta linha principal. Capture mais desta espécie ou mude as opções acima.',
   'Not enough stones for one breeding. Choose “Food only” to plan anyway.': 'Faltam pedras para um breed. Escolha “Só comida” para planejar mesmo assim.',
   'This goal is out of reach with the Pokémon you have.': 'Esta meta está fora de alcance com os Pokémon que você tem.', 'No two Pokémon are close enough in quality to breed (0.20 at most).': 'Não há dois Pokémon com qualidades próximas o bastante para cruzar (no máximo 0,20).',
   'The main line is on no account now. In the middle of a trade, just wait: the plan goes on when it arrives. If it was sold, released or bred while 4horizon was closed, press Change and choose another.': 'A linha principal não está em nenhuma conta agora. No meio de uma troca, é só esperar: o plano continua quando ela chegar. Se foi vendida, solta ou cruzada com o 4horizon fechado, aperte Trocar e escolha outra.',
