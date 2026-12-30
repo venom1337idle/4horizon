@@ -37,9 +37,9 @@
   const stuff = c => Object.keys(c.stones).filter(k => c.stones[k]).map(k => n0(c.stones[k]) + ' ' + esc(stone(k))).concat(c.adupokes ? [n0(c.adupokes) + ' Adupoke'] : []).join(' \u00b7 ');
   // estimates: rounded, so that they do not look surer than they are
   const pct = p => (p >= 0.995 ? '100%' : p > 0.95 ? '&gt;95%' : p === 0 ? '0%' : p < 0.05 ? '&lt;5%' : '~' + Math.round(p * 20) * 5 + '%');
-  const nT = n => (n >= 20 ? '~' : '') + n0(n), daysT = d => (d >= 10 ? '~' + n0(Math.round(d)) : I18N.num(d, 1));
+  const nT = n => (n >= 20 ? '~' : '') + n0(n), daysT = d => (d < 1 ? Math.round(d * 24) + ' h' : d >= 10 ? '~' + n0(Math.round(d)) : I18N.num(d, 1));
   const btn = (on, act, text, tip) => '<button type="button" class="brb' + (on ? ' on' : '') + '" data-br="' + act + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + ' aria-pressed="' + !!on + '">' + text + '</button>';
-  const title = (text, right) => '<div class="brt"><span>' + text + '</span><span class="grow"></span>' + (right ? '<span class="brd">' + right + '</span>' : '') + '</div>';
+  const title = (text, right, beside) => '<div class="brt"><span>' + text + '</span>' + (beside ? '<span class="brd">' + beside + '</span>' : '') + '<span class="grow"></span>' + (right ? '<span class="brd">' + right + '</span>' : '') + '</div>';
 
   // the highest goal with a good chance with the food there is now (the table's own numbers: nothing else is worked out)
   const best = v => { const r = v.recommended, on = !!r && v.project.tq === r, tip = r ? t('The highest goal with a chance of 80% or more with the food you have now: {q}', { q: q2(r) }) : v.busy ? t('Working it out\u2026') : t('No goal reaches a chance of 80% with the food you have now.');
@@ -73,7 +73,7 @@
       '<span class="brd">' + t('Locked') + '</span><div>' + btn(!p.locked, 'set:locked:0', t('Don\u2019t use')) + ' ' + btn(p.locked, 'set:locked:1', t('Use'), t('Locked Pok\u00e9mon count as food too: the plan says which one to unlock')) + '</div>' +
       '<span class="brd">' + t('Level 100+') + '</span><div>' + btn(!p.trained, 'set:trained:0', t('Don\u2019t use')) + ' ' + btn(p.trained, 'set:trained:1', t('Use'), t('Pok\u00e9mon of level 100 and up count as food too')) + '</div>' +
       (v.foods ? '<div class="brmin">' + foodRow(v.foods, 'food:') + '</div>' : '') +
-      '<div class="brmin"><span class="brd">' + t('Minimum food quality') + '</span> <input type="number" data-bri="min" min="0" max="5" step="0.05" value="' + (p.min ? q2(p.min) : '') + '"' + (p.min ? ' style="' + qCss(p.min / 1000) + '"' : '') + ' placeholder="\u2014" title="' + t('Food below this quality is ignored. Empty: every food counts.') + '" aria-label="' + t('Minimum food quality') + '">' + (p.min && v.low !== undefined ? '<span class="brd">' + t('{n} below {q} left out', { n: n0(v.low), q: qT(p.min) }) + '</span>' : '') + '</div></div></div>';
+      '<div class="brmin"><span class="brd">' + t('Minimum food quality') + '</span> <input type="number" data-bri="min" min="0" max="5" step="0.05" value="' + (p.min ? q2(p.min) : '') + '"' + (p.min ? ' style="' + qCss(p.min / 1000) + '"' : '') + ' placeholder="\u2014" title="' + t('Food below this quality is ignored. Empty: every food counts.') + '" aria-label="' + t('Minimum food quality') + '">' + (p.min && v.low ? '<span class="brd">' + t('{n} below {q} left out', { n: n0(v.low), q: qT(p.min) }) + '</span>' : '') + '</div></div></div>';
   }
   const nm = n => qT(n.q) + (n.twin ? ' ' + ivT(n.iv) : '');          // (two of the same quality in one step: the IV tells them apart)
   const need = n => ({ 'to-breeding-box': () => (n.team ? t('Move {q} from the team to the breeding box', { q: nm(n) }) : t('Move {q} to the breeding box', { q: nm(n) })),
@@ -177,12 +177,12 @@
     const src = p.limit ? t('with your food and mochila') : t('with your food, buying the rest');
     const O = v.outlook, half = O && O.p >= 0.5, few = t('fewer than half of the runs get there');
     return '<div class="brn' + (old(v) ? ' old' : '') + '"' + (old(v) ? ' title="' + t('From the last calculation') + '"' : '') + '>' + tile(t('Chance of {q}', { q: qT(p.tq) }), O ? pct(O.p) : wait, src, O ? col(O.p) : '') + tile(t('Breedings'), O ? (half ? nT(O.n50) : '\u2014') : wait, O ? (half ? (O.p >= 0.9 ? t('typical \u00b7 unlucky {n}', { n: nT(O.n90) }) : t('typical \u00b7 {n} in 100 runs fall short', { n: Math.round((1 - O.p) * 20) * 5 })) : few) : '') +
-      tile(t('Time'), O ? (half ? t('{n} days', { n: daysT(O.days) }) : '\u2014') : wait, inc) + tile(t('Cost, typical'), O ? (half ? goldT(O.cost.gold) : '\u2014') : wait, O && half ? stuff(O.cost) + buyT(O.cost.buy) : O ? few : '') + '</div>';
+      tile(t('Time'), O ? (half ? (O.days < 1 ? daysT(O.days) : O.days === 1 ? t('1 day') : t('{n} days', { n: daysT(O.days) })) : '\u2014') : wait, inc) + tile(t('Cost, typical'), O ? (half ? goldT(O.cost.gold) : '\u2014') : wait, O && half ? stuff(O.cost) + buyT(O.cost.buy) : O ? few : '') + '</div>';
   }
   function far(v) {
     const R = v.goals; let h;
     if (!R) h = '<div class="brd">' + (v.busy ? t('Working it out\u2026') : '\u2014') + '</div>';
-    else h = '<table><tr><th>' + t('Target') + '</th><th>' + t('Chance') + '</th><th>' + t('Typical') + '</th><th>' + t('Unlucky') + '</th><th>' + t('Days') + '</th><th></th></tr>' + R.map(g => '<tr class="' + (g.goal ? 'sel' : g.p < 0.2 ? 'off' : 'pick') + '"' + (g.goal ? '' : ' data-br="set:tq:' + g.target + '" title="' + t('Make this the goal') + '"') + '><td><b>' + qT(g.target) + '</b></td><td><span class="brbar"><i style="width:' + Math.round(g.p * 100) + '%"></i></span>' + pct(g.p) + '</td><td>' + (g.p >= 0.5 ? nT(g.n50) : '\u2014') + '</td><td>' + (g.p >= 0.9 ? nT(g.n90) : '\u2014') + '</td><td>' + (g.p >= 0.5 ? daysT(g.days) : '\u2014') + '</td><td class="brd">' +
+    else h = '<table><tr><th>' + t('Target') + '</th><th>' + t('Chance') + '</th><th>' + t('Typical') + '</th><th>' + t('Unlucky') + '</th><th>' + t('Days') + '</th><th></th></tr>' + R.map(g => '<tr class="' + (g.goal ? 'sel' : g.p < 0.2 ? 'off' : 'pick') + '"' + (g.goal ? '' : ' data-br="set:tq:' + g.target + '" title="' + t('Make this the goal') + '"') + '><td><b>' + qT(g.target) + '</b></td><td><span class="brbar"><i style="width:' + Math.round(g.p * 100) + '%"></i></span>' + pct(g.p) + '</td><td>' + (g.p >= 0.5 ? nT(g.n50) : '\u2014') + '</td><td>' + (g.p >= 0.9 ? nT(g.n90) : '\u2014') + '</td><td>' + (g.p >= 0.5 ? daysT(g.days) : '\u2014') + '</td><td class="brd why">' +
       (g.goal ? '<span class="gold">' + t('your goal') + '</span>' : g.target === v.recommended ? t('best for your food') : g.p < 0.2 ? (g.stones ? t('not enough stones') : t('not enough food')) : '') + '</td></tr>').join('') + '</table>';
     return '<div class="card' + (old(v) ? ' old' : '') + '">' + title(t('How far can it go?'), old(v) ? '<span class="gold">' + t('From the last calculation') + '</span>' : '') + h + '</div>';
   }
@@ -195,9 +195,9 @@
   }
   const USE = { active: () => t('not used: the active one'), safari: () => t('not used: in Safari'), team: () => t('not used: in the team'), locked: () => t('not used: locked'), gym: () => t('not used: at a gym'), trained: () => t('not used: level 100+'), iv: () => t('not used: higher IV than the main line'), ditto: () => t('not used: Ditto'), project: () => t('not used: main line of another project'), off: () => t('ignored') };
   function pool(v) {
-    const rows = (v.list || []).map(m => '<tr class="' + (m.use === 'main' ? 'sel' : USE[m.use] ? 'off' : '') + '"><td><b>' + (m.range ? rangeT(m.range) : qT(m.q)) + '</b>' + (m.shiny ? ' ' + star : '') + (m.name ? ' <small class="brd">' + esc(m.name) + '</small>' : '') + '</td><td>' + ivT(m.iv) + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + (m.box ? '<span class="brk" title="' + t('In the breeding box') + '">\u2713 ' + t('in box') + '</span>' : m.safari ? '<span class="brd">' + t('in Safari') + '</span>' : '') + '</td><td>' +
+    const rows = (v.list || []).map(m => '<tr class="' + (m.use === 'main' ? 'sel' : USE[m.use] ? 'off' : '') + '"><td><b>' + (m.range ? rangeT(m.range) : qT(m.q)) + '</b>' + (m.shiny ? ' ' + star : '') + (m.name ? ' <small class="brd">' + esc(m.name) + '</small>' : '') + '</td><td>' + ivT(m.iv) + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + (m.box ? '<span class="brk" title="' + t('In the breeding box') + '">\u2713 ' + t('in box') + '</span>' : m.safari ? '<span class="brd">' + t('in Safari') + '</span>' : '') + '</td><td' + (USE[m.use] ? ' class="brd why"' : '') + '>' +
       (m.use === 'main' ? '<span class="gold">' + t('main line') + '</span>' : USE[m.use] ? USE[m.use]() : m.use === 'egg' ? '<span class="brd">' + t('in an egg') + '</span>' : '\u2713') + (m.step ? ' ' + t('step {n}', { n: m.step }) : '') + (m.locked && !USE[m.use] && m.use !== 'main' ? ' <span class="brw">' + t('locked') + '</span>' : '') + '</td><td>' + (m.id && (m.use === 'food' || m.use === 'off') ? '<label class="brig"><input type="checkbox" data-brig="' + esc(m.id) + '"' + (m.use === 'off' ? ' checked' : '') + ' title="' + t('Ignore: never use this one as food in this project') + '" aria-label="' + t('Ignore') + ' ' + q2(m.q) + '"></label>' : '') + '</td></tr>').join('');
-    return '<div class="card">' + title(t('Pok\u00e9mon of this species'), t('{n} can be food', { n: n0(v.food || 0) }) + (v.inBox ? ' \u00b7 ' + t('{n} in the box', { n: n0(v.inBox) }) : '') + (v.ignored ? ' \u00b7 ' + t('{n} ignored', { n: n0(v.ignored) }) : '')) + '<div class="brl' + (v.all ? ' all' : '') + '"><table><tr><th>' + t('Quality') + '</th><th>IV</th><th>' + t('Account') + '</th><th>' + t('Box') + '</th><th>' + t('Use') + '</th><th>' + t('Ignore') + '</th></tr>' + rows + '</table></div><div class="brd ln">' +
+    return '<div class="card">' + title(t('Pok\u00e9mon of this species'), (v.food === 1 ? t('1 can be food') : t('{n} can be food', { n: n0(v.food || 0) })) + (v.inBox ? ' \u00b7 ' + t('{n} in the box', { n: n0(v.inBox) }) : '') + (v.ignored ? ' \u00b7 ' + (v.ignored === 1 ? t('1 ignored') : t('{n} ignored', { n: n0(v.ignored) })) : '')) + '<div class="brl' + (v.all ? ' all' : '') + '"><table><tr><th>' + t('Quality') + '</th><th>IV</th><th>' + t('Account') + '</th><th>' + t('Box') + '</th><th>' + t('Usage') + '</th><th>' + t('Ignore') + '</th></tr>' + rows + '</table></div><div class="brd ln">' +
       (v.raw ? t('{n} caught, never bred ({lo} to {hi})', { n: n0(v.raw.n), lo: qT(v.raw.lo), hi: qT(v.raw.hi) }) + ' ' : '') + btn(ui.all, 'all', ui.all ? t('Show fewer') : t('Show all')) + '</div></div>';
   }
   // ---------- choosing a species, then its main line ----------
@@ -232,7 +232,7 @@
       L.map(m => '<tr class="pick" data-br="main:' + esc(m.id) + '">' + (evo ? '<td>' + esc(m.name) + '</td>' : '') + '<td>' + ivT(m.iv) + '</td><td><b>' + qT(m.q) + '</b>' + (m.shiny ? ' ' + star : '') + (m.safari ? ' <small class="brd">' + t('in Safari') + '</small>' : '') + '</td><td>' + m.level + '</td><td>' + dot(m.account) + ' ' + who(m.account) + '</td><td>' + btn(false, 'main:' + esc(m.id), t('Choose')) + '</td></tr>').join('') + '</table></div>'); }
     const K = ui.pick, base = (K.fam || []).find(x => x.sid === K.sid), kind = K.step === 'species' ? '' : btn(!K.make && !K.shiny, 'kind:0', t('Normal')) + ' ' + btn(!K.make && !!K.shiny, 'kind:1', t('Shiny')) + ' ' + btn(!!K.make, 'make', t('Create'), t('Type in one that is on none of your accounts')) + ' ';
     if (base && K.step !== 'species') { const f = K.make ? K.fam.find(x => x.sid === K.make.sid) || base : base; h = '<div class="brh brwho">' + monPic(f.sid, K.make ? K.make.shiny : K.shiny, f.name) + '<b class="big">' + esc(f.name) + ((K.make ? K.make.shiny : K.shiny) ? ' ' + star : '') + '</b></div>' + (L => (L.length > 1 ? '<div class="brmin brfl">' + foodRow(L, 'pf:') + '</div><div class="brd ln brfl">' + t('The plan says when a food has to evolve before it meets the main line.') + '</div>' : ''))(foods()) + h; }
-    return '<div class="card">' + title(ui.pick.step === 'species' ? t('New project: choose a species') : t('Choose the main line'), kind + btn(false, 'cancel', t('Cancel'))) + h + '</div>';
+    return '<div class="card">' + title(ui.pick.step === 'species' ? t('New project: choose a species') : t('Choose the main line'), btn(false, 'cancel', t('Cancel')), kind) + h + '</div>';
   }
 
   // the main line's egg hatched while 4horizon was closed: the player says which one is its child, and the project goes on
@@ -262,9 +262,11 @@
     const key = typing ? f.dataset.bri : null, at = typing && key === 'find' ? f.selectionStart : null, LISTS = ['.brl', '.brhi'], sc = LISTS.map(s => Array.from(view.querySelectorAll(s)).map(x => x.scrollTop));
     view.innerHTML = h; LISTS.forEach((s, k) => view.querySelectorAll(s).forEach((x, i) => { x.scrollTop = sc[k][i] || 0; }));
     if (key) { const n = view.querySelector('[data-bri="' + key + '"]'); if (n) { n.focus(); if (at !== null) n.setSelectionRange(at, at); } }
-    const m = view.querySelector('.brmo'); if (m && m.firstElementChild && m.querySelector('table').offsetWidth > m.clientWidth - 23) m.classList.add('tight');          // (large numbers of four accounts, or a wide font: smaller, the item's name is what gets cut)
-    const g = view.querySelector('.brg'); if (g && typeof fitEggLines === 'function') fitEggLines(g);
+    const m = view.querySelector('.brmo'); if (m && m.firstElementChild && m.querySelector('table').offsetWidth > m.clientWidth - 23) { m.classList.add('tight'); m.parentElement.classList.add('wide'); }          // (large numbers of four accounts, or a wide font: smaller, the item's name is what gets cut)
+    fitLists(); const g = view.querySelector('.brg'); if (g && typeof fitEggLines === 'function') fitEggLines(g);
   }
+  const fitLists = () => view.querySelectorAll('.brl').forEach(l => { l.classList.remove('tight'); if (l.scrollWidth > l.clientWidth + 1) l.classList.add('tight'); });          // (a narrow window with a wide font: the headings in small letters)
+  window.addEventListener('resize', () => { if (ui.open) fitLists(); });
   async function refresh() {
     const seq = ++ui.seq; clearTimeout(ui.timer);
     if (!ui.open) return;
@@ -346,7 +348,10 @@
   function showInfo(on) { if (on) { if (typeof setOvOpen === 'function') setOvOpen(false); info.innerHTML = infoHtml(); info.setAttribute('aria-label', t('How Breeding works')); info.scrollTop = 0; } info.classList.toggle('hidden', !on); infoBtn.classList.toggle('on', !!on); infoBtn.setAttribute('aria-expanded', String(!!on)); }
   infoBtn.addEventListener('click', () => showInfo(!infoOpen()));
   document.addEventListener('click', e => { if (infoOpen() && !info.contains(e.target) && !infoBtn.contains(e.target)) showInfo(false); }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && infoOpen()) showInfo(false); });
+  // Esc closes one thing at a time: the "i", then the question "Delete?", then the screens to choose in (like Cancel). The keyboard goes back to the button it came from
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (infoOpen()) return showInfo(false); if (!ui.open) return; let back = null;
+    if (ui.del) { back = 'del:' + ui.del; ui.del = null; draw(true); } else if (ui.pick) { back = ui.pick.pid ? 'change' : 'new'; act('cancel'); }
+    const b = back && Array.from(view.querySelectorAll('[data-br]')).find(x => x.dataset.br === back); if (b) b.focus({ preventScroll: true }); });
   I18N.onChange(() => { if (infoOpen()) showInfo(true); });
   window.BREED = { isOpen: () => ui.open, show: show, refresh: refresh };
 })();

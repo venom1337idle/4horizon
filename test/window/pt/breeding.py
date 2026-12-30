@@ -76,7 +76,7 @@ EXACT = {
   # the numbers
   'Chance': 'Chance', 'Chance of {q}': 'Chance de {q}', 'Breedings': 'Breeds', 'Time': 'Tempo', 'Cost, typical': 'Custo típico',
   'with your food, buying the rest': 'com a sua comida, comprando o resto', 'with your food and mochila': 'com a sua comida e mochila', 'typical · unlucky {n}': 'típico · com azar {n}', 'typical · {n} in 100 runs fall short': 'típico · {n} de 100 simulações não chegam', 'fewer than half of the runs get there': 'menos da metade das simulações chega lá',
-  '{n} days': '{n} dias', 'typical, at best, 1 incubator': 'típico, no melhor caso, 1 incubadora', 'typical, at best, {n} incubators': 'típico, no melhor caso, {n} incubadoras',
+  '{n} days': '{n} dias', '1 day': '1 dia', 'typical, at best, 1 incubator': 'típico, no melhor caso, 1 incubadora', 'typical, at best, {n} incubators': 'típico, no melhor caso, {n} incubadoras',
   'buy {list}': 'comprar {list}',
   'How far can it go?': 'Até onde dá para ir?', 'Target': 'Meta', 'Typical': 'Típico', 'Unlucky': 'Com azar', 'Days': 'Dias', 'Make this the goal': 'Usar como meta',
   'your goal': 'sua meta', 'Strength Potion': 'Poção da Força', 'Quality Potion': 'Poção da Qualidade', '10% chance of +1 IV': '10% de chance de +1 IV', '10% chance of +0.10 quality': '10% de chance de +0,10 de qualidade', 'in {name}': 'em {name}', 'Strength': 'Força',
@@ -92,8 +92,8 @@ EXACT = {
   'Evolve {q} to {name} first: both parents must be the same species': 'Evolua o {q} para {name} primeiro: os dois pais precisam ser da mesma espécie',
   '“Create” is for one that is on none of your accounts.': '“Criar” serve para um que não está em nenhuma das suas contas.',
   # the Pokémon and the history
-  'Pokémon of this species': 'Pokémon desta espécie', '{n} can be food': '{n} podem ser comida', '{n} caught, never bred ({lo} to {hi})': '{n} capturados, nunca cruzados ({lo} a {hi})', 'Show all': 'Mostrar todos', 'Show fewer': 'Mostrar menos',
-  'Box': 'Box', 'in box': 'na box', 'In the breeding box': 'Na breeding box', '{n} in the box': '{n} na box', 'Ignore': 'Ignorar', 'ignored': 'ignorado', '{n} ignored': '{n} ignorados', 'Ignore: never use this one as food in this project': 'Ignorar: nunca usar este como comida neste projeto',
+  'Pokémon of this species': 'Pokémon desta espécie', '{n} can be food': '{n} podem ser comida', '1 can be food': '1 pode ser comida', 'Usage': 'Uso', '{n} caught, never bred ({lo} to {hi})': '{n} capturados, nunca cruzados ({lo} a {hi})', 'Show all': 'Mostrar todos', 'Show fewer': 'Mostrar menos',
+  'Box': 'Box', 'in box': 'na box', 'In the breeding box': 'Na breeding box', '{n} in the box': '{n} na box', 'Ignore': 'Ignorar', 'ignored': 'ignorado', '{n} ignored': '{n} ignorados', '1 ignored': '1 ignorado', 'Ignore: never use this one as food in this project': 'Ignorar: nunca usar este como comida neste projeto',
   'in an egg': 'num ovo', 'not used: the active one': 'não usado: é o ativo', 'not used: in the team': 'não usado: na equipe', 'not used: locked': 'não usado: bloqueado', 'not used: at a gym': 'não usado: num ginásio', 'not used: main line of another project': 'não usado: linha principal de outro projeto',
   'Family deposit': 'Depósito família', 'Dep.': 'Dep.', 'Take {q} out of the family deposit in {name}': 'Retire o {q} do Depósito família em {name}', 'Take both out of the family deposit in {name}': 'Retire os dois do Depósito família em {name}',
   'If it is in the family deposit, open it in the game.': 'Se está no Depósito família, abra ele no jogo.', 'Take from the family deposit in {name}: {list}': 'Retire do Depósito família em {name}: {list}',

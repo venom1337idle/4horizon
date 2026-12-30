@@ -4,6 +4,9 @@
   const I18N = (typeof module === 'object' && module.exports) ? require('./i18n') : window.I18N;
   I18N.add('pt-BR', {
     // ---- breeding
+    "1 can be food": "1 pode ser comida",
+    "1 day": "1 dia",
+    "1 ignored": "1 ignorado",
     "1 incubator free": "1 incubadora livre",
     "10% chance of +0.10 quality": "10% de chance de +0,10 de qualidade",
     "10% chance of +1 IV": "10% de chance de +1 IV",
@@ -196,6 +199,7 @@
     "typical, at best, {n} incubators": "típico, no melhor caso, {n} incubadoras",
     "Unlock {q}": "Desbloqueie o {q}",
     "Unlucky": "Com azar",
+    "Usage": "Uso",
     "Use": "Usar",
     "Use as main line": "Usar como linha principal",
     "Use the Pokémon of this stage as food: one or more can be on": "Usar os Pokémon deste estágio como comida: pode ligar um ou mais",
