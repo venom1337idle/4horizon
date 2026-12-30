@@ -322,14 +322,15 @@ function mochila(p, x) {
   return { accounts: accs, rows: items.map(k => ({ id: k, need: need[k] || (extra.includes(k) ? own[k] : 0), n: accs.map(a => has(a, k)), depot: dep ? inD(k) : null })), depotBreeds: dep ? Math.min(...Object.keys(need).map(k => Math.floor(inD(k) / need[k]))) : null, breeds: accs.map(a => (x.box.stock[a] ? Math.min(...Object.keys(need).map(k => Math.floor(has(a, k) / need[k]))) : null)) };
 }
 // the potions of the steps (owner, 2026-12-24): Força only on the main line (the IV of a food is lost when it is eaten); Qualidade on the main line first, then on the foods of a high quality,
-// best first, while there are some. Not where they can do nothing or harm: Força at IV 192; Qualidade on a food that could get too far above the main line.
+// best first, while there are some. Not where they can do nothing or harm: Força at IV 192; Qualidade on a food that could get too far above the main line,
+// or on one that is bred with less than Doubled + Adupoke: a cheaper option means that its child is only there to be eaten by a line that has nothing else, and the quality of what is eaten is lost (owner, 2026-12-30).
 function potions(steps, b, box, all) {
   const left = {}, M = b.pos.main, accs = all ? Object.keys(box.stock || {}).map(Number) : [M.account]; accs.forEach(n => { left[n] = Object.assign({}, box.stock && box.stock[n]); });
   if (all && box.depot) box.depot.list.forEach(d => { accs.push(d.account); left[d.account] = Object.assign({}, d.stock); });          // (last: only what no account has)
   const by = {}; b.pos.lines.concat(M).forEach(l => { by[l.id] = l; }); const out = steps.map(() => []);
   steps.map((s, i) => { const A = by[s.a], C = by[s.b], D = E.dominant(A, C); return { s, i, D, main: D === M }; }).filter(z => z.main || z.D.q >= HIGH).sort((x, y) => y.main - x.main || y.D.q - x.D.q).forEach(({ s, i, D, main }) => {
     const d = E.describe(by[s.a], by[s.b], s.option), at = s.to || D.account, cap = E.RULES.cap;
-    const good = { strength: main && d.iv < 192, quality: d.lo < cap && (main || d.hi + B.POTION.add <= M.q + b.pos.gap) };
+    const good = { strength: main && d.iv < 192, quality: d.lo < cap && (main || (s.option === 'DA' && d.hi + B.POTION.add <= M.q + b.pos.gap)) };
     Object.keys(POTIONS).forEach(k => { if (!good[k]) return; const n = [at].concat(accs).find(a => left[a] && left[a][POTIONS[k]] > 0); if (n === undefined) return; left[n][POTIONS[k]]--; out[i].push({ id: k, from: n === at ? null : n }); }); });
   return out;
 }
