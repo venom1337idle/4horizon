@@ -48,11 +48,16 @@
   // the evolution stages whose Pok\u00e9mon are food: one or more, with how many there are of each
   const foodRow = (L, act) => '<span class="brd">' + t('Food') + '</span> <span class="brfo">' + L.map(f => btn(f.on, act + f.sid, esc(f.name) + ' (' + n0(f.n) + ')', t('Use the Pok\u00e9mon of this stage as food: one or more can be on'))).join(' ') + '</span>';
 
+  const named = n => '<span class="brat">' + dot(n) + who(n) + '</span> ';
+  // the eggs of a project that are ready to hatch (owner, 2026-12-29): of its species, normal or shiny like its main line, on its accounts. Two projects of one species and kind share them: such an egg can serve either
+  const readyEggs = p => accounts.filter(a => !p.acc || a.idx + 1 === p.acc).flatMap(a => (Array.isArray(a.eggs) ? a.eggs : []).filter(e => p.kin.includes(Number(e.speciesId)) && (e.shiny === true) === !!p.shiny).map(e => Object.assign({ n: a.idx + 1 }, eggState(e)))).filter(x => !x.gone && x.left !== null && x.left <= 0);
+  const eggAccs = R => [...new Set(R.map(x => x.n))];
+  function eggMark(p) { const R = readyEggs(p); return R.length ? '<div class="bregg" title="' + eggAccs(R).map(who).join(', ').replace(/"/g, '&quot;') + '">' + (R.length === 1 ? t('Egg ready') : t('{n} eggs ready', { n: R.length })) + '</div>' : ''; }
   // ---------- the cards ----------
   function projects() {
     const L = (ui.list && ui.list.projects) || [];
     return '<div class="card brp">' + title(t('Projects'), '') + L.map(p => '<div class="brj' + (ui.list.cur === p.id && !ui.pick ? ' on' : '') + '" data-br="open:' + esc(p.id) + '" role="button" tabindex="0">' + monPic(p.msid || p.sid, p.shiny, p.name) + '<div class="nm"><div class="n1"><b>' + esc(p.name) + (p.shiny ? ' ' + star : '') + '</b>' + (p.iv ? ivT(p.iv) : '') + '</div><small>' +
-      (p.q === null ? '?' : qT(p.q)) + ' \u2192 ' + qT(p.tq) + '</small></div>' +
+      (p.q === null ? '?' : qT(p.q)) + ' \u2192 ' + qT(p.tq) + '</small>' + eggMark(p) + '</div>' +
       (ui.del === p.id ? '<button type="button" class="brb del" data-br="delyes:' + esc(p.id) + '">' + t('Delete?') + '</button>' : '<button type="button" class="brx" data-br="del:' + esc(p.id) + '" title="' + t('Delete this project') + '" aria-label="' + t('Delete this project') + '">\u00d7</button>') + '</div>').join('') +
       '<button type="button" class="brb new' + (ui.pick ? ' on' : '') + '" data-br="new">+ ' + t('New project') + '</button></div>';
   }
@@ -76,19 +81,20 @@
     evolve: () => t('Evolve {q} to {name} first: both parents must be the same species', { q: nm(n), name: esc(n.name || '') }),
     depot: () => t('Take {q} out of the family deposit in {name}', { q: nm(n), name: who(n.to) }),
     trade: () => t('Move {q} from {from} to {name}', { q: nm(n), from: who(n.from), name: who(n.to) }), 'level-lost': () => t('{q} is level {n}', { q: nm(n), n: n.level }) }[n.what] || (() => ''))();
-  // one step: only the next thing to do, then "ready", then "started" (the planner follows the two Pok\u00e9mon live)
+  // one step: only the next thing to do, then "ready", then "started" (the planner follows the two Pok\u00e9mon live). With more than one account, the name of the one to do it on comes first (owner, 2026-12-29); a trade, the deposit and what is missing say theirs already
   function needs(s) {
     if (s.state === 'done') return '<span class="brk">\u2713 ' + t('Breeding started') + '</span>';
     const gone = (s.gone || []).map(qn => qT(qn.q)).join(' + ');
     if (s.state === 'lost') return '<span class="brw">' + t('{q} was used in another breeding: calculate again', { q: gone }) + '</span>';
     if (s.state === 'missing') return '<span class="brw">' + t('{q} is on no account now. If it was sold or released, calculate again.', { q: gone }) + (ui.v && ui.v.depot && ui.v.depot.age !== undefined && !ui.v.depot.blocked ? ' ' + t('If it is in the family deposit, open it in the game.') : '') + '</span>';
     s.needs.forEach(n => { n.twin = s.a.q === s.b.q; });
-    const box = s.needs.filter(n => n.what === 'to-breeding-box'), dep2 = s.needs.filter(n => n.what === 'depot'), both = dep2.length === 2 && dep2[0].to === dep2[1].to, L = both ? [t('Take both out of the family deposit in {name}', { name: who(dep2[0].to) })] : [];
-    s.needs.filter(n => n.what !== 'to-breeding-box' && !(both && n.what === 'depot')).forEach(n => L.push(need(n))); if (box.length === 2 && !box.some(n => n.team)) L.push(t('Move both to the breeding box')); else box.forEach(n => L.push(need(n)));
+    const v = ui.v, many = !!v && v.project.all && !!v.mochila && v.mochila.accounts.length > 1, at = n => (many && n > 0 && n < DEPOT ? n : 0), of = n => (n.what === 'trade' || n.what === 'depot' ? 0 : at(Number(String(n.id).split(':')[0])));
+    const box = s.needs.filter(n => n.what === 'to-breeding-box'), dep2 = s.needs.filter(n => n.what === 'depot'), both = dep2.length === 2 && dep2[0].to === dep2[1].to, L = both ? [[0, t('Take both out of the family deposit in {name}', { name: who(dep2[0].to) })]] : [];
+    s.needs.filter(n => n.what !== 'to-breeding-box' && !(both && n.what === 'depot')).forEach(n => L.push([of(n), need(n)])); if (box.length === 2 && !box.some(n => n.team)) L.push([of(box[0]), t('Move both to the breeding box')]); else box.forEach(n => L.push([of(n), need(n)]));
     if (s.lack) { const items = f => s.lack.items.map(x => [f(x), x.id]).filter(x => x[0] > 0).map(x => n0(x[0]) + ' ' + (x[1] === 'adupoke' ? 'Adupoke' : esc(stone(x[1])))).join(', '), dep = items(x => x.depot || 0), miss = items(x => x.n - (x.depot || 0));
-      if (dep) L.push(t('Take from the family deposit in {name}: {list}', { name: who(s.lack.account), list: dep })); if (miss) L.push(t('Missing in {name}: {list}', { name: who(s.lack.account), list: miss })); }
-    if (L.length) return '<span class="brw">' + L.join(' \u00b7 ') + '</span>';
-    return s.ready ? '<span class="brk">\u2713 ' + t('Ready: start the breeding') + '</span>' : '<span class="brk">\u2713 ' + t('both in the breeding box') + '</span>';
+      if (dep) L.push([0, t('Take from the family deposit in {name}: {list}', { name: who(s.lack.account), list: dep })]); if (miss) L.push([0, t('Missing in {name}: {list}', { name: who(s.lack.account), list: miss })]); }
+    if (L.length) return '<span class="brw">' + L.map(([n, x], i) => (i ? ' \u00b7 ' : '') + (n && (!i || n !== L[i - 1][0]) ? named(n) : '') + x).join('') + '</span>';
+    const here = at(s.to || s.a.account); return (here ? named(here) : '') + (s.ready ? '<span class="brk">\u2713 ' + t('Ready: start the breeding') + '</span>' : '<span class="brk">\u2713 ' + t('both in the breeding box') + '</span>');
   }
   const WHY = { reached: () => t('The goal is reached. Choose a higher one to go on.'), 'no-food': () => t('No food for this main line. Catch more of this species, or change the switches above.'), 'no-stones': () => t('Not enough stones for one breeding. Choose \u201cFood only\u201d to plan anyway.'),
     'out-of-reach': () => t('This goal is out of reach with the Pok\u00e9mon you have.'), 'no-pair': () => t('No two Pok\u00e9mon are close enough in quality to breed (0.20 at most).') };
@@ -115,6 +121,9 @@
       const open = S.filter(isOpen).length, E = eggsOf(v), line = (x, c) => '<div class="' + (c || 'brd') + ' ln">' + x + '</div>', deep = v.changed === 'options' || v.changed === 'lost';
       h = S.map((s, i) => '<div class="brs ' + s.state + '"><span class="no">' + (s.state === 'done' ? '\u2713' : i + 1) + '</span><div class="pr">' + dotN(s.a.account) + ' <b>' + qT(s.a.q) + '</b> ' + ivT(s.a.iv) + '<span class="plus">+</span>' + dotN(s.b.account) + ' <b>' + qT(s.b.q) + '</b> ' + ivT(s.b.iv) + '</div><div class="r"><b>' + t('{lo} to {hi}', { lo: qT(s.lo), hi: qT(s.hi) }) + '</b> <small>' + t('avg {q}', { q: qT(s.avg) }) + ' \u00b7 IV ' + s.iv + '</small></div>' +
         '<div class="co"><span class="op">' + opt(s.o) + (s.potions || []).map(potionT).join('') + '</span></div><div class="r nd">' + (instead(s) ? '' : needs(s)) + '</div>' + noteT(v, s) + '</div>').join('');
+      // an egg of this project is ready while there are steps to do: said on top, it is the first thing to do (owner, 2026-12-29). The Calculate button turns gold after it hatched, as before
+      const mine = open ? ((ui.list && ui.list.projects) || []).find(p => p.id === v.project.id) : null, R = mine ? readyEggs(mine) : [], on = eggAccs(R).map(n => named(n).trim()).join(', ');
+      if (R.length) h = '<div class="brrd">' + (R.length === 1 ? t('An egg is ready in {name}: hatch it, then press Calculate.', { name: on }) : t('{n} eggs are ready in {names}: hatch them, then press Calculate.', { n: R.length, names: on })) + '</div>' + h;
       if (v.failed && !v.busy) h += line(t('The plan could not be worked out.'), 'brw');
       if (v.busy) { /* the button shows how far it is */ }
       else if (!open && v.reached) { h += line(WHY.reached()); lit = false; }
