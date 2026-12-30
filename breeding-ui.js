@@ -1,10 +1,10 @@
 // breeding-ui.js: the Breeding screen of the dashboard (the "Breeding" button beside Overview's gear). It only draws: the projects, the plan and the history live in the
 // main process (breeding-planner.js), asked through the window ('breed-ask'). Nothing is asked of the game and no button of the game is pressed.
-// Uses the dashboard's own helpers: t, esc, accounts, accName, COLORS, monPic, qCss, ivCss, star, eggState, eggTile, dur.
+// Uses the dashboard's own helpers: t, esc, accounts, accName, COLORS, monPic, qCss, ivCss, star, eggState, eggInfo, eggTile, dur.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), view = $('view-breed');
-  const ui = { open: false, list: null, v: null, pick: null, picks: null, find: '', all: false, hist: 0, del: null, timer: null, seq: 0, none: false, opts: null };          // (opts: the id of the project whose options are open)
+  const ui = { open: false, list: null, v: null, pick: null, picks: null, find: '', all: false, hist: 0, del: null, timer: null, seq: 0, none: false, opts: null, short: (() => { try { return localStorage.getItem('4h.incList') === '1'; } catch (e) { return false; } })() };          // (opts: the id of the project whose options are open; short: the incubators as a list, kept on this PC)
 
   function ask(what, arg) {
     return new Promise(res => {
@@ -161,15 +161,23 @@
     const calc = v.busy ? '<button type="button" class="brb calc" disabled>' + t('Calculating\u2026 {n}%', { n: Math.round((v.share || 0) * 100) }) + '</button>' : '<button type="button" class="brb calc' + (lit ? ' lit' : '') + '" data-br="calc" title="' + t('Work out the next steps with what you have now') + '">' + t('Calculate') + '</button>';
     return '<div class="card">' + title(t('Breed now'), (v.free === 1 ? t('1 incubator free') : t('{n} incubators free', { n: v.free || 0 })) + ' ' + calc) + h + '</div>';
   }
+  // an egg as a line of the list (owner, 2026-12-30): account, name, bar, time left, quality range (average), IV. The average is the one of its projection, never its result
+  function eggLine(x, many) {
+    const I = eggInfo(x, x.i), P = I.P, q = z => qT(Math.round(HG_QCUT(z) * 1000)), tip = who(x.n).replace(/"/g, '&quot;') + ' \u00b7 ' + esc(I.tip);
+    return '<div class="eggl' + (I.ready ? ' done' : '') + '" title="' + tip + '" role="img" aria-label="' + tip + '">' + (many ? '<span class="who">' + dot(x.n) + '<span class="an">' + who(x.n) + '</span></span>' : '') + '<span class="nm">' + esc(I.name) + (x.e.shiny ? ' ' + star : '') + '</span><span class="sbar"><i style="width:' + (I.ready ? 100 : Math.floor(I.pct)) + '%"></i></span><span class="tl">' +
+      esc(I.time || (x.pct === null ? '?' : Math.floor(I.pct) + '%')) + '</span><span class="q">' + (P.lo === null ? '' : q(P.lo) + '\u2013' + q(P.hi) + ' (' + q(P.avg) + ')') + '</span><span class="iv">' + (P.iv === null ? '' : ivT(P.iv)) + '</span></div>';
+  }
   function incubators(v) {
     const steps = {}; ((v && v.steps) || []).forEach((s, i) => { if (s.to && isOpen(s)) (steps[s.to] = steps[s.to] || []).push(i + 1); });
-    let used = 0, all = 0; const fold = v && !v.free ? {} : steps;
+    let used = 0, all = 0, own = 0; const E = [], end = x => (x.left === null ? Infinity : x.left), fold = v && !v.free ? {} : steps;
     const cols = accounts.map(a => {
       const eggs = (Array.isArray(a.eggs) ? a.eggs : []).map(e => Object.assign({ e: e }, eggState(e))).filter(x => !x.gone), n = Number(a.breedSlots) || 0; if (!n && !eggs.length) return '';
-      used += eggs.length; all += Math.max(n, eggs.length); let fr = ''; const mine = (fold[a.idx + 1] || []).slice();
+      used += eggs.length; all += Math.max(n, eggs.length); own++; eggs.forEach((x, i) => E.push(Object.assign({ n: a.idx + 1, i: i }, x))); let fr = ''; const mine = (fold[a.idx + 1] || []).slice();
       for (let i = eggs.length; i < n; i++) { const s = mine.shift(); fr += '<div class="brf">' + (s ? '<b>' + t('step {n}', { n: s }) + '</b>' : '') + t('free') + '</div>'; }
       return '<div class="eggcol"><div class="top">' + dot(a.idx + 1) + accName(a) + '<span class="cnt">' + eggs.length + (n ? ' / ' + n : '') + '</span></div><div class="safs">' + eggs.map(eggTile).join('') + fr + '</div></div>'; }).join('');
-    return '<div class="card">' + title(t('Incubators'), all ? t('{a} of {b} busy', { a: used, b: all }) : '') + '<div class="safgrid brg">' + (cols || '<span class="brd">' + t('No account has sent its incubators yet.') + '</span>') + '</div></div>';
+    const kind = all ? t('{a} of {b} busy', { a: used, b: all }) + ' <button type="button" class="brb inc" data-br="inc" title="' + t('Show the eggs as a list or as tiles') + '" aria-expanded="' + !ui.short + '">' + (ui.short ? t('Expand') + ' \u25be' : t('Collapse') + ' \u25b4') + '</button>' : '';
+    if (ui.short && all) return '<div class="card">' + title(t('Incubators'), kind) + (E.length ? '<div class="eggls' + (own > 1 ? '' : ' one') + '">' + E.sort((x, y) => (end(x) === end(y) ? 0 : end(x) - end(y))).map(x => eggLine(x, own > 1)).join('') + '</div>' : '<div class="brd">' + t('No egg in the incubators.') + '</div>') + '</div>';          // (the next one to hatch first)
+    return '<div class="card">' + title(t('Incubators'), kind) + '<div class="safgrid brg">' + (cols || '<span class="brd">' + t('No account has sent its incubators yet.') + '</span>') + '</div></div>';
   }
   // the mochila of each account for this species: a column per account (its dot), a row per item; orange: not enough for one breeding (Doubled + Adupoke)
   function mochila(v) {
@@ -304,6 +312,7 @@
     if (k !== 'del' && ui.del) ui.del = null;
     if (k === 'new') { ui.find = ''; return pick('species'); }
     if (k === 'fold') { const id = ui.v && ui.v.project && ui.v.project.id; ui.opts = ui.opts === id ? null : id; draw(true); const b = view.querySelector('[data-br="fold"]'); if (b) b.focus({ preventScroll: true }); return; }          // (the button is a new one after the drawing: the keyboard stays on it)
+    if (k === 'inc') { ui.short = !ui.short; try { localStorage.setItem('4h.incList', ui.short ? '1' : '0'); } catch (e) {} draw(true); const b = view.querySelector('[data-br="inc"]'); if (b) b.focus({ preventScroll: true }); return; }
     if (k === 'cancel') { ui.pick = null; draw(true); return refresh(); }
     if (k === 'species') return pick('main', Number(x));
     if (k === 'change') return ui.v && pick('main', ui.v.project.msid, ui.v.project.id, ui.v.main && ui.v.main.shiny, null, onOf(ui.v));

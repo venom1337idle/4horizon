@@ -113,4 +113,5 @@ EXACT = {
   'What is in your family deposit counts too, once you open its tab in the game (on any account). Open it again after a change: the game only sends it then.': 'O que está no seu Depósito família também conta, depois que você abre a aba dele no jogo (em qualquer conta). Abra de novo depois de uma mudança: o jogo só envia nessa hora.',
   'not used: level 100+': 'não usado: nível 100+', 'not used: higher IV than the main line': 'não usado: IV maior que o da linha principal', 'not used: Ditto': 'não usado: Ditto',
   'Parents': 'Pais', 'Option': 'Opção', 'Expected': 'Esperado', 'Result': 'Resultado', 'not seen': 'não visto', 'in the incubator': 'na incubadora', 'The breedings of this species appear here, from now on.': 'Os breeds desta espécie aparecem aqui a partir de agora.',
+  'Collapse': 'Recolher', 'Expand': 'Expandir', 'Show the eggs as a list or as tiles': 'Mostra os ovos em lista ou em quadros', 'No egg in the incubators.': 'Nenhum ovo nas incubadoras.',
 }
