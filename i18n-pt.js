@@ -242,6 +242,7 @@
     "{n} ignored": "{n} ignorados",
     "{n} in the box": "{n} na box",
     "{n} incubators free": "{n} incubadoras livres",
+    "{p} chance": "{p} de chance",
     "{q} is level {n}": "O {q} é nível {n}",
     "{q} is on no account now. If it was sold or released, calculate again.": "O {q} não está em nenhuma conta agora. Se foi vendido ou solto, calcule de novo.",
     "{q} is the active one: change it": "O {q} é o ativo: troque",

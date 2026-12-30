@@ -75,11 +75,13 @@
     add(p.min ? t('min {q}', { q: qT(p.min) }) : t('no minimum'), p.min !== MIN_FOOD);
     return '<div class="brfold"><span class="brd">' + t('Options') + '</span><div class="sum">' + L.join(' <i>\u00b7</i> ') + '</div><button type="button" class="brb" data-br="fold" title="' + t('Show or hide the options of this project') + '" aria-expanded="' + open + '">' + (open ? t('Close') + ' \u25b4' : t('Edit') + ' \u25be') + '</button></div>';
   }
+  // the chance of the goal, beside it (owner, 2026-12-29): the number, the colour and the rule of the box "Chance of"; faded when it is from before something changed, nothing while it is not known
+  const chanceT = v => (!v.outlook && !v.busy ? '' : ' <span class="brcg' + (old(v) ? ' was' : '') + '"' + (old(v) ? ' title="' + t('From the last calculation') + '"' : '') + '>' + t('{p} chance', { p: v.outlook ? '<b style="color:' + chanceCol(v.outlook.p) + '">' + pct(v.outlook.p) + '</b>' : '\u2026' }) + '</span>');
   function head(v) {
     const p = v.project, m = v.main, mine = m ? who(m.account) : '';
     return '<div class="card">' + '<div class="brh">' + monPic(p.msid || p.sid, m && m.shiny, v.name) + '<div><b class="big">' + esc(v.name) + (m && m.shiny ? ' ' + star : '') + '</b>' +
       (m ? '<div><span class="brd">' + t('Main line') + '</span> <b>' + (m.egg ? rangeT([m.egg.lo, m.egg.hi]) : qT(m.q)) + '</b> \u00b7 ' + ivT(m.iv) + ' \u00b7 ' + dot(m.account) + ' ' + mine + '</div>' + (m.egg ? '<div class="brw">' + t('In an egg now: the plan uses the average of its projection.') + '</div>' : m.safari ? '<div class="brd">' + (left(m.safari.until) ? t('in Safari, ends in {time}', { time: dur(left(m.safari.until)) }) : t('in Safari')) + '</div>' : '') : '') + '</div><span class="grow"></span>' + (m && m.made ? btn(false, 'edit', t('Edit'), t('Type its new IV or quality')) : '') + btn(false, 'change', t('Change'), t('Choose another main line')) + types(v) + '</div>' +
-      '<div class="bro"><span class="brd">' + t('Goal') + '</span><div class="nw">' + best(v) + ' <input type="number" data-bri="tq" min="1" max="5" step="0.05" value="' + q2(p.tq) + '" style="' + qCss(p.tq / 1000) + '" title="' + t('Quality wanted') + '" aria-label="' + t('Quality wanted') + '"></div>' +
+      '<div class="bro"><span class="brd">' + t('Goal') + '</span><div class="nw brgl">' + best(v) + ' <input type="number" data-bri="tq" min="1" max="5" step="0.05" value="' + q2(p.tq) + '" style="' + qCss(p.tq / 1000) + '" title="' + t('Quality wanted') + '" aria-label="' + t('Quality wanted') + '">' + chanceT(v) + '</div>' +
       optsLine(v, mine) + (ui.opts !== p.id ? '' : '<span class="brd">' + t('Leftovers') + '</span><div>' + btn(p.avoid, 'set:avoid:1', t('Avoid'), t('Prefer plans that do not leave a bred Pok\u00e9mon unused')) + ' ' + btn(!p.avoid, 'set:avoid:0', t('Allow')) + '</div>' +
       '<span class="brd">' + t('Food from') + '</span><div>' + btn(p.all, 'set:all:1', t('All accounts')) + (p.made ? '' : ' ' + btn(!p.all, 'set:all:0', mine ? t('Only {name}', { name: mine }) : t('One account'))) + '</div>' +
       '<span class="brd">' + t('Limit by') + '</span><div>' + btn(!p.limit, 'set:limit:0', t('Food only'), t('Only your Pok\u00e9mon limit the plan: what is missing of the rest is shown to buy')) + ' ' + btn(p.limit, 'set:limit:1', t('Food + mochila'), t('The plan never uses more Adupokes or stones than the accounts have')) + '</div>' +
@@ -184,12 +186,13 @@
   const tile = (l, val, x, c) => '<div><div class="l">' + l + '</div><div class="v"' + (c ? ' style="color:' + c + '"' : '') + '>' + val + '</div><div class="x">' + x + '</div></div>';
   function buyT(b) { const L = Object.keys(b || {}).map(k => n0(b[k]) + ' ' + (k === 'adupoke' ? 'Adupoke' : esc(stone(k)))); return L.length ? '<div class="brw">' + t('buy {list}', { list: L.join(', ') }) + '</div>' : ''; }
   const old = v => !!v.changed && v.changed !== 'free' && !v.busy;          // the chances and the costs are of before something changed
+  const chanceCol = x => (x >= 0.6 ? 'var(--green)' : x >= 0.3 ? 'var(--gold)' : 'var(--red)');
   function boxes(v) {
-    const p = v.project, wait = v.busy ? '\u2026' : '\u2014', col = x => (x >= 0.6 ? 'var(--green)' : x >= 0.3 ? 'var(--gold)' : 'var(--red)');
+    const p = v.project, wait = v.busy ? '\u2026' : '\u2014';
     const inc = v.incubators === 1 ? t('typical, at best, 1 incubator') : t('typical, at best, {n} incubators', { n: v.incubators });
     const src = p.limit ? t('with your food and mochila') : t('with your food, buying the rest');
     const O = v.outlook, half = O && O.p >= 0.5, few = t('fewer than half of the runs get there');
-    return '<div class="brn' + (old(v) ? ' old' : '') + '"' + (old(v) ? ' title="' + t('From the last calculation') + '"' : '') + '>' + tile(t('Chance of {q}', { q: qT(p.tq) }), O ? pct(O.p) : wait, src, O ? col(O.p) : '') + tile(t('Breedings'), O ? (half ? nT(O.n50) : '\u2014') : wait, O ? (half ? (O.p >= 0.9 ? t('typical \u00b7 unlucky {n}', { n: nT(O.n90) }) : t('typical \u00b7 {n} in 100 runs fall short', { n: Math.round((1 - O.p) * 20) * 5 })) : few) : '') +
+    return '<div class="brn' + (old(v) ? ' old' : '') + '"' + (old(v) ? ' title="' + t('From the last calculation') + '"' : '') + '>' + tile(t('Chance of {q}', { q: qT(p.tq) }), O ? pct(O.p) : wait, src, O ? chanceCol(O.p) : '') + tile(t('Breedings'), O ? (half ? nT(O.n50) : '\u2014') : wait, O ? (half ? (O.p >= 0.9 ? t('typical \u00b7 unlucky {n}', { n: nT(O.n90) }) : t('typical \u00b7 {n} in 100 runs fall short', { n: Math.round((1 - O.p) * 20) * 5 })) : few) : '') +
       tile(t('Time'), O ? (half ? (O.days < 1 ? daysT(O.days) : O.days === 1 ? t('1 day') : t('{n} days', { n: daysT(O.days) })) : '\u2014') : wait, inc) + tile(t('Cost, typical'), O ? (half ? goldT(O.cost.gold) : '\u2014') : wait, O && half ? stuff(O.cost) + buyT(O.cost.buy) : O ? few : '') + '</div>';
   }
   function far(v) {

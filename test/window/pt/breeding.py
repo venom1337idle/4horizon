@@ -79,7 +79,7 @@ EXACT = {
   # the incubators
   'free': 'livre', 'step {n}': 'passo {n}', '{a} of {b} busy': '{a} de {b} ocupadas', 'No account has sent its incubators yet.': 'Nenhuma conta mandou as incubadoras ainda.',
   # the numbers
-  'Chance': 'Chance', 'Chance of {q}': 'Chance de {q}', 'Breedings': 'Breeds', 'Time': 'Tempo', 'Cost, typical': 'Custo típico',
+  'Chance': 'Chance', '{p} chance': '{p} de chance', 'Chance of {q}': 'Chance de {q}', 'Breedings': 'Breeds', 'Time': 'Tempo', 'Cost, typical': 'Custo típico',
   'with your food, buying the rest': 'com a sua comida, comprando o resto', 'with your food and mochila': 'com a sua comida e mochila', 'typical · unlucky {n}': 'típico · com azar {n}', 'typical · {n} in 100 runs fall short': 'típico · {n} de 100 simulações não chegam', 'fewer than half of the runs get there': 'menos da metade das simulações chega lá',
   '{n} days': '{n} dias', '1 day': '1 dia', 'typical, at best, 1 incubator': 'típico, no melhor caso, 1 incubadora', 'typical, at best, {n} incubators': 'típico, no melhor caso, {n} incubadoras',
   'buy {list}': 'comprar {list}',
