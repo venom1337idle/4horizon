@@ -63,9 +63,12 @@ O jeito fácil: o instalador
 3. Escolha onde instalar (ou deixe o padrão). Ele coloca o 4horizon no menu Iniciar e na área de trabalho.
    Não precisa de administrador.
 
-Para atualizar: quando sai uma versão nova, aparece o botão "Atualizar" no alto da janela, ao lado do número
-da versão; ele abre a página da versão nova. Baixe o instalador novo e abra: as suas configurações, o seu
-histórico e os seus logins salvos são mantidos.
+Para atualizar: o 4horizon baixa a versão nova sozinho. Quando ela está pronta, aparece o botão "Reiniciar para
+atualizar" no alto da janela, ao lado do número da versão: ele fecha o app, instala e abre de novo. O app nunca
+reinicia sozinho; se você não apertar o botão, a versão nova é instalada quando você sair do 4horizon pela bandeja.
+As suas configurações, o seu histórico e os seus logins salvos são mantidos. Se o download não der certo, o botão se
+chama "Atualizar" e abre a página da versão nova: baixe o instalador lá e abra. (As versões até a 1.2.4 não têm isso:
+atualize delas pelo instalador uma última vez.)
 Para desinstalar: Configurações do Windows > Aplicativos > 4horizon. As suas configurações, o histórico e os
 logins salvos ficam em %APPDATA%\4horizon; apague essa pasta também se quiser que eles sumam.
 
@@ -130,8 +133,9 @@ Os painéis do jogo são travados.
 
 O que mais o app acessa.
   Além do jogo: a PokéAPI (https://pokeapi.co), uma vez, para os nomes dos Pokémon (guardados depois disso), as
-  imagens dos Pokémon da PokéAPI no GitHub, e a lista de versões do 4horizon no GitHub (logo depois de abrir e a
-  cada 6 horas, para saber se saiu uma versão nova). Como qualquer acesso à internet, eles veem o seu endereço IP;
+  imagens dos Pokémon da PokéAPI no GitHub, e a lista de versões do 4horizon no GitHub (logo depois de abrir, a
+  cada hora e quando a janela volta, para saber se saiu uma versão nova; quando saiu, o app instalado baixa essa
+  versão de lá). Como qualquer acesso à internet, eles veem o seu endereço IP;
   não recebem nada sobre você ou as suas contas. Não há nenhum tipo de estatística ou telemetria.
 
 O relatório do Diagnóstico

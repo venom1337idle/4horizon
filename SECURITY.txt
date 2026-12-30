@@ -55,9 +55,17 @@ Reading the game
   messages the page itself sends, only one is read: the one that makes an egg (its two parents and options). The reading
   sends nothing to the game and changes nothing.
 - Besides the game, the app contacts only PokéAPI (the names of the Pokémon, once), PokéAPI's sprites on
-  GitHub, and GitHub's list of 4horizon's releases (updates.js: shortly after the start and every 6 hours, to
-  know whether a new version is out; the Update button only opens this repository's release page, nothing is
-  downloaded or installed by the app). No analytics, no telemetry.
+  GitHub, and GitHub's list of 4horizon's releases (updates.js: shortly after the start, every hour and when the
+  window comes back, to know whether a new version is out). No analytics, no telemetry.
+
+Updates (updates.js, with electron-updater)
+- The installed app on Windows, and the AppImage on Linux, download a new version by themselves, only from the
+  published releases of this repository, over HTTPS. The address is fixed when the app is built.
+- The file is checked against the SHA-512 written in latest.yml of the same release before it is used. This
+  finds a damaged or incomplete file; it does not protect against someone who can publish releases in this
+  repository.
+- It is installed when you press "Restart to update", or (Windows) when you quit the app. The app never restarts
+  by itself. Run from the source, nothing is downloaded or installed.
 
 
 KNOWN LIMITS
@@ -68,6 +76,6 @@ KNOWN LIMITS
 - Scripts in the game pages. Some features (Log in all, popup tidy, the panel buttons, the Analyzer button) run
   a short script inside the game page, in the page's own context, so the page's own code could see or disturb
   it. Only the economy-mode timer runs in an isolated world.
-- Releases are not code-signed yet: Windows may warn about them. Building from this source with "npm start"
-  avoids that.
+- Releases are not code-signed yet: Windows may warn about them, and an update is trusted because it comes from
+  this repository, not because of a signature. Building from this source with "npm start" avoids both.
 - Electron is updated with the project; an old copy of the app keeps an old Electron. Update the app.

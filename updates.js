@@ -7,13 +7,19 @@
 // lang-73: on Windows the press also opens the installer's own link (the asset "4horizon-Setup-<version>.exe" of that release, only from this repository's
 // releases/download/ address), so the browser starts the download at once while the page with the notes is on screen. Linux does the same with its
 // AppImage ("4horizon-<version>.AppImage"). A Mac gets the page only (there is no installer for it), and so does any system when the answer has no such file.
-// Nothing is downloaded or installed by the app itself, and nothing is sent but the request (like any web request, GitHub sees the IP address).
+// Nothing is sent but the request (like any web request, GitHub sees the IP address).
 // If GitHub cannot be reached, nothing happens: the button simply does not show.
 // lang-72: when an answer comes, the window is told at once ('update:changed'), so the button shows about 20 s after the start, not up to 10 min later.
+// lang-91: the installed app (Windows) and the AppImage (Linux) download the new version by themselves, with electron-updater: it reads latest.yml (Linux:
+// latest-linux.yml) of the release, takes only the parts that changed when it can (.blockmap), and checks the whole file against the SHA-512 written there.
+// Only when the file is ready does the button show, as "Restart to update": the press closes the app, installs and opens it again. It never restarts by itself.
+// On Windows a file that is ready is also installed when the app is quit; not when the PC is shut down (Electron does not say "quit" then), so it is never cut half way.
+// When it cannot be downloaded (no latest.yml, no connection, an antivirus) the button is the one of before: the page and the installer in the browser.
+// Run from the source (npm start) and on a Mac nothing is downloaded: the page only.
 
 let electron = null;
 try { electron = require('electron'); } catch (e) {}
-const https = require('https');
+const https = require('https'), fs = require('fs'), path = require('path');
 
 const REPO = 'venom1337idle/4horizon';
 const API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
@@ -56,6 +62,75 @@ function installerOf(r, ver) {
   return null;
 }
 
+// ---------- lang-91: the new version, downloaded and installed by the app ----------
+const TRIES = 3, RETRY_MS = 50 * 60e3;                                   // (a download that fails is tried again an hour later, three times at most for one version: each may be the whole 117 MB)
+const STALL_MS = 10 * 60e3, BYE_MS = 700;                                // (no progress for this long: the button of before shows; the message is seen before the window closes)
+const auto = { state: '', version: null, file: null, percent: 0, bytes: 0, error: '', at: 0, installing: false, tries: 0 };          // state: '' | 'downloading' | 'ready' | 'failed'
+let updater = null, loadUpdater = () => require('electron-updater').autoUpdater;          // (loaded only when there is something to download)
+let startLater = file => {                                                // Linux: opens the new AppImage once this copy has closed (only one copy may run), for a minute at most
+  const env = Object.assign({}, process.env); ['APPIMAGE', 'APPDIR', 'ARGV0', 'OWD', 'APPIMAGE_EXIT_AFTER_INSTALL'].forEach(k => { delete env[k]; });
+  require('child_process').spawn('/bin/sh', ['-c', 'n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 200 ]; do sleep 0.3; n=$((n+1)); done; exec "$2"', 'sh', String(process.pid), file], { detached: true, stdio: 'ignore', env: env }).unref();
+};
+// only the installed app on Windows, and an AppImage in a folder that can be written (its file is replaced by the new one)
+function canAuto() {
+  try {
+    if (!electron.app.isPackaged) return false;
+    if (platform() === 'win32') return true;
+    if (platform() !== 'linux' || !process.env.APPIMAGE) return false;
+    fs.accessSync(path.dirname(process.env.APPIMAGE), fs.constants.W_OK); return true;
+  } catch (e) { return false; }
+}
+// for the report: the reason only, never a path of this computer or an address
+const plain = e => String(e && e.message || e).split('\n')[0].replace(/https?:\/\/\S+/g, '(address)').replace(/(?:[A-Za-z]:)?[\\/][^'":*?<>|]*/g, '(path)').slice(0, 80);
+function failed(e) {
+  auto.state = 'failed'; auto.installing = false; auto.at = now(); auto.file = null; auto.error = ((e && e.code ? e.code + ' ' : '') + plain(e)).trim().slice(0, 100);
+  tell();
+}
+function theUpdater() {
+  if (updater) return updater;
+  const u = loadUpdater();
+  u.logger = null; u.autoDownload = true; u.allowPrerelease = false; u.allowDowngrade = false; u.disableWebInstaller = true;
+  u.autoInstallOnAppQuit = platform() === 'win32';
+  u.on('download-progress', p => { auto.at = now(); if (p) { auto.percent = Math.max(0, Math.min(100, Math.round(Number(p.percent) || 0))); auto.bytes = Number(p.total) || 0; } });
+  u.on('update-downloaded', i => {
+    if (!i || !newer(i.version, version())) return;
+    auto.state = 'ready'; auto.version = parts(i.version).join('.'); auto.file = i.downloadedFile || null; auto.percent = 100; auto.error = '';
+    tell();
+  });
+  u.on('error', e => { if (auto.state) failed(e); });
+  return (updater = u);
+}
+const downloading = () => auto.state === 'downloading' && now() - auto.at < STALL_MS;
+function download() {                                                    // after a check that found a newer release
+  if (!canAuto() || auto.installing || downloading() || (auto.state === 'ready' && !newer(state.latest, auto.version))) return false;
+  if (auto.version !== state.latest) auto.tries = 0;
+  else if (auto.tries >= TRIES || (auto.tries && now() - auto.at < RETRY_MS)) return false;
+  auto.tries++;
+  Object.assign(auto, { state: 'downloading', version: state.latest, file: null, percent: 0, bytes: 0, error: '', at: now() });
+  try {
+    Promise.resolve(theUpdater().checkForUpdates()).then(r => {
+      if (!r || !r.isUpdateAvailable) { if (auto.state === 'downloading') failed(new Error('nothing newer in the release files')); return; }
+      if (r.downloadPromise) r.downloadPromise.catch(failed);
+    }).catch(failed);
+  } catch (e) { failed(e); return false; }
+  return true;
+}
+// "Restart to update": Windows: the installer, without questions, starts the app again when it is done. Linux: the file of the AppImage is replaced, then the new one is opened.
+function install() {
+  if (auto.installing) return { ok: true, restarting: true };
+  if (auto.file && !fs.existsSync(auto.file)) { failed(new Error('the downloaded file is gone')); return null; }
+  auto.installing = true;
+  setTimeout(() => {
+    try {
+      if (platform() !== 'linux') { updater.quitAndInstall(true, true); return; }
+      let file = process.env.APPIMAGE; updater.once('appimage-filename-updated', f => { file = f; });
+      updater.quitAndInstall(true, false);
+      if (auto.state === 'ready') startLater(file);                      // (a failure was told by the 'error' event, before this line)
+    } catch (e) { failed(e); }
+  }, BYE_MS);
+  return { ok: true, restarting: true };
+}
+
 let busy = false;
 async function check() {
   state.checks++; busy = true;
@@ -69,6 +144,7 @@ async function check() {
   } catch (e) { state.error = String(e && e.message || e).slice(0, 80); }
   busy = false;
   state.checkedAt = now();
+  if (!state.error && state.latest && newer(state.latest, version())) download();
   tell();
   return info();
 }
@@ -90,11 +166,13 @@ const installerUse = () => ((platform() === 'win32' || platform() === 'linux') &
 function info() {
   const v = version();
   return { version: v, latest: state.latest, available: !!(state.latest && newer(state.latest, v)), url: state.url, installer: installerUse(), installerFound: !!state.exe,
-    checkedSec: state.checkedAt ? Math.round((now() - state.checkedAt) / 1000) : null, error: state.error || null, checks: state.checks };
+    checkedSec: state.checkedAt ? Math.round((now() - state.checkedAt) / 1000) : null, error: state.error || null, checks: state.checks,
+    ready: auto.state === 'ready' ? auto.version : null, downloading: downloading(), auto: { can: canAuto(), state: auto.state, percent: auto.percent, mb: Math.round(auto.bytes / 1e5) / 10, error: auto.error || null } };
 }
 
 function open() {                                                         // the page of the newer release, in the browser (only this repository's), then the installer's link on Windows and Linux
   const i = info();
+  if (i.ready) { const r = install(); if (r) return r; }                  // lang-91 (null: its file is gone, so the page, as before)
   if (!i.available) return { ok: false, reason: 'no update' };
   const u = okUrl(i.url) ? i.url : PAGE + 'latest';
   try {
@@ -117,4 +195,6 @@ function init() {
 
 module.exports = { init, check, checkSoon, info, open, newer, installerOf, REPO, API, EVERY_MS, AGAIN_MS,
   _setFetch: f => { fetchLatest = f; }, _setNow: f => { now = f; }, _setPlatform: f => { platform = f || (() => process.platform); },
-  _reset: () => { state.latest = null; state.url = null; state.exe = null; state.checkedAt = 0; state.error = ''; state.checks = 0; } };
+  _setUpdater: f => { loadUpdater = f; updater = null; }, _setStartLater: f => { startLater = f; }, _auto: auto, STALL_MS, BYE_MS, RETRY_MS, TRIES,
+  _reset: () => { state.latest = null; state.url = null; state.exe = null; state.checkedAt = 0; state.error = ''; state.checks = 0;
+    Object.assign(auto, { state: '', version: null, file: null, percent: 0, bytes: 0, error: '', at: 0, installing: false, tries: 0 }); } };

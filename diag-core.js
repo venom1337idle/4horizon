@@ -528,6 +528,10 @@
       P('UPDATES (GitHub is asked for the latest release shortly after the start, every hour, and when the window comes back)');
       P('  this version ' + String(U.version || '?').slice(0, 20) + ' \u00b7 latest release ' + (U.latest ? String(U.latest).slice(0, 20) : 'not known yet') + ' \u00b7 ' + (U.available ? 'a NEWER version is out (the Update button shows)' : 'up to date') + ' \u00b7 checked ' + agoU(U.checkedSec) + (U.error ? ' \u00b7 last check failed: ' + String(U.error).slice(0, 80) : ''));
       if (U.latest && typeof U.installerFound === 'boolean') P('  installer link: ' + (U.installerFound ? 'found' : 'not found') + (U.installerFound ? (U.installer ? ' \u00b7 the Update button also downloads it' : ' \u00b7 not used here (not Windows or Linux)') : ' \u00b7 the Update button opens the page only'));          // lang-73
+      if (U.auto && typeof U.auto === 'object') {                          // lang-91
+        const A = U.auto, mb = typeof A.mb === 'number' && A.mb > 0 ? ' (' + A.mb + ' MB)' : '';
+        P('  downloaded by the app: ' + (!A.can ? 'not here (only the installed app on Windows, and an AppImage in a folder that can be written)' : A.state === 'ready' ? 'ready' + mb + ', the button says "Restart to update"' : A.state === 'downloading' ? (U.downloading ? '' : 'STOPPED at ') + Math.round(Number(A.percent) || 0) + '%' + mb : A.state === 'failed' ? 'FAILED: ' + String(A.error || '?').slice(0, 100) + ' (the button opens the page)' : 'nothing to download'));
+      }
       P();
     }
     if (main && main.lockdown !== undefined && main.lockdown) {

@@ -338,6 +338,8 @@ const FEATURES = [
   ['preload.js', 'settings backup bridge', 'settingsImport'],
   ['preload.js', 'Check the game bridge', 'diagSelfTest'],
   ['preload.js', 'update button bridge', 'updateGet'],
+  ['updates.js', 'downloads and installs a new version by itself (lang-91)', 'electron-updater'],
+  ['index.html', 'the button that restarts to update (lang-91)', 'Restart to update'],
   ['updates.js', 'the window is told as soon as GitHub answers, checked every hour and when the window comes back (lang-72)', 'update:changed'],
   ['preload.js', 'update button told at once (lang-72)', 'onUpdate'],
   ['index.html', 'economy mode button', 'id="btnEco"'],

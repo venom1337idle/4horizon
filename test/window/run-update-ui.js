@@ -56,6 +56,27 @@ const bar = p => p.evaluate(() => ({ ids: Array.from(document.querySelectorAll('
   const toastP = await p.evaluate(() => document.getElementById('toast').textContent);
   ok('...in Portuguese: "A versão 1.0.3 saiu: abre a página dela e baixa o instalador novo" and "...o instalador está baixando lá: abra quando terminar."', s.upTitle === 'A versão 1.0.3 saiu: abre a página dela e baixa o instalador novo' && toastP === 'A página da versão nova abre no seu navegador e o instalador está baixando lá: abra quando terminar.', [s.upTitle, toastP]);
   await p.context().close();
+  // ---- lang-91: the app downloads the new version by itself; the button comes when it is ready, and restarts the app
+  const AUTO = (o, lang) => STUB(true, true) + `
+  Object.assign(window.__up, { downloading: false, ready: null, r: { ok: true, restarting: true } }, ${JSON.stringify(o)});
+  { const g = __bridgeObject.updateGet; __bridgeObject.updateGet = async () => Object.assign(await g(), { downloading: window.__up.downloading, ready: window.__up.ready }); }
+  __bridgeObject.updateOpen = async () => { window.__up.opened++; return window.__up.r; };
+  __bridgeObject.onUpdate = cb => { window.__up.cb = cb; };`;
+  const label = q => q.evaluate(() => Array.from(document.querySelectorAll('#btnUpdate .bl')).filter(x => getComputedStyle(x).display !== 'none').map(x => x.textContent).join('|'));
+  p = await open(b, { extraInit: AUTO({ downloading: true }), w: 1600, h: 900 }); await p.waitForTimeout(400);
+  ok('lang-91: while the app downloads the new version there is no button (nothing to press yet)', !(await bar(p)).upShown);
+  await p.evaluate(() => { window.__up.downloading = false; window.__up.ready = '1.0.3'; window.__up.cb(); }); await p.waitForTimeout(300); s = await bar(p);
+  ok('...ready: "Restart to update" shows at once, and says what it does', s.upShown && (await label(p)) === 'Restart to update' && s.upTitle === 'Version 1.0.3 is ready: 4horizon closes, installs it and opens again', [await label(p), s.upTitle]);
+  await p.click('#btnUpdate'); await p.waitForTimeout(300);
+  const toastR = await p.evaluate(() => document.getElementById('toast').textContent);
+  ok('...pressed: the main process is asked once, and a message says that the app closes and opens again', (await p.evaluate(() => window.__up.opened)) === 1 && toastR === 'Installing the new version: 4horizon closes and opens again in a moment.', toastR);
+  await p.evaluate(() => { window.__up.ready = null; window.__up.cb(); }); await p.waitForTimeout(300); s = await bar(p);
+  ok('...the download failed: the button of before, "Update"', s.upShown && (await label(p)) === 'Update' && /opens its page and downloads/.test(s.upTitle), [await label(p), s.upTitle]);
+  ok('no JavaScript errors (restart to update)', p.errors.length === 0, p.errors);
+  await p.context().close();
+  p = await open(b, { extraInit: AUTO({ ready: '1.0.3' }), lang: 'pt-BR', w: 1600, h: 900 }); await p.waitForTimeout(400); s = await bar(p); await p.click('#btnUpdate'); await p.waitForTimeout(300);
+  ok('...in Portuguese: "Reiniciar para atualizar"', (await label(p)) === 'Reiniciar para atualizar' && s.upTitle === 'A versão 1.0.3 está pronta: o 4horizon fecha, instala e abre de novo' && (await p.evaluate(() => document.getElementById('toast').textContent)) === 'Instalando a versão nova: o 4horizon fecha e abre de novo em instantes.', [await label(p), s.upTitle]);
+  await p.context().close();
   // ---- an app without the bridge (older main process): no version, no button, no error
   p = await open(b, {}); await p.waitForTimeout(400); s = await bar(p);
   ok('without the update bridge: no version text, no button, no error', s.ver === '' && !s.upShown && p.errors.length === 0, s);
@@ -83,5 +104,20 @@ const bar = p => p.evaluate(() => ({ ids: Array.from(document.querySelectorAll('
     ok(lang + ' ' + w + ' px: ' + (shows ? 'the word shows (Settings has only its icon)' : 'only the gold arrow') + ', and the bar fits' + (w < 900 ? ' (lang-72: under 900 px without the version text, the account buttons narrower)' : ''), r.word === shows && !r.settingsWord && r.fits && ver === (w >= 900), [r, ver]);
     await p.context().close();
   }
+  // the words at every width: "Restart to update" where there is room, else "Restart", under 1100 px the gold arrow; the bar always fits, also with a wide font (Linux)
+  await Promise.all(['en', 'pt-BR'].map(async lang => {
+    const q = await open(b, { extraInit: AUTO({ ready: '1.0.3' }), lang, w: 1100, h: 900 }); await feedAll(q); await q.waitForTimeout(400);
+    const L = lang === 'en' ? 'Restart to update' : 'Reiniciar para atualizar', S = lang === 'en' ? 'Restart' : 'Reiniciar', bad = [];
+    const at = async (w, wide) => { await q.setViewportSize({ width: w, height: 900 }); await q.waitForTimeout(30); return q.evaluate(() => { const bar = document.getElementById('bar'), se = document.getElementById('btnSettings').getBoundingClientRect(), u = document.getElementById('btnUpdate').getBoundingClientRect(); return { fits: bar.scrollWidth <= bar.clientWidth + 1 && se.right <= innerWidth, h: Math.round(u.height) === Math.round(se.height) }; }); };
+    for (const w of [800, 1099, 1100, 1219, 1220, 1329, 1330, 1366, 1400, 1459, 1460, 1600, 1699, 1700, 1839, 1840, 1920]) {
+      const m = await at(w), says = await label(q), want = w < 1100 ? '' : (w >= 1220 && w <= 1329) || (w >= 1460 && w <= 1699) || w >= 1840 ? L : S;
+      if (!m.fits || !m.h || says !== want) bad.push([w, m, says]);
+    }
+    ok(lang + ', 800 to 1920 px: "' + L + '" where there is room, else "' + S + '", under 1100 px only the gold arrow; the bar always fits', bad.length === 0, bad);
+    await q.addStyleTag({ content: '#bar, #bar * { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' }); const wide = [];
+    for (const w of [1220, 1329, 1366, 1460, 1600, 1699, 1840, 1920]) { const m = await at(w); if (!m.fits || !m.h) wide.push([w, m]); }
+    ok('...also with a wide font (Linux)', wide.length === 0, wide);
+    await q.context().close();
+  }));
   await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });

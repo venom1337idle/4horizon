@@ -36,7 +36,7 @@ Você precisa do **Windows 10 ou 11** (64 bits) ou de um **Linux** de 64 bits (x
 2. Abra o arquivo. O Windows pode dizer *"O Windows protegeu o computador"*: o instalador não tem assinatura digital (assinar custa dinheiro todo ano). Clique em **Mais informações › Executar assim mesmo**.
 3. Escolha onde instalar (ou deixe o padrão). Ele coloca o **4horizon** no menu Iniciar e na área de trabalho. Não precisa de administrador.
 
-**Para atualizar**: quando sai uma versão nova, aparece o botão **Atualizar** no alto da janela, ao lado do número da versão; ele abre a página da versão nova. Baixe o instalador novo e abra: as suas configurações, o seu histórico e os seus logins salvos são mantidos.
+**Para atualizar**: o 4horizon baixa a versão nova sozinho. Quando ela está pronta, aparece o botão **Reiniciar para atualizar** no alto da janela, ao lado do número da versão: ele fecha o app, instala e abre de novo. O app nunca reinicia sozinho; se você não apertar o botão, a versão nova é instalada quando você sair do 4horizon pela bandeja. As suas configurações, o seu histórico e os seus logins salvos são mantidos. Se o download não der certo, o botão se chama **Atualizar** e abre a página da versão nova: baixe o instalador lá e abra. (As versões até a 1.2.4 não têm isso: atualize delas pelo instalador uma última vez.)
 **Para desinstalar**: Configurações do Windows › Aplicativos › 4horizon. As suas configurações, o histórico e os logins salvos ficam em `%APPDATA%\4horizon`; apague essa pasta também se quiser que eles sumam.
 
 ### Linux: o AppImage
@@ -48,7 +48,7 @@ Você precisa do **Windows 10 ou 11** (64 bits) ou de um **Linux** de 64 bits (x
 **Logins salvos no Linux**: as senhas são criptografadas pelo chaveiro do sistema (GNOME Keyring ou KWallet). Sem um chaveiro, as senhas não são salvas.
 **Bandeja**: o GNOME só mostra o ícone da bandeja com a extensão *AppIndicator*. Sem ela, fechar a janela só a esconde: abra o 4horizon de novo para trazê-la de volta, ou use **Sair do 4horizon** nas Configurações.
 **Iniciar com o PC** grava `~/.config/autostart/4horizon.desktop`, que o GNOME, o KDE e o XFCE abrem no login.
-**Para atualizar**: o botão **Atualizar** baixa o AppImage novo; dê permissão de execução e abra-o. **Para desinstalar**: apague o arquivo `.AppImage`. Os seus dados ficam em `~/.config/4horizon`.
+**Para atualizar**: o 4horizon baixa a versão nova sozinho, e o botão **Reiniciar para atualizar** troca o arquivo do AppImage e abre o novo (o AppImage precisa estar numa pasta em que você pode gravar). Se não der certo, o botão **Atualizar** baixa o AppImage novo no navegador; dê permissão de execução e abra-o. **Para desinstalar**: apague o arquivo `.AppImage`. Os seus dados ficam em `~/.config/4horizon`.
 
 ### Pelo código-fonte
 
@@ -84,7 +84,7 @@ Na loja de diamantes, os botões de doação não podem ser apertados dentro do 
 
 **Os painéis do jogo são travados.** Eles não recebem nenhuma permissão (câmera, microfone, localização, notificações, dispositivos...) a não ser escrever na área de transferência e tela cheia; só podem abrir o endereço do próprio jogo; o WebRTC não consegue descobrir o seu endereço de rede. Os links que o jogo abre vão para o seu navegador normal.
 
-**O que mais o app acessa.** Além do jogo: a [PokéAPI](https://pokeapi.co), uma vez, para os nomes dos Pokémon (guardados depois disso), as imagens dos Pokémon da PokéAPI no GitHub, e a lista de versões do 4horizon no GitHub (logo depois de abrir e a cada 6 horas, para saber se saiu uma versão nova). Como qualquer acesso à internet, eles veem o seu endereço IP; não recebem nada sobre você ou as suas contas. Não há nenhum tipo de estatística ou telemetria.
+**O que mais o app acessa.** Além do jogo: a [PokéAPI](https://pokeapi.co), uma vez, para os nomes dos Pokémon (guardados depois disso), as imagens dos Pokémon da PokéAPI no GitHub, e a lista de versões do 4horizon no GitHub (logo depois de abrir, a cada hora e quando a janela volta, para saber se saiu uma versão nova; quando saiu, o app instalado baixa essa versão de lá). Como qualquer acesso à internet, eles veem o seu endereço IP; não recebem nada sobre você ou as suas contas. Não há nenhum tipo de estatística ou telemetria.
 
 **O relatório do Diagnóstico** contém nomes de tipos de mensagem e de campos, contagens e configurações sim/não, nunca valores do jogo, senhas ou e-mails. Os nomes dos personagens ficam escondidos por padrão.
 
@@ -97,7 +97,7 @@ Abra **Configurações › Diagnóstico**, veja a autoverificação, depois copi
 ## Para desenvolvedores
 
 - `npm test` roda todos os testes (cerca de 50 conjuntos): veja [test/README.md](test/README.md) (em inglês).
-- `npm run dist` cria o instalador do Windows na pasta `dist/` (no Windows); `npm run dist:linux` cria o AppImage (no Linux). Enviar uma tag de versão (`git tag v1.0.0`, `git push --tags`) faz o GitHub criar os dois e colocá-los num rascunho de release.
+- `npm run dist` cria o instalador do Windows na pasta `dist/` (no Windows); `npm run dist:linux` cria o AppImage (no Linux). Enviar uma tag de versão (`git tag v1.0.0`, `git push --tags`) faz o GitHub criar os dois e colocá-los num rascunho de release, com os arquivos que o app lê para se atualizar (`latest.yml`, `latest-linux.yml` e o `.blockmap`).
 - Os textos: o inglês fica no código, o português em `test/window/pt/`: veja [test/README.md](test/README.md).
 - Os arquivos de dados do jogo (`hunt-data.js`, `game-data.json`) e como eles são feitos: veja [tools/README.md](tools/README.md).
 

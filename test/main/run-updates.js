@@ -67,6 +67,80 @@ const answer = r => U._setFetch(() => (r instanceof Error ? Promise.reject(r) : 
   U._reset(); answer({ tag_name: 'v0.0.1' }); await U.check(); const before = opened.length;
   r = U.open();
   ok('...with no newer version, nothing opens', r.ok === false && opened.length === before, r);
+  // ---- lang-91: the installed app downloads the new version by itself, and the button restarts it (electron-updater is played by a stand-in here)
+  const EE = require('events'), os = require('os'), path = require('path'), fs = require('fs');
+  const wait = ms => new Promise(r => setTimeout(r, ms || 10));
+  const dl = path.join(os.tmpdir(), 'hg-update-' + process.pid + '.exe'); fs.writeFileSync(dl, 'x');
+  let up, made = 0, throwOnLoad = null;
+  const mk = () => { made++; if (throwOnLoad) throw throwOnLoad; up = new EE(); up.asked = 0; up.quits = []; up.answer = () => Promise.resolve({ isUpdateAvailable: true, downloadPromise: new Promise(() => {}) }); up.checkForUpdates = () => { up.asked++; return up.answer(); }; up.quitAndInstall = (s, f) => { up.quits.push([s, f]); if (up.onQuit) up.onQuit(); }; return up; };
+  const fresh = (plat, packaged) => { U._setPlatform(() => plat); electron.app.isPackaged = packaged; U._reset(); U._setUpdater(mk); made = 0; answer(REL(GOOD)); };
+  const told = []; const all0 = electron.BrowserWindow.getAllWindows; electron.BrowserWindow.getAllWindows = () => [{ isDestroyed: () => false, webContents: { isDestroyed: () => false, send: c => told.push(c) } }];
+  fresh('win32', false); await U.check(); n0 = opened.length; r = U.open();
+  ok('from the source (npm start): electron-updater is not even loaded, the button is the one of before', made === 0 && U.info().auto.can === false && !U.info().downloading && U.info().ready === null && r.ok && !r.restarting && opened.length === n0 + 2, [made, U.info(), r]);
+  fresh('darwin', true); await U.check();
+  ok('...nor on a Mac', made === 0 && U.info().available === true && U.info().auto.can === false);
+  fresh('win32', true); answer({ tag_name: 'v' + v }); await U.check();
+  ok('installed, up to date: nothing is loaded or downloaded', made === 0 && U.info().auto.state === '');
+  fresh('win32', true); await U.check(); i = U.info();
+  ok('installed, a newer version: it is downloaded at once, without a press (the button waits)', made === 1 && up.asked === 1 && i.available === true && i.downloading === true && i.ready === null, i);
+  ok('...set up to take only published, newer versions, and to install it when the app is quit (Windows)', up.autoDownload === true && up.autoInstallOnAppQuit === true && up.allowPrerelease === false && up.allowDowngrade === false && up.disableWebInstaller === true && up.logger === null);
+  up.emit('download-progress', { percent: 42.4, total: 12345678 }); i = U.info();
+  ok('...how far it is, for the report', i.auto.percent === 42 && i.auto.mb === 12.3, i.auto);
+  await U.check(); ok('...checked again while it downloads: not started twice', up.asked === 1, up.asked);
+  told.length = 0; up.emit('update-downloaded', { version: '9.9.9', downloadedFile: dl }); i = U.info();
+  ok('downloaded: ready, and the window is told at once', i.ready === '9.9.9' && i.downloading === false && told.join() === 'update:changed' && up.quits.length === 0, [i, told]);
+  await U.check(); ok('...the next checks do not download it again, and the app never restarts by itself', up.asked === 1 && U.info().ready === '9.9.9' && up.quits.length === 0);
+  n0 = opened.length; r = U.open(); const r2 = U.open();
+  ok('"Restart to update" pressed: no page opens; pressed twice: still one', r.ok && r.restarting === true && r2.restarting === true && opened.length === n0 && up.quits.length === 0, [r, r2]);
+  await wait(U.BYE_MS + 150);
+  ok('...a moment later (the message is seen) the app closes, installs without questions and opens again', JSON.stringify(up.quits) === '[[true,true]]', up.quits);
+  // a second, newer release while one is ready
+  fresh('win32', true); await U.check(); up.emit('update-downloaded', { version: '9.9.9', downloadedFile: dl });
+  answer({ tag_name: 'v9.9.10', html_url: PG }); await U.check();
+  ok('a still newer release while one is ready: that one is downloaded instead', up.asked === 2 && U.info().ready === null && U.info().downloading === true, U.info());
+  up.emit('update-downloaded', { version: '0.0.1', downloadedFile: dl });
+  ok('...a file that is not newer than this version is never offered', U.info().ready === null);
+  // when it cannot be downloaded: the button of before
+  fresh('win32', true); await U.check(); told.length = 0; up.emit('error', Object.assign(new Error('Cannot find latest.yml in https://github.com/x/y (C:\\Users\\somebody\\AppData\\x)'), { code: 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND' }));
+  i = U.info(); n0 = opened.length; r = U.open();
+  ok('the download fails: the button is the one of before (page and installer), and the window is told', i.auto.state === 'failed' && !i.downloading && i.ready === null && told.length === 1 && r.ok && !r.restarting && opened.length === n0 + 2, [i, r]);
+  ok('...the reason is kept for the report, without addresses or folders of this computer', /^ERR_UPDATER_CHANNEL_FILE_NOT_FOUND/.test(i.auto.error) && !/somebody|https?:|Users/.test(i.auto.error), i.auto.error);
+  let C = Date.now(); U._setNow(() => C); const breaks = () => up.emit('error', new Error('no connection'));
+  await U.check(); C += 10 * 60e3; await U.check(); ok('...the window comes back 10 minutes later: not downloaded again yet', up.asked === 1, up.asked);
+  C += 50 * 60e3; await U.check(); ok('...an hour later it is tried again', up.asked === 2 && U.info().downloading === true, up.asked);
+  breaks(); C += 3600e3; await U.check(); breaks(); for (let k = 0; k < 5; k++) { C += 3600e3; await U.check(); }
+  ok('...three times at most for one version (each may be the whole file): then only the button of before', up.asked === 3 && U.info().auto.state === 'failed' && U.info().available === true && U.info().downloading === false, up.asked);
+  answer({ tag_name: 'v9.9.10', html_url: PG }); await U.check(); ok('...a newer release starts again from the first try', up.asked === 4 && U.info().downloading === true, up.asked); U._setNow(() => Date.now());
+  fresh('win32', true); throwOnLoad = new Error('Cannot find module'); await U.check(); throwOnLoad = null;
+  ok('...also when the updater itself cannot be loaded: no crash', U.info().auto.state === 'failed' && U.info().available === true, U.info());
+  fresh('win32', true); U._setUpdater(() => { mk(); up.answer = () => Promise.reject(new Error('offline')); return up; }); await U.check(); await wait();
+  ok('...or when its check is refused', U.info().auto.state === 'failed' && U.info().auto.error === 'offline', U.info().auto);
+  fresh('win32', true); U._setUpdater(() => { mk(); up.answer = () => Promise.resolve({ isUpdateAvailable: false }); return up; }); await U.check(); await wait();
+  ok('...or when latest.yml names no newer version', U.info().auto.state === 'failed');
+  fresh('win32', true); let T = 2e12; U._setNow(() => T); await U.check(); T += U.STALL_MS + 1;
+  ok('a download that stands still for 10 minutes: the button of before shows', U.info().downloading === false && U.info().auto.state === 'downloading' && U.info().available === true, U.info());
+  up.emit('update-downloaded', { version: '9.9.9', downloadedFile: dl });
+  ok('...if it does arrive after all, it is used', U.info().ready === '9.9.9'); U._setNow(() => Date.now());
+  fresh('win32', true); await U.check(); up.emit('update-downloaded', { version: '9.9.9', downloadedFile: dl + '.gone' }); n0 = opened.length; r = U.open(); await wait(U.BYE_MS + 100);
+  ok('the downloaded file is gone (an antivirus took it): the app does not close, the page opens', !r.restarting && r.ok && opened.length === n0 + 2 && up.quits.length === 0 && U.info().auto.state === 'failed', [r, U.info().auto]);
+  fresh('win32', true); await U.check(); up.emit('update-downloaded', { version: '9.9.9', downloadedFile: dl }); up.quitAndInstall = () => { throw new Error('no'); }; U.open(); await wait(U.BYE_MS + 100);
+  ok('...the installer cannot be started: the button of before', U.info().auto.state === 'failed' && !U.info().ready);
+  // Linux: only an AppImage in a folder that can be written; the new one is opened after this copy has closed
+  const APP0 = process.env.APPIMAGE; delete process.env.APPIMAGE;
+  fresh('linux', true); answer(REL(BOTH)); await U.check(); ok('Linux, not an AppImage: nothing is downloaded by the app', made === 0 && U.info().auto.can === false);
+  process.env.APPIMAGE = path.join(os.tmpdir(), 'no-such-folder-' + process.pid, '4horizon-1.0.0.AppImage');
+  fresh('linux', true); answer(REL(BOTH)); await U.check(); ok('...nor an AppImage in a folder that cannot be written', made === 0 && U.info().auto.can === false);
+  const oldImg = path.join(os.tmpdir(), '4horizon-1.0.0.AppImage'), newImg = path.join(os.tmpdir(), '4horizon-9.9.9.AppImage'); process.env.APPIMAGE = oldImg;
+  const later = []; U._setStartLater(f => later.push(f));
+  fresh('linux', true); answer(REL(BOTH)); await U.check(); ok('...an AppImage: downloaded; not installed when the app quits (only by the press)', made === 1 && up.autoInstallOnAppQuit === false && U.info().downloading === true);
+  up.emit('update-downloaded', { version: '9.9.9', downloadedFile: dl }); up.onQuit = () => up.emit('appimage-filename-updated', newImg); r = U.open(); await wait(U.BYE_MS + 150);
+  ok('...pressed: the file is replaced, and the NEW AppImage is opened once this copy has closed (two copies never run together)', r.restarting === true && JSON.stringify(up.quits) === '[[true,false]]' && later.join() === newImg, [up.quits, later]);
+  later.length = 0; fresh('linux', true); answer(REL(BOTH)); await U.check(); up.emit('update-downloaded', { version: '9.9.9', downloadedFile: dl }); U.open(); await wait(U.BYE_MS + 150);
+  ok('...an AppImage that was renamed keeps its name', later.join() === oldImg, later);
+  later.length = 0; fresh('linux', true); answer(REL(BOTH)); await U.check(); up.emit('update-downloaded', { version: '9.9.9', downloadedFile: dl }); up.onQuit = () => up.emit('error', new Error('EACCES')); U.open(); await wait(U.BYE_MS + 150);
+  ok('...the file cannot be replaced: nothing is opened, the button of before', later.length === 0 && U.info().auto.state === 'failed', [later, U.info().auto]);
+  if (APP0 === undefined) delete process.env.APPIMAGE; else process.env.APPIMAGE = APP0;
+  fs.unlinkSync(dl); electron.app.isPackaged = false; electron.BrowserWindow.getAllWindows = all0; U._setUpdater(() => { throw new Error('not in the tests below'); }); U._setPlatform(() => 'win32'); U._reset();
   // ---- only the app's own window
   U.init();
   const H = electron._handlers, WIN = { sender: electron._WINDOW }, PANEL = { sender: { id: 'panel' } };
@@ -104,6 +178,10 @@ const answer = r => U._setFetch(() => (r instanceof Error ? Promise.reject(r) : 
     /installer link: found · not used here \(not Windows or Linux\)/.test(rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5, installer: false, installerFound: true })) &&
     /installer link: not found · the Update button opens the page only/.test(rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5, installer: false, installerFound: false })) &&
     !/installer link/.test(rep({ version: '1.0.2', latest: null, available: false, checkedSec: null, installer: false, installerFound: false })) && !/installer link/.test(rep({ version: '1.0.2', latest: '1.0.2', available: false, checkedSec: 5 })));
+  const au = (o, d) => rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5, downloading: d === true, auto: Object.assign({ can: true, state: '', percent: 0, mb: 0, error: null }, o) });
+  ok('report (lang-91): what the app downloaded: ready, how far, stopped, failed with its reason, not here, nothing',
+    /downloaded by the app: ready \(12\.3 MB\), the button says "Restart to update"/.test(au({ state: 'ready', mb: 12.3 })) && /downloaded by the app: 42% \(12\.3 MB\)/.test(au({ state: 'downloading', percent: 42, mb: 12.3 }, true)) && /downloaded by the app: STOPPED at 42%/.test(au({ state: 'downloading', percent: 42 })) &&
+    /downloaded by the app: FAILED: offline \(the button opens the page\)/.test(au({ state: 'failed', error: 'offline' })) && /downloaded by the app: not here/.test(au({ can: false })) && /downloaded by the app: nothing to download/.test(au({})) && !/downloaded by the app/.test(rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5 })));
   const dsrc = require('fs').readFileSync('diag.js', 'utf8');
   ok('diag.js starts it and its self-check knows it (and the bridge in preload.js)', /require\('\.\/updates'\)\.init\(\)/.test(dsrc) && /\['updates\.js', 'checks GitHub/.test(dsrc) && /\['preload\.js', 'update button bridge', 'updateGet'\]/.test(dsrc) && /updateGet: \(\) => ipcRenderer\.invoke\('update:get'\)/.test(require('fs').readFileSync('preload.js', 'utf8')));
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

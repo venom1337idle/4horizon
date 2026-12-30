@@ -37,6 +37,11 @@ EXACT = {
   # lang-73: on Windows the Update button also starts the installer's download
   'Version {v} is out: opens its page and downloads the new installer': 'A versão {v} saiu: abre a página dela e baixa o instalador novo',
   'The page of the new version opens in your browser and the installer is downloading there: run it when it is done.': 'A página da versão nova abre no seu navegador e o instalador está baixando lá: abra quando terminar.',
+  # lang-91: the app downloads the new version by itself; the button then restarts it
+  'Restart to update': 'Reiniciar para atualizar',
+  'Restart': 'Reiniciar',
+  'Version {v} is ready: 4horizon closes, installs it and opens again': 'A versão {v} está pronta: o 4horizon fecha, instala e abre de novo',
+  'Installing the new version: 4horizon closes and opens again in a moment.': 'Instalando a versão nova: o 4horizon fecha e abre de novo em instantes.',
   # lang-49: the number of game panels
   'Game panels': 'Painéis do jogo',
   'How many accounts you play at the same time. The panels not in use are not loaded at all. Changing it reloads the window (you stay signed in).': 'Quantas contas você joga ao mesmo tempo. Os painéis que não estão em uso nem são carregados. Mudar isso recarrega a janela (você continua conectado).',

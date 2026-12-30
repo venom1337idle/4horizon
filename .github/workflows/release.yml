@@ -28,10 +28,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build the installer
         run: npx electron-builder --win --publish never
-      # only the installer (owner 2026-12-15): electron-builder's own upload also adds latest.yml and .blockmap, which 4horizon does not use
-      - name: Put the installer in the draft release
+      # lang-91: the installer, and the two files the app itself reads to update: latest.yml (the version and the SHA-512 of the installer) and the
+      # .blockmap (which parts of it changed, so that only those are downloaded). Do not delete them from the release: without latest.yml the app
+      # cannot update by itself (its button then opens the page, as before)
+      - name: Put the installer and the update files in the draft release
         shell: bash
-        run: gh release upload "$GITHUB_REF_NAME" dist/4horizon-Setup-*.exe --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/4horizon-Setup-*.exe dist/4horizon-Setup-*.exe.blockmap dist/latest.yml --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   linux:
@@ -49,7 +51,7 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - name: Build the AppImage
         run: npx electron-builder --linux --publish never
-      - name: Put the AppImage in the same draft release
-        run: gh release upload "$GITHUB_REF_NAME" dist/4horizon-*.AppImage --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Put the AppImage and its update file in the same draft release      # (the AppImage has its .blockmap inside)
+        run: gh release upload "$GITHUB_REF_NAME" dist/4horizon-*.AppImage dist/latest-linux.yml --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

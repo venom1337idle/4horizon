@@ -36,7 +36,7 @@ You need **Windows 10 or 11** (64-bit) or a 64-bit (x64) **Linux**.
 2. Run it. Windows may say *"Windows protected your PC"*: the installer is not code-signed (signing costs money every year). Click **More info › Run anyway**.
 3. Choose where to install it (or keep the default). It puts **4horizon** in the Start menu and on the desktop. No administrator rights are needed.
 
-**To update**: when a new version is out, an **Update** button shows at the top of the window, next to the version number; it opens the new version's page. Download the new installer and run it: your settings, history and saved logins are kept.
+**To update**: 4horizon downloads the new version by itself. When it is ready, a **Restart to update** button shows at the top of the window, next to the version number: it closes the app, installs and opens it again. The app never restarts by itself; if you do not press the button, the new version is installed when you quit 4horizon from the tray. Your settings, history and saved logins are kept. If the download does not work, the button is called **Update** and opens the new version's page: download the installer there and run it. (Versions up to 1.2.4 do not have this: update from them with the installer one last time.)
 **To uninstall**: Windows Settings › Apps › 4horizon. Your settings, history and saved logins stay in `%APPDATA%\4horizon`; delete that folder too if you want them gone.
 
 ### Linux: the AppImage
@@ -48,7 +48,7 @@ You need **Windows 10 or 11** (64-bit) or a 64-bit (x64) **Linux**.
 **Saved logins on Linux**: passwords are encrypted by the system keyring (GNOME Keyring or KWallet). Without a keyring, passwords are not saved.
 **Tray**: GNOME shows the tray icon only with the *AppIndicator* extension. Without it, closing the window only hides it: open 4horizon again to bring it back, or use **Quit 4horizon** in Settings.
 **Start with the PC** writes `~/.config/autostart/4horizon.desktop`, which GNOME, KDE and XFCE open at sign-in.
-**To update**: the **Update** button downloads the new AppImage; make it executable and open it. **To uninstall**: delete the `.AppImage` file. Your data stays in `~/.config/4horizon`.
+**To update**: 4horizon downloads the new version by itself, and the **Restart to update** button replaces the AppImage file and opens the new one (the AppImage must be in a folder you can write to). If that does not work, the **Update** button downloads the new AppImage in the browser; make it executable and open it. **To uninstall**: delete the `.AppImage` file. Your data stays in `~/.config/4horizon`.
 
 ### From the source code
 
@@ -84,7 +84,7 @@ In the diamond shop, the donation buttons cannot be pressed inside the app: a li
 
 **The game panels are locked down.** They get no permission (camera, microphone, location, notifications, devices...) except writing to the clipboard and full screen; they can only open the game's own address; WebRTC cannot discover your network address. Links the game opens go to your normal browser.
 
-**What else the app contacts.** Besides the game: [PokéAPI](https://pokeapi.co), once, for the names of the Pokémon (saved after that), PokéAPI's sprites on GitHub for the pictures of the Pokémon, and 4horizon's list of releases on GitHub (shortly after the start and every 6 hours, to know whether a new version is out). Like any web request, these see your IP address; they get nothing about you or your accounts. There is no analytics or telemetry of any kind.
+**What else the app contacts.** Besides the game: [PokéAPI](https://pokeapi.co), once, for the names of the Pokémon (saved after that), PokéAPI's sprites on GitHub for the pictures of the Pokémon, and 4horizon's list of releases on GitHub (shortly after the start, every hour and when the window comes back, to know whether a new version is out; when one is, the installed app downloads it from there). Like any web request, these see your IP address; they get nothing about you or your accounts. There is no analytics or telemetry of any kind.
 
 **The Diagnostics report** contains names of message types and fields, counts and true/false settings, never values from the game, passwords or e-mails. Character names are hidden by default.
 
@@ -97,7 +97,7 @@ Open **Settings › Diagnostics**, look at the self-check, then copy the **repor
 ## For developers
 
 - `npm test` runs every test (about 50 suites): see [test/README.md](test/README.md).
-- `npm run dist` builds the Windows installer into `dist/` (on Windows); `npm run dist:linux` builds the AppImage (on Linux). Pushing a version tag (`git tag v1.0.0`, `git push --tags`) makes GitHub build both and put them in a draft release.
+- `npm run dist` builds the Windows installer into `dist/` (on Windows); `npm run dist:linux` builds the AppImage (on Linux). Pushing a version tag (`git tag v1.0.0`, `git push --tags`) makes GitHub build both and put them in a draft release, with the files the app reads to update itself (`latest.yml`, `latest-linux.yml` and the `.blockmap`).
 - The texts: English in the code, Portuguese in `test/window/pt/`: see [test/README.md](test/README.md).
 - The game data files (`hunt-data.js`, `game-data.json`) and how they are built: see [tools/README.md](tools/README.md).
 
