@@ -182,18 +182,23 @@ function open() {                                                         // the
   } catch (e) { return { ok: false, reason: String(e && e.message || e).slice(0, 60) }; }
 }
 
+// the "i" after the version in the top bar: the page of the version in use. A version that is newer than GitHub's latest release has no page yet (not released): the list of releases
+function pageOf() { const v = version(); return !parts(v) || v === '0.0.0' || (state.latest && newer(v, state.latest)) ? PAGE : PAGE + 'tag/v' + parts(v).join('.'); }
+async function openPage() { try { await electron.shell.openExternal(pageOf()); return { ok: true }; } catch (e) { return { ok: false, reason: String(e && e.message || e).slice(0, 60) }; } }
+
 let timers = [];
 function init() {
   if (!electron || !electron.ipcMain || !electron.ipcMain.handle) return;
   const ours = e => { try { return !!(e && e.sender && electron.BrowserWindow.fromWebContents(e.sender)); } catch (x) { return false; } };
   electron.ipcMain.handle('update:get', e => (ours(e) ? info() : null));
   electron.ipcMain.handle('update:open', e => (ours(e) ? open() : null));
+  electron.ipcMain.handle('update:page', e => (ours(e) ? openPage() : null));
   const start = () => { timers.push(setTimeout(check, FIRST_MS)); timers.push(setInterval(check, EVERY_MS)); };
   try { if (electron.app.isReady && electron.app.isReady()) start(); else electron.app.whenReady().then(start); } catch (e) {}
   try { electron.app.on('browser-window-focus', () => checkSoon()); } catch (e) {}          // lang-72: focused again, or shown from the tray
 }
 
-module.exports = { init, check, checkSoon, info, open, newer, installerOf, REPO, API, EVERY_MS, AGAIN_MS,
+module.exports = { init, check, checkSoon, info, open, openPage, newer, installerOf, REPO, API, EVERY_MS, AGAIN_MS,
   _setFetch: f => { fetchLatest = f; }, _setNow: f => { now = f; }, _setPlatform: f => { platform = f || (() => process.platform); },
   _setUpdater: f => { loadUpdater = f; updater = null; }, _setStartLater: f => { startLater = f; }, _auto: auto, STALL_MS, BYE_MS, RETRY_MS, TRIES,
   _reset: () => { state.latest = null; state.url = null; state.exe = null; state.checkedAt = 0; state.error = ''; state.checks = 0;

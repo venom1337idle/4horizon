@@ -6,6 +6,7 @@ let pass = 0, fail = 0; const ok = (l, c, x) => { console.log((c ? '  PASS  ' : 
 const STUB = (avail, installer) => `window.__up = { avail: ${avail}, installer: ${!!installer}, opened: 0 };
   __bridgeObject.updateGet = async () => ({ version: '1.0.2', latest: window.__up.avail ? '1.0.3' : '1.0.2', available: window.__up.avail, installer: window.__up.installer, installerFound: window.__up.installer, url: 'https://github.com/venom1337idle/4horizon/releases/tag/v1.0.3' });
   __bridgeObject.updateOpen = async () => { window.__up.opened++; return { ok: true, installer: window.__up.installer }; };
+  __bridgeObject.updatePage = async () => { window.__up.pages = (window.__up.pages || 0) + 1; return { ok: !window.__up.noPage }; };
   __bridgeObject.accountsGet = async () => ({ encryption: true, autoLogin: false, rows: [1, 2, 3, 4].map(n => ({ n, name: 'trainer' + n, user: 'u' + n, hasPassword: true })) });`;
 const bar = p => p.evaluate(() => ({ ids: Array.from(document.querySelectorAll('#bar > button, #bar > span[id]')).map(x => x.id), ver: document.getElementById('appVer').textContent, upShown: getComputedStyle(document.getElementById('btnUpdate')).display !== 'none', upTitle: document.getElementById('btnUpdate').title, accInBar: !!document.querySelector('#bar #btnAccounts') }));
 
@@ -14,7 +15,12 @@ const bar = p => p.evaluate(() => ({ ids: Array.from(document.querySelectorAll('
   // ---- up to date
   let p = await open(b, { extraInit: STUB(false) }); await p.waitForTimeout(400);
   let s = await bar(p);
-  ok('the top bar shows the version of the app ("v1.0.2") where Accounts was, before Settings', s.ver === 'v1.0.2' && !s.accInBar && s.ids.indexOf('appVer') === s.ids.indexOf('btnSettings') - 2 && s.ids.indexOf('btnUpdate') === s.ids.indexOf('btnSettings') - 1, s);
+  ok('the top bar shows the version of the app ("v1.0.2") where Accounts was, before Settings', s.ver === 'v1.0.2' && !s.accInBar && s.ids.indexOf('appVer') === s.ids.indexOf('btnSettings') - 3 && s.ids.indexOf('btnVer') === s.ids.indexOf('btnSettings') - 2 && s.ids.indexOf('btnUpdate') === s.ids.indexOf('btnSettings') - 1, s);
+  // the "i" at the right of the version (owner, 2026-12-30): the page of this version on GitHub
+  const verI = q => q.evaluate(() => { const e = document.getElementById('btnVer'), c = getComputedStyle(e), r = e.getBoundingClientRect(), v = document.getElementById('appVer').getBoundingClientRect(), s = document.getElementById('btnSettings').getBoundingClientRect(), k = getComputedStyle(document.getElementById('lvInfo')); return { shown: c.display !== 'none' && r.width > 0, tip: e.title || e.dataset.tip || '', name: e.getAttribute('aria-label'), w: r.width, h: r.height, gap: Math.round(r.left - v.right), before: r.right < s.left, mid: Math.abs((r.top + r.bottom) / 2 - (v.top + v.bottom) / 2), top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e || e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), same: ['borderTopWidth', 'borderTopColor', 'borderTopLeftRadius', 'color', 'fontFamily', 'fontSize', 'fontStyle', 'fontWeight'].every(x => c[x] === k[x]) }; });
+  { const a = await verI(p); ok('an "i" at the right of the version, round and like the one of Leveling, with what it does as its tooltip', a.shown && a.w === 16 && a.h === 16 && a.gap >= 0 && a.gap <= 8 && a.before && a.mid <= 1.5 && a.top && a.same && a.name === "See what's new in this version: opens its page on GitHub" && (a.tip === a.name || a.tip === ''), a);
+    await p.click('#btnVer'); await p.waitForTimeout(150); const one = await p.evaluate(() => [window.__up.pages, window.__up.opened, document.getElementById('toast').textContent]); await p.evaluate(() => { window.__up.noPage = true; }); await p.focus('#btnVer'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); const two = await p.evaluate(() => [window.__up.pages, window.__up.opened, document.getElementById('toast').textContent]); await p.evaluate(() => { window.__up.noPage = false; });
+    ok('...pressed (mouse or keyboard): the main process opens the page, once, never the update; a message only when it could not', one[0] === 1 && one[1] === 0 && !/could not/.test(one[2]) && two[0] === 2 && two[1] === 0 && two[2] === 'The page of this version could not be opened.', [one, two]); }
   ok('...no Update button while this is the latest version', !s.upShown, s);
   // Accounts in Settings, under Game panels
   await p.click('#btnSettings'); await p.waitForTimeout(250);
@@ -79,13 +85,14 @@ const bar = p => p.evaluate(() => ({ ids: Array.from(document.querySelectorAll('
   await p.context().close();
   // ---- an app without the bridge (older main process): no version, no button, no error
   p = await open(b, {}); await p.waitForTimeout(400); s = await bar(p);
-  ok('without the update bridge: no version text, no button, no error', s.ver === '' && !s.upShown && p.errors.length === 0, s);
+  ok('without the update bridge: no version text, no "i", no button, no error', s.ver === '' && !s.upShown && !(await verI(p)).shown && p.errors.length === 0, s);
   await p.context().close();
   // ---- Portuguese
   p = await open(b, { extraInit: STUB(true), lang: 'pt-BR' }); await p.waitForTimeout(400);
   s = await bar(p);
   await p.click('#btnSettings'); await p.waitForTimeout(250);
   const pt = await p.evaluate(() => ({ up: document.querySelector('#btnUpdate .bl').textContent, acc: document.getElementById('btnAccounts').closest('.srow').querySelector('b').textContent, btn: document.getElementById('btnAccounts').textContent.trim() }));
+  ok('in Portuguese: the "i" says "Veja as novidades desta versão: abre a página dela no GitHub"', (await verI(p)).name === 'Veja as novidades desta versão: abre a página dela no GitHub', await verI(p));
   ok('in Portuguese: "Atualizar", "Contas", "Abrir contas", and the tooltip', pt.up === 'Atualizar' && pt.acc === 'Contas' && pt.btn === 'Abrir contas' && /^A versão 1\.0\.3 saiu/.test(s.upTitle), [pt, s.upTitle]);
   await p.context().close();
   // ---- lang-72: told by the main process as soon as GitHub answers (no focus, no 10-minute wait)
@@ -101,7 +108,7 @@ const bar = p => p.evaluate(() => ({ ids: Array.from(document.querySelectorAll('
   for (const [lang, w, shows] of [['en', 1600, true], ['en', 1100, true], ['en', 1099, false], ['en', 900, false], ['pt-BR', 1100, true], ['pt-BR', 1099, false], ['en', 800, false], ['pt-BR', 800, false]]) {
     p = await open(b, { extraInit: STUB(true), lang, w, h: 900 }); await feedAll(p); await p.waitForTimeout(400);
     const r = await word(p), ver = await p.evaluate(() => getComputedStyle(document.getElementById('appVer')).display !== 'none');
-    ok(lang + ' ' + w + ' px: ' + (shows ? 'the word shows (Settings has only its icon)' : 'only the gold arrow') + ', and the bar fits' + (w < 900 ? ' (lang-72: under 900 px without the version text, the account buttons narrower)' : ''), r.word === shows && !r.settingsWord && r.fits && ver === (w >= 900), [r, ver]);
+    ok(lang + ' ' + w + ' px: ' + (shows ? 'the word shows (Settings has only its icon)' : 'only the gold arrow') + ', and the bar fits' + (w < 900 ? ' (lang-72: under 900 px without the version text, the account buttons narrower)' : ''), r.word === shows && !r.settingsWord && r.fits && ver === (w >= 900) && (await verI(p)).shown === ver, [r, ver]);
     await p.context().close();
   }
   // the words at every width: "Restart to update" where there is room, else "Restart", under 1100 px the gold arrow; the bar always fits, also with a wide font (Linux)

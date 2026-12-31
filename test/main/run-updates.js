@@ -37,6 +37,14 @@ const answer = r => U._setFetch(() => (r instanceof Error ? Promise.reject(r) : 
   U._reset(); answer({ tag_name: 'v9.9.9', html_url: 'https://github.com/venom1337idle/4horizon/releases/tag/v9.9.9' }); await U.check();
   let r = U.open();
   ok('Update pressed (no installer in the answer): the release page opens in the browser, and only it', r.ok === true && r.installer === false && opened[opened.length - 1] === 'https://github.com/venom1337idle/4horizon/releases/tag/v9.9.9' && U.info().installer === false && U.info().installerFound === false, [r, opened]);
+  // ---- the "i" after the version: the page of the version in use
+  { const P = 'https://github.com/venom1337idle/4horizon/releases/', last = () => opened[opened.length - 1], n = opened.length, pg = await U.openPage();
+    ok('the "i" after the version: the page of the version in use opens in the browser, also when a newer one is out', pg.ok === true && opened.length === n + 1 && last() === P + 'tag/v' + v, [pg, last()]);
+    U._reset(); await U.openPage(); const quiet = last(); answer({ tag_name: 'v' + v }); await U.check(); await U.openPage(); const same = last(); U._reset(); answer({ tag_name: 'v0.0.1' }); await U.check(); await U.openPage();
+    ok('...also before GitHub answered, and when it is the latest; a version that is not released yet has no page: the list of releases', quiet === P + 'tag/v' + v && same === quiet && last() === P, [quiet, same, last()]);
+    const was = electron.shell.openExternal; electron.shell.openExternal = () => Promise.reject(new Error('no browser')); const bad = await U.openPage(); electron.shell.openExternal = was;
+    ok('...the browser cannot be opened: said so, no crash', bad.ok === false && /no browser/.test(bad.reason), bad);
+    U._reset(); answer({ tag_name: 'v9.9.9', html_url: P + 'tag/v9.9.9' }); await U.check(); }
   // ---- lang-73: the installer's own link (Windows): the page, then the installer
   const EXE = 'https://github.com/venom1337idle/4horizon/releases/download/v9.9.9/4horizon-Setup-9.9.9.exe', PG = 'https://github.com/venom1337idle/4horizon/releases/tag/v9.9.9';
   const REL = assets => ({ tag_name: 'v9.9.9', html_url: PG, assets: assets });
@@ -144,7 +152,7 @@ const answer = r => U._setFetch(() => (r instanceof Error ? Promise.reject(r) : 
   // ---- only the app's own window
   U.init();
   const H = electron._handlers, WIN = { sender: electron._WINDOW }, PANEL = { sender: { id: 'panel' } };
-  ok('update:get and update:open answer the app window, never a game panel', H['update:get'](WIN) && H['update:get'](WIN).version === v && H['update:get'](PANEL) === null && H['update:open'](PANEL) === null);
+  ok('update:get, update:open and update:page answer the app window, never a game panel', H['update:get'](WIN) && H['update:get'](WIN).version === v && H['update:get'](PANEL) === null && H['update:open'](PANEL) === null && H['update:page'](PANEL) === null && (await H['update:page'](WIN)).ok === true);
   // ---- lang-72: the window is told at once; every hour; again when the window comes back (at most once every 10 minutes)
   const sent = [], dead = [], mkWin = (gone, list) => ({ isDestroyed: () => gone, webContents: { isDestroyed: () => false, send: c => list.push(c) } });
   const oldAll = electron.BrowserWindow.getAllWindows; electron.BrowserWindow.getAllWindows = () => [mkWin(false, sent), mkWin(true, dead)];

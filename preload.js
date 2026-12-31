@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('bridge', {
   economySet: (on) => ipcRenderer.invoke('economy:set', on),
   updateGet: () => ipcRenderer.invoke('update:get'),          // lang-58: this version, and whether a newer release is out
   updateOpen: () => ipcRenderer.invoke('update:open'),        // ...its page in the browser
+  updatePage: () => ipcRenderer.invoke('update:page'),        // the page of the version in use, in the browser (the "i" after the version)
   onUpdate: (callback) => ipcRenderer.on('update:changed', () => callback()),
   onScreen: (callback) => ipcRenderer.on('screen', (e, n) => { n = Number(n); if (n >= 1 && n <= 4) callback(n); }),          // lang-78: Ctrl+1..4 (Cmd on a Mac)
   onSound: (callback) => ipcRenderer.on('sound', (e, name) => callback(name === 'shiny' ? 'shiny' : '')),          // lang-78: the main process asks for the shiny sound          // lang-72: GitHub answered: read it again now

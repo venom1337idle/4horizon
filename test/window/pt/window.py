@@ -29,6 +29,8 @@ EXACT = {
   'Closes 4horizon completely: the game panels, the alerts and the history stop. Closing the window only hides it.': 'Fecha o 4horizon por completo: os painéis do jogo, os avisos e o histórico param. Fechar a janela só a esconde.',
   'Quit 4horizon': 'Sair do 4horizon',
   'The version of 4horizon': 'A versão do 4horizon',
+  "See what's new in this version: opens its page on GitHub": 'Veja as novidades desta versão: abre a página dela no GitHub',
+  'The page of this version could not be opened.': 'Não foi possível abrir a página desta versão.',
   'Update': 'Atualizar',
   'A newer version of 4horizon is out: opens its page, to download the new installer': 'Saiu uma versão nova do 4horizon: abre a página dela, para baixar o instalador novo',
   'Version {v} is out: opens its page, to download the new installer': 'A versão {v} saiu: abre a página dela, para baixar o instalador novo',
