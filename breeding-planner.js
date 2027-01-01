@@ -181,6 +181,8 @@ function start(p, x, auto) {
     let g = me.goals; if (!g) { g = await calc('goals', b.pos, { slots, step: E.RULES.cap - b.pos.main.q > 2000 ? 200 : 100 }, 0.6, 0.95); if (me.stop || !g) return; }
     if (tq > b.pos.main.q && !g.table.some(r => r.target === tq)) { const o = await calc('goals', b.pos, { slots, only: tq }, 0.95, 1); if (me.stop || !o) return; g = { table: g.table.concat(o.table).sort((r, s) => r.target - s.target), recommended: g.recommended }; }
     me.goals = g; tables = tables.filter(t => t.key !== key).concat({ key, goals: g }).slice(-6);
+    // below 80% (as the screen rounds it): how many more foods the goal needs. Not when the mochila limits the plan (food is not all that is missing then), nor for a shiny project (the qualities of wild shinies are not known)
+    const row = tq > b.pos.main.q && g.table.find(r => r.target === tq); if (row && row.p < 0.775 && !p.limit && !b.shiny) { const m = await calc('missing', b.pos, { min: p.min }, 0.99, 1); if (me.stop) return; if (m && m.n) me.more = Object.assign({ target: tq, min: p.min }, m); }
   }, tq = p.tq;          // (the goal may be changed while it is worked out)
   me.promise = quality().then(() => { me.done = true; me.share = 1; me.run = null; }, e => { me.error = String((e && e.message) || e).slice(0, 200); me.done = true; me.run = null; });
 }
@@ -393,6 +395,7 @@ function view(pid, opt) {
   // the numbers
   // days: the incubators work side by side, but the main line's own breedings come one after another
   const O = J.goals ? J.goals.table.find(g => g.target === p.tq) : null, days = g => Math.max(Math.ceil(g.n50 / Math.max(1, b.incubators)), Math.min(g.n50, Math.ceil((g.target - J.base.q) / E.AVG.DA))) * E.RULES.eggHours / 24;
+  if (O && J.more && J.more.target === p.tq && J.more.min === p.min) out.more = { n: nice(J.more.n), far: !!J.more.far, catches: J.more.far ? null : Math.max(nice(J.more.n), nice(J.more.catches)), share: J.more.share || null, min: p.min };
   if (O) out.outlook = { p: O.p, n50: nice(O.n50), n90: nice(O.n90), days: days(O), cost: costRow(O.breeds ? O.units / O.breeds * nice(O.n50) : 0, O.breeds ? O.ad / O.breeds * nice(O.n50) : 0, p, b), outOfStones: O.outOfStones || 0, outOfAdupokes: O.outOfAdupokes || 0 };
   if (J.goals) {
     const rows = J.goals.table.map(g => ({ target: g.target, p: g.p, n50: nice(g.n50), n90: nice(g.n90), days: days(g), stones: (g.outOfStones || 0) > 0.3, goal: g.target === p.tq }));

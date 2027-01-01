@@ -1,6 +1,6 @@
 'use strict';
 // breeding-worker.js: runs the breeding calculations on a thread of their own, so that a long plan never holds up the game screens or the window.
-//   const job = run({ kind: 'plan' | 'goals' | 'exact-bands', pos, opt, rules }, share => ...);  job.promise -> the result (null when cancelled);  job.cancel()
+//   const job = run({ kind: 'plan' | 'goals' | 'missing' | 'exact-bands', pos, opt, rules }, share => ...);  job.promise -> the result (null when cancelled);  job.cancel()
 // rest: Light mode: the thread sleeps as long as it works (about half a core instead of a whole one): the same result in about twice the time.
 // rules: the game's breeding settings (hunt-data.js cfg.breeding). The same file is both the thread and what starts it.
 const W = require('worker_threads');
@@ -16,6 +16,7 @@ function work(d, tell) {
   const opt = Object.assign({}, d.opt, { onProgress: tell });
   if (d.kind === 'plan') return E.plan(d.pos, opt);
   if (d.kind === 'goals') return E.goals(d.pos, opt);
+  if (d.kind === 'missing') return E.missing(d.pos, opt);
   if (d.kind === 'exact-bands') return E.bands(d.pos, d.opt.move);
   throw new Error('unknown kind of calculation');
 }

@@ -513,4 +513,22 @@ function goals(pos, opt) {
   return { table: out, recommended: top() || null };
 }
 
-module.exports = { setBreathe, RULES, PMF, MIN, MAX, AVG, setRules, beats, dominant, describe, cheapest, chance, costTable, costToTarget, simulate, candidates, rawPairs, lowPairs, waste, solveExact, bands, plan, goals, makeRng, tooClose };
+// ---------- 10. how many more to catch ----------
+// What a wild one is worth is luck, the same in every hunt: the share of the catches in each band of quality (tools/build-hunts.mjs has their averages); each of the six IVs is 1 to 32. Not for shiny ones: their qualities are not known.
+const WILD = [[0.05, 800, 900], [0.05, 900, 1000], [0.3403846, 1000, 1100], [0.2, 1100, 1200], [0.1, 1200, 1300], [0.1, 1300, 1400], [0.1, 1400, 1500], [0.05, 1500, 1600], [0.0067308, 1700, 1800], [0.0028846, 1800, 1801]];
+const MORE_MAX = 1000;
+const IV_BELOW = (() => { let d = [1]; for (let i = 0; i < 6; i++) { const e = new Array(d.length + 32).fill(0); d.forEach((p, t) => { for (let v = 1; v <= 32; v++) e[t + v] += p / 32; }); d = e; } let sum = 0; return d.map(p => { const before = sum; sum += p; return before; }); })();          // [iv]: the share of the wild ones with a lower one
+const wildBands = min => WILD.map(([p, from, to]) => [p * Math.max(0, Math.min(1, (to - min) / (to - from))), Math.max(from, min), to]).filter(b => b[0] > 0);
+// How many more foods like the wild ones (of the quality min or better) this goal needs for a chance of 80%: { n, catches: how many catches that takes, share }; { far: true, n: MORE_MAX }: not even that many; n 0: enough food already; null: no wild one is that good
+function missing(pos, opt) {
+  const min = (opt && opt.min) || 0, seed = (opt && opt.seed) || 1, bands = wildBands(min), good = bands.reduce((s, b) => s + b[0], 0), top = Math.min(192, pos.main.iv), share = good * (top > 6 ? IV_BELOW[top] : 0); if (!(share > 0)) return null;
+  const rnd = makeRng(seed + 4242), all = [], ivs = () => { let t; do { t = 0; for (let i = 0; i < 6; i++) t += 1 + Math.floor(rnd() * 32); } while (t >= top); return t; }, steady = top < 60 ? () => top - 1 : ivs;          // (a main line with hardly any IV: no long search)
+  const one = () => { let x = rnd() * good, b = bands[bands.length - 1]; for (const c of bands) { if (x < c[0]) { b = c; break; } x -= c[0]; } return { id: 'more:' + all.length, q: Math.floor((b[1] + rnd() * (b[2] - b[1])) / 10) * 10, iv: steady(), built: false, account: pos.main.account, box: true }; };
+  const p = (k, runs) => { while (all.length < k) all.push(one()); const lines = pos.lines.concat(all.slice(0, k)); return lines.length ? simulate(Object.assign({}, pos, { lines, budget: Math.max(300, lines.length), stock: {}, book: null, raw: null }), [], runs, seed + 99).p : 0; };
+  const say = n => ({ n, catches: Math.round(n / share), share }); if (p(0, 300) >= 0.8) return say(0);
+  let lo = 0, hi = 4; while (p(hi, 100) < 0.8) { if (hi >= MORE_MAX) return { far: true, n: MORE_MAX }; lo = hi; hi = Math.min(MORE_MAX, Math.ceil(hi * 1.35)); }
+  while (hi - lo > Math.max(1, hi * 0.05)) { const k = Math.round((lo + hi) / 2); if (p(k, 300) >= 0.8) hi = k; else lo = k; }
+  return say(hi);
+}
+
+module.exports = { missing, setBreathe, RULES, PMF, MIN, MAX, AVG, setRules, beats, dominant, describe, cheapest, chance, costTable, costToTarget, simulate, candidates, rawPairs, lowPairs, waste, solveExact, bands, plan, goals, makeRng, tooClose };

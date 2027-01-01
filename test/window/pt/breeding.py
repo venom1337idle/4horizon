@@ -78,6 +78,11 @@ EXACT = {
   'Waiting for the accounts to log in: the game sends the Pokémon then.': 'Esperando as contas entrarem: é aí que o jogo manda os Pokémon.', 'The game data of 4horizon could not be read.': 'Não foi possível ler os dados do jogo do 4horizon.',
   # the incubators
   'free': 'livre', 'step {n}': 'passo {n}', '{a} of {b} busy': '{a} de {b} ocupadas', 'No account has sent its incubators yet.': 'Nenhuma conta mandou as incubadoras ainda.',
+  # how many more to catch
+  'Below 80%, the line under the goal says about how many more foods you need, and how many catches that takes.': 'Abaixo de 80%, a linha embaixo da meta diz mais ou menos quantas comidas faltam e quantas capturas isso leva.',
+  'For 80%: catch {n} of {q} or better': 'Para 80%: capture {n} de {q} ou melhor', 'For 80%: catch {n}': 'Para 80%: capture {n}', '~{n} more foods': 'mais ~{n} comidas', '1 more food': 'mais 1 comida', '(~{n} catches)': '(~{n} capturas)',
+  'Not even {n} more foods would give 80%. A lower goal is closer.': 'Nem mais {n} comidas dariam 80%. Uma meta menor está mais perto.',
+  'An estimate: what you catch is luck, the same in every hunt.': 'É uma estimativa: o que você captura é sorte, igual em toda hunt.', 'About {s} in 100 catches are good enough here.': 'Aqui, cerca de {s} em cada 100 capturas servem.',
   # the numbers
   'Chance': 'Chance', '{p} chance': '{p} de chance', 'Chance of {q}': 'Chance de {q}', 'Breedings': 'Breeds', 'Time': 'Tempo', 'Cost, typical': 'Custo típico',
   'with your food, buying the rest': 'com a sua comida, comprando o resto', 'with your food and mochila': 'com a sua comida e mochila', 'typical · unlucky {n}': 'típico · com azar {n}', 'typical · {n} in 100 runs fall short': 'típico · {n} de 100 simulações não chegam', 'fewer than half of the runs get there': 'menos da metade das simulações chega lá',
