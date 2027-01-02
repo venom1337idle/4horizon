@@ -83,6 +83,9 @@ EXACT = {
   'For 80%: catch {n} of {q} or better': 'Para 80%: capture {n} de {q} ou melhor', 'For 80%: catch {n}': 'Para 80%: capture {n}', '~{n} more foods': 'mais ~{n} comidas', '1 more food': 'mais 1 comida', '(~{n} catches)': '(~{n} capturas)',
   'Not even {n} more foods would give 80%. A lower goal is closer.': 'Nem mais {n} comidas dariam 80%. Uma meta menor está mais perto.',
   'An estimate: what you catch is luck, the same in every hunt.': 'É uma estimativa: o que você captura é sorte, igual em toda hunt.', 'About {s} in 100 catches are good enough here.': 'Aqui, cerca de {s} em cada 100 capturas servem.',
+  # a lower minimum food quality
+  'With a minimum of {q}: {p} chance.': 'Com mínimo de {q}: {p} de chance.', 'Use {q}': 'Usar {q}', 'Changes the minimum food quality of this project. Then press Calculate.': 'Muda a qualidade mínima da comida deste projeto. Depois aperte Calcular.',
+  'If your minimum food quality is above 1.50 and a lower one gives a clearly better chance, it says that too, with a button to use it.': 'Se a sua qualidade mínima da comida for maior que 1,50 e uma menor der uma chance bem melhor, ela avisa também, com um botão para usar.',
   # the numbers
   'Chance': 'Chance', '{p} chance': '{p} de chance', 'Chance of {q}': 'Chance de {q}', 'Breedings': 'Breeds', 'Time': 'Tempo', 'Cost, typical': 'Custo típico',
   'with your food, buying the rest': 'com a sua comida, comprando o resto', 'with your food and mochila': 'com a sua comida e mochila', 'typical · unlucky {n}': 'típico · com azar {n}', 'typical · {n} in 100 runs fall short': 'típico · {n} de 100 simulações não chegam', 'fewer than half of the runs get there': 'menos da metade das simulações chega lá',

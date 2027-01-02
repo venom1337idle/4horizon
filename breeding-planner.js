@@ -11,7 +11,7 @@ const B = require('./breeding-box'), E = require('./breeding-engine');
 let W = require('./breeding-worker'), roster = require('./roster');
 let electron = null; try { electron = require('electron'); } catch (e) { electron = null; }
 
-const MAX_PROJECTS = 30, MAX_BRED = 5000, MAX_OFF = 5000, ROWS = 7, NEAR = 30, MIN_FOOD = 1500;          // (NEAR: two foods this close, 0.03, are about as good)
+const MAX_PROJECTS = 30, MAX_BRED = 5000, MAX_OFF = 5000, ROWS = 7, NEAR = 30, MIN_FOOD = 1500, LOWER = [MIN_FOOD, 1600, 1700];          // (NEAR: two foods this close, 0.03, are about as good. LOWER: the minimum qualities the screen may suggest, never below 1.50: owner, 2027-01-01)
 const isInt = Number.isInteger, num = v => typeof v === 'number' && isFinite(v), T = B.cut, cut = n => (num(n) ? T(n / 1000) : n);          // (qualities in thousandths, cut to 2 decimals like the game; cut: one saved with 3)
 
 // ---------- the game data (hunt-data.js): the names and types of the species and the breeding rules ----------
@@ -116,7 +116,7 @@ function isChild(p, id) {
 }
 
 // ---------- one project: the box as the engine wants it ----------
-function boxOf(p) {
+function boxOf(p, min) {          // (min: with another minimum food quality than the project's)
   const S = load(), G = game().G, at = where(p);
   if (at && isInt(at.speciesId) && at.speciesId !== p.msid) { p.msid = at.speciesId; save(); }          // (the main line evolved)
   const F = foodOf(p); if (p.sid !== F[0]) { p.sid = F[0]; save(); }
@@ -136,7 +136,7 @@ function boxOf(p) {
   ((plans[p.id] || {}).frozen || []).forEach(s => [s.a, s.b].forEach(y => { was[y.id] = y.sid; }));          // (what each one of the steps was when they were worked out)
   box.pokemon.forEach(m => { const k = String(m.id); if (!F.includes(m.speciesId) && up(m) && was[k] && was[k] !== m.speciesId && !isMain(m) && !p.grown.includes(k)) { p.grown.push(k); save(); } });
   const eat = Object.assign({}, box, { eggs: {}, pokemon: box.pokemon.filter(m => isMain(m) || F.includes(m.speciesId) || (up(m) && (bred.has(String(m.id)) || p.grown.includes(String(m.id))))) }); Object.keys(box.eggs).forEach(n => { eat.eggs[n] = box.eggs[n].filter(e => e === inEgg || (up(e) && !theirEgg(e))); });
-  const b = B.build(eat, typesOf(p.sid), G, { off, theirs, main: key, target: p.tq, sameAccount: !p.all, noLimit: !p.limit, locked: p.locked, trained: p.trained, min: p.min, built, eggs: true });
+  const b = B.build(eat, typesOf(p.sid), G, { off, theirs, main: key, target: p.tq, sameAccount: !p.all, noLimit: !p.limit, locked: p.locked, trained: p.trained, min: min === undefined ? p.min : min, built, eggs: true });
   return { box, b, inEgg, error: b.error };
 }
 const mainsBut = p => new Set(load().projects.filter(q => q.id !== p.id && q.main !== p.main).map(q => q.main));
@@ -174,6 +174,14 @@ function start(p, x, auto) {
   const quiet = hold && (L => L.every(z => z.state === 'open' || z.state === 'done') && changed(old, p, x, L) === null)(follow(old, p, x));          // (nothing new at all: the same plan. An incubator it left empty on purpose is not filled because the button was pressed again)
   const calc = (kind, pos, opt, from, to) => { me.run = W.run({ kind, pos, opt, rules: G, rest: lightOn() }, s => { me.share = from + (to - from) * s; }); return me.run.promise; };
   const key = tableKey(p, x), known = tables.find(t => t.key === key); if (known) me.goals = known.goals;
+  // A lower minimum food quality to suggest (owner, 2027-01-01): only where it lets more food in. Not for a shiny project: every wild shiny is far above these. The chance is worked out just like the one on the screen, so it is the one shown after it is used
+  const mn = p.min, lower = (b.shiny ? [] : LOWER.filter(m => m < mn)).map(m => ({ min: m, pos: boxOf(p, m).b.pos })).filter((y, i, A) => y.pos.lines.length > b.pos.lines.length && (!A[i + 1] || A[i + 1].pos.lines.length !== y.pos.lines.length)); lower.forEach(y => y.pos.lines.concat(y.pos.main).forEach(l => { if (isEgg(l.id)) l.wait = true; }));
+  const better = async (had, slots) => {          // (the highest one with a chance of 85% or more, else the lowest one; nothing when it is not at least 5 points better)
+    const at = async y => { const o = await calc('goals', y.pos, { slots, only: tq }, 0.97, 0.99); return me.stop || !o ? null : { min: y.min, p: o.table.length ? o.table[0].p : 0 }; };
+    const low = await at(lower[0]); if (!low || low.p < had + 0.05) return null;
+    if (low.p >= 0.85) for (const y of lower.slice(1).reverse()) { const o = await at(y); if (!o) return null; if (o.p >= 0.85) return o; }
+    return low;
+  };
   const quality = async () => {
     const r = await calc('plan', b.pos, { slots: quiet ? keep.length : Math.max(1, b.slots), avoidLeftovers: p.avoid, keep, hold, exactLines: 4 }, 0, 0.6); if (me.stop || !r) return;
     me.why = r.why; me.steps = r.batch;
@@ -182,7 +190,9 @@ function start(p, x, auto) {
     if (tq > b.pos.main.q && !g.table.some(r => r.target === tq)) { const o = await calc('goals', b.pos, { slots, only: tq }, 0.95, 1); if (me.stop || !o) return; g = { table: g.table.concat(o.table).sort((r, s) => r.target - s.target), recommended: g.recommended }; }
     me.goals = g; tables = tables.filter(t => t.key !== key).concat({ key, goals: g }).slice(-6);
     // below 80% (as the screen rounds it): how many more foods the goal needs. Not when the mochila limits the plan (food is not all that is missing then), nor for a shiny project (the qualities of wild shinies are not known)
-    const row = tq > b.pos.main.q && g.table.find(r => r.target === tq); if (row && row.p < 0.775 && !p.limit && !b.shiny) { const m = await calc('missing', b.pos, { min: p.min }, 0.99, 1); if (me.stop) return; if (m && m.n) me.more = Object.assign({ target: tq, min: p.min }, m); }
+    const row = tq > b.pos.main.q && g.table.find(r => r.target === tq);
+    if (lower.length && tq > b.pos.main.q && (row ? row.p < 0.775 : !b.pos.lines.length)) { const y = await better(row ? row.p : 0, slots); if (me.stop) return; if (y) me.lower = Object.assign({ target: tq, from: mn }, y); }
+    if (row && row.p < 0.775 && !p.limit && !b.shiny) { const m = await calc('missing', b.pos, { min: mn }, 0.99, 1); if (me.stop) return; if (m && m.n) me.more = Object.assign({ target: tq, min: mn }, m); }
   }, tq = p.tq;          // (the goal may be changed while it is worked out)
   me.promise = quality().then(() => { me.done = true; me.share = 1; me.run = null; }, e => { me.error = String((e && e.message) || e).slice(0, 200); me.done = true; me.run = null; });
 }
@@ -396,6 +406,7 @@ function view(pid, opt) {
   // days: the incubators work side by side, but the main line's own breedings come one after another
   const O = J.goals ? J.goals.table.find(g => g.target === p.tq) : null, days = g => Math.max(Math.ceil(g.n50 / Math.max(1, b.incubators)), Math.min(g.n50, Math.ceil((g.target - J.base.q) / E.AVG.DA))) * E.RULES.eggHours / 24;
   if (O && J.more && J.more.target === p.tq && J.more.min === p.min) out.more = { n: nice(J.more.n), far: !!J.more.far, catches: J.more.far ? null : Math.max(nice(J.more.n), nice(J.more.catches)), share: J.more.share || null, min: p.min };
+  if (J.lower && J.lower.target === p.tq && J.lower.from === p.min) out.lower = { min: J.lower.min, p: J.lower.p };          // (a lower minimum food quality with a clearly better chance)
   if (O) out.outlook = { p: O.p, n50: nice(O.n50), n90: nice(O.n90), days: days(O), cost: costRow(O.breeds ? O.units / O.breeds * nice(O.n50) : 0, O.breeds ? O.ad / O.breeds * nice(O.n50) : 0, p, b), outOfStones: O.outOfStones || 0, outOfAdupokes: O.outOfAdupokes || 0 };
   if (J.goals) {
     const rows = J.goals.table.map(g => ({ target: g.target, p: g.p, n50: nice(g.n50), n90: nice(g.n90), days: days(g), stones: (g.outOfStones || 0) > 0.3, goal: g.target === p.tq }));
